@@ -122,6 +122,18 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .invSlot b{color:#3a2a18;text-shadow:none}
 .invTitle{border-bottom:1px dashed #b08d4f;padding-bottom:4px;letter-spacing:.15em}
 .invHint{color:#7a5f36;font-style:italic}
+.invCat{grid-column:1/-1;font-weight:700;font-size:12px;letter-spacing:.18em;color:#7a5f36;border-bottom:1px dashed #b08d4f;padding:4px 0 2px;margin-top:2px}
+.bossArrow{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:4px 8px;border-radius:999px;background:rgba(10,16,12,.82);border:2px solid #f39c12;color:#fff;font:700 12px var(--font);pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000}
+#bossTrack{position:absolute;inset:0;z-index:33;pointer-events:none;overflow:hidden}
+#bigMap{position:absolute;inset:0;z-index:44;background:#0c130d}
+#bigMap[hidden]{display:none}
+#bigMapCv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#bigMapBar{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:7px;flex-wrap:wrap;align-items:center;pointer-events:none}
+#bigMapBar button{pointer-events:auto;padding:8px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(12,22,16,.88);color:#fff;font:700 13px var(--font);cursor:pointer}
+#bigMapInfo{padding:8px 12px;border-radius:999px;background:rgba(12,22,16,.82);color:#dce8dc;font-size:12px}
+#bigMapLegend{position:absolute;left:10px;bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(12,22,16,.85);color:#dce8dc;font-size:12px;line-height:1.65;pointer-events:none;max-width:min(430px,calc(100% - 20px))}
+#mini{pointer-events:auto;cursor:pointer}
+.craftCat{grid-column:1/-1;font-weight:700;font-size:12px;letter-spacing:.15em;color:#7a5f36;border-bottom:1px dashed #b08d4f;padding-top:5px}
 #craft{background:linear-gradient(180deg,#f6ead0,#ecd9ae);color:#3a2a18;border:3px solid #6b4a26;border-radius:6px 14px 14px 6px;box-shadow:inset 0 0 30px rgba(120,85,30,.3),0 14px 40px rgba(0,0,0,.5);font-family:Georgia,'Songti SC','SimSun',serif;width:min(520px,calc(100% - 24px))}
 .rec{background:rgba(255,250,235,.65);border:1px solid #c4a566;color:#3a2a18;font-family:inherit}
 .rec small{color:#7a5f36}
@@ -203,8 +215,21 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 
   <div id="combatTag" hidden style="position:absolute;z-index:34;left:50%;bottom:76px;transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(120,20,20,.85);border:1px solid rgba(255,180,150,.7);color:#fff;font:700 13px var(--font);pointer-events:none">⚔️ 战斗状态 · 左键攻击 · 右键格挡</div>
   <div id="bossBar" hidden style="position:absolute;z-index:34;left:50%;top:64px;transform:translateX(-50%);width:min(520px,calc(100% - 40px));text-align:center;color:#fff;pointer-events:none">
-    <div style="font-weight:700;font-size:16px;text-shadow:0 2px 6px #000;letter-spacing:.3em">👑 蛮 王</div>
+    <div id="bossName" style="font-weight:700;font-size:16px;text-shadow:0 2px 6px #000;letter-spacing:.3em">👑 蛮 王</div>
     <div style="height:14px;border:2px solid rgba(255,255,255,.7);border-radius:8px;background:rgba(0,0,0,.55);overflow:hidden;margin-top:4px"><div id="bossHp" style="height:100%;width:100%;background:linear-gradient(90deg,#c0392b,#e74c3c,#f39c12);transition:width .2s"></div></div>
+  </div>
+  <div id="bossTrack" hidden></div>
+  <div id="bigMap" hidden>
+    <canvas id="bigMapCv"></canvas>
+    <div id="bigMapBar">
+      <button id="bigMapClose" type="button">✕ 关闭地图 (N/Esc)</button>
+      <button id="bigMapFog" type="button">🌫️ 迷雾:开</button>
+      <button id="bigMapZoomIn" type="button">＋ 放大</button>
+      <button id="bigMapZoomOut" type="button">－ 缩小</button>
+      <button id="bigMapCenter" type="button">◎ 回到玩家</button>
+      <span id="bigMapInfo"></span>
+    </div>
+    <div id="bigMapLegend">拖动平移 · 滚轮/双指缩放 · 🏠房子 🏚️遗迹 🎁宝箱 🧙/🧺 NPC<br>Boss:实线圈=已出现,虚线圈=讨伐地图标记的刷新区域(未买只有普通地图)</div>
   </div>
   <div id="deathOverlay" hidden style="position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.55);color:#fff;text-align:center">
     <div style="font-size:28px;font-weight:700">你倒下了……</div>
@@ -230,7 +255,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(遗迹与NPC版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(四大Boss版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -239,8 +264,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>1–0 / - = \</dt><dd>选要放的东西:1木板 2草方块 3泥土 4沙子 5石砖 6玻璃 7营火 8木墙 9石墙 0TNT -制作台 =熔炉 \床</dd>
         <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
         <dt>E / C</dt><dd>E 背包(点方块选中、点食物吃),C 制作面板</dd>
-        <dt>Q / R / Z / G / T / F</dt><dd>Q 吃食物,R 床边睡觉,Z 切换武器,G 放船/上下船,T 钢铁船船舱储物,F 开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以)</dd>
+        <dt>Q / R / Z / G / T / F</dt><dd>Q 吃食物/低血喝生命药水,R 床边睡觉,Z 切换武器(剑/弓/矛/枪/法杖/鞭子/战锤/回旋镖/炸弹),G 放船/上下船,T 钢铁船船舱储物,F 开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以);速度/夜视药水和Boss召唤图腾在背包点开使用</dd>
         <dt>Y / U</dt><dd>Y 释放已学法术(耗饱食),U 切换法术;法术书找魔导士买,在背包点开学习</dd>
+        <dt>N / 点小地图</dt><dd>打开全屏大地图:已探索地形、房子/遗迹/宝箱/Boss标记,拖动缩放,迷雾可开关;游行商人卖讨伐地图(8金),买后屏幕边缘箭头追踪四大Boss</dd>
         <dt>H / P / Esc</dt><dd>打开菜单看按键/暂停;M 开关声音</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个</dd>
       </dl>
@@ -249,7 +275,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【四大Boss版】新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss稀有刷新或用图腾在对应地形召唤:沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。</p>
       <div class="audio">
         <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
         <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
@@ -295,8 +321,8 @@ function fbm(x,y,s){
 }
 let seed=1;
 const chunks=new Map();
-/* 0 deep water,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert,8 destroyed dirt */
-const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[78,138,62],[138,141,145],[238,243,247],[217,179,106],[122,90,58]];
+/* 0 deep,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert,8 destroyed,9 swamp,10 oasis,11 ice lake */
+const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[78,138,62],[138,141,145],[238,243,247],[217,179,106],[122,90,58],[74,96,58],[96,168,92],[178,222,238]];
 /* Gaussian-hash terrain: hashed lattice points splat Gaussian bumps;
    a ridged Gaussian layer carves steep mountain spines and valleys. */
 function gaussField(x,y,s,cell){
@@ -324,21 +350,34 @@ function biomeAt(x,y){
   if(e<.37)return 0;
   if(e<.42)return 1;
   if(e<.455)return 2;
+  if(e>.70&&fbm(x/30-700,y/30+500,seed+211)>.60)return 11;
   if(e>.76)return 6;
   if(e>.66)return 5;
-  if(m<.40&&e<.62)return 7;
+  if(m<.40&&e<.62){
+    const o=fbm(x/26+900,y/26-600,seed+223);
+    if(o>.78)return 1;
+    if(o>.70)return 10;
+    return 7;
+  }
+  if(e<.60&&m>.46&&fbm(x/40+700,y/40-300,seed+202)>.585)return 9;
   return m>.55?4:3;
 }
-/* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush,6 iron ore,7 diamond ore (very rare) */
+const BIOME_NAMES=['深水','浅水','沙滩','草原','森林','高山','雪地','沙漠','空地','🌿沼泽','🌴绿洲','🧊冰湖'];
+function biomeNameAt(x,y){return BIOME_NAMES[getB(Math.floor(x),Math.floor(y))]||'';}
+/* objects: 1 tree,2 rock,3 berry,4 flower,5 cactus,6 iron,7 diamond,8 reed,9 mushroom,10 palm,12 ice crystal */
 function objFor(b,x,y){
   const r=hash(x,y,seed+3);
   let o=0;
   switch(b){
-    case 4:o=r<.17?1:r<.182?3:r<.197?2:r<.222?4:0;break;
+    case 4:o=r<.17?1:r<.182?3:r<.197?2:r<.222?4:r<.232?9:0;break;
     case 3:o=r<.018?1:r<.023?2:r<.035?3:r<.085?4:0;break;
     case 5:o=r<.07?2:r<.105?6:r<.1085?7:0;break;
-    case 6:o=r<.025?2:r<.05?6:r<.0525?7:0;break;
+    case 6:o=r<.025?2:r<.05?6:r<.0525?7:r<.065?12:0;break;
     case 7:o=r<.012?2:r<.037?5:0;break;
+    case 9:o=r<.09?1:r<.20?8:r<.26?9:r<.29?3:r<.32?4:0;break;
+    case 10:o=r<.07?10:r<.11?3:r<.17?4:r<.19?8:0;break;
+    case 11:o=r<.015?2:r<.045?12:0;break;
+    case 2:o=r<.02?8:0;break;
   }
   // Rocks and ores are sparse and spread out: a tile only keeps its
   // rock/ore if its hash is the smallest among its 4 neighbours,
@@ -351,6 +390,9 @@ function objFor(b,x,y){
 /* One height level = one block (一格). Jump apex is ~1.7 blocks,
    so the player can jump onto a 1-block step but not a 2-block cliff. */
 function heightFor(b,x,y){
+  if(b===9)return hash(x,y,seed+231)<.3?1:0;
+  if(b===10)return 0;
+  if(b===11)return 3;
   const e=elevationAt(x,y);
   return Math.max(-3,Math.min(8,Math.round((e-.44)*15)));
 }
@@ -390,7 +432,7 @@ function ruinInfo(rx,ry){
     const x0=cx-(w>>1),y0=cy-(d>>1);
     let land=true;
     for(const pt of [[x0,y0],[x0+w-1,y0],[x0,y0+d-1],[x0+w-1,y0+d-1],[cx,cy]]){
-      const b=biomeAt(pt[0],pt[1]);if(!(b===2||b===3||b===4||b===7))land=false;
+      const b=biomeAt(pt[0],pt[1]);if(!(b===2||b===3||b===4||b===7||b===10))land=false;
     }
     if(land&&Math.hypot(cx,cy)>22)info={cx,cy,x0,y0,w,d};
   }
@@ -426,7 +468,7 @@ function wallLike(t){return t==='wall'||t==='stoneWall'||t==='block'||t==='rwall
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],npcs=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
-let crouching=false,touchCrouch=false,ruinT=0,chestOpen=false,btnDestroy=false,touchTarget=null,destroyTarget=null,placeTarget=null,lockTarget=null,tapInfo=null,longHintShown=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
+let crouching=false,touchCrouch=false,swingDur=.18,atkKind='melee',landT=0,shakeT=0,pvx=0,pvy=0,poisonT=0,fxT=0,ruinT=0,chestOpen=false,btnDestroy=false,touchTarget=null,destroyTarget=null,placeTarget=null,lockTarget=null,tapInfo=null,longHintShown=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
 
 function objAt(x,y){
   if(getB(x,y)===8)return 0;
@@ -444,10 +486,11 @@ function blockedTile(x,y,ignoreWalls,who){
   if(getB(x,y)===0)return true;
   const o=objAt(x,y);
   if(ignoreWalls==='jump'&&(o===2||o===6||o===7))return false;
-  if(o===1||o===2||o===6||o===7)return true;
+  if(o===1||o===2||o===6||o===7||o===10||o===12)return true;
   const st=stAt(x,y);
   if(!st)return false;
-  if(st.t==='rfloor'||st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone'||st.t==='fire'||st.t==='torch')return false;
+  if(st.t==='rfloor'||st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone'||st.t==='fire'||st.t==='torch'||st.t==='ladder')return false;
+  if(st.t==='block'&&st.kind==='carpetRed')return false;
   if(st.t==='door')return !(who==='player'&&st.open);
   if(ignoreWalls==='jump'&&(st.t==='block'||st.t==='fence'))return false;
   if(ignoreWalls==='block'&&st.t==='block')return false;
@@ -462,8 +505,14 @@ function collide(px,py,r,ignoreWalls,who){
 function groundHAt(x,y){
   let h=getH(x,y);
   const st=S.st&&S.st[x+','+y];
-  if(st&&st.t==='block')h+=(st.lv||1);
+  if(st&&st.t==='block')h+=st.kind==='carpetRed'?0:st.kind==='stoneSlab'?(st.lv||1)*.5:(st.lv||1);
   return h;
+}
+function nearLadder(x,y){
+  for(let j=Math.floor(y)-1;j<=y+1;j++)for(let i=Math.floor(x)-1;i<=x+1;i++){
+    const st=stAt(i,j);if(st&&st.t==='ladder'&&Math.hypot(i+.5-x,j+.5-y)<1.35)return true;
+  }
+  return false;
 }
 function playerCollide(px,py){
   if(collide(px,py,.3,S.pz>.45?'jump':'block','player'))return true;
@@ -472,9 +521,9 @@ function playerCollide(px,py){
   const x0=Math.floor(px-.3),x1=Math.floor(px+.3),y0=Math.floor(py-.3),y1=Math.floor(py+.3);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const gh=groundHAt(x,y);
-    if(gh>maxH)return true;
+    if(gh>maxH&&!nearLadder(px,py))return true;
     const st=S.st[x+','+y];
-    if(st&&st.t==='block'&&gh>curH&&S.pz<.08)return true;
+    if(st&&st.t==='block'&&st.kind!=='stoneSlab'&&st.kind!=='carpetRed'&&gh>curH&&S.pz<.08)return true;
   }
   return false;
 }
@@ -494,7 +543,7 @@ function nearestFire(x,y,r,onlyCamp){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0,bookFire:0,bookFrost:0,bookHeal:0,bookBolt:0,enchSharp:0,enchFire:0,enchFrost:0,enchVamp:0,enchThorns:0,enchSwift:0},spells:{},selSpell:null,tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0,bookFire:0,bookFrost:0,bookHeal:0,bookBolt:0,enchSharp:0,enchFire:0,enchFrost:0,enchVamp:0,enchThorns:0,enchSwift:0,redBrick:0,mossBrick:0,logBlock:0,stoneSlab:0,sandstone:0,snowBlock:0,iceBlock:0,obsidian:0,clayBrick:0,woolRed:0,woolBlue:0,carpetRed:0,ladder:0,magmaBlock:0,mushroomBlock:0,clay:0,wool:0,reed:0,mushroom:0,flameCore:0,barbHeart:0,frostCore:0,omenCore:0,bomb:0,potionHp:0,potionSpeed:0,potionNight:0,totemFlame:0,totemBarb:0,totemFrost:0,totemOmen:0,earthCore:0,bookEarth:0,bookPoison:0,enchEarth:0,enchPoison:0,arrowFire:0,arrowEarth:0,arrowFrost:0,arrowPoison:0,huntMap:0},spells:{},selSpell:null,tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},ach:{},buffSpeed:0,buffNight:0,curseT:0,selArrow:'arrow',huntMap:false,explored:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -530,7 +579,7 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
+    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{}});
     for(const k in S)delete S[k];
     Object.assign(S,b);
     hits={};shakes={};slimes=[];deer=[];npcs=[];floats=[];arrows=[];
@@ -542,7 +591,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{}}));
   }catch(e){}
 }
 
@@ -571,7 +620,7 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书'],['redBrick','红砖'],['mossBrick','苔石砖'],['logBlock','原木'],['stoneSlab','石台阶'],['sandstone','沙岩'],['snowBlock','雪块'],['iceBlock','冰块'],['obsidian','黑曜石'],['clayBrick','粘土砖'],['woolRed','红羊毛'],['woolBlue','蓝羊毛'],['carpetRed','红地毯'],['ladder','梯子'],['magmaBlock','岩浆块'],['mushroomBlock','蘑菇块'],['clay','粘土'],['wool','羊毛'],['reed','芦苇'],['mushroom','蘑菇'],['flameCore','烈焰核心'],['barbHeart','蛮王之心'],['frostCore','极寒核心'],['omenCore','厄兆核心'],['bomb','炸弹'],['potionHp','生命药水'],['potionSpeed','速度药水'],['potionNight','夜视药水'],['totemFlame','烈焰图腾'],['totemBarb','蛮王图腾'],['totemFrost','极寒图腾'],['totemOmen','厄兆图腾'],['earthCore','大地核心'],['bookEarth','土法术书'],['bookPoison','毒法术书'],['enchEarth','土附魔书'],['enchPoison','毒附魔书'],['arrowFire','火焰箭'],['arrowEarth','土箭'],['arrowFrost','冰箭'],['arrowPoison','毒箭'],['huntMap','讨伐地图']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
@@ -580,7 +629,7 @@ function updateHud(){
   $('hpBar').style.width=hp+'%';$('hpNum').textContent=hp;
   $('foodBar').style.width=fd+'%';$('foodNum').textContent=fd;
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
+  $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+biomeNameAt(S.px,S.py)+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
   $('inv').innerHTML=INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join('');
   $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+(learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' (Y释放 U切换)':'');
   const hl=$('houseLine');if(hl)hl.textContent=houseHudText();
@@ -605,8 +654,8 @@ function updateHud(){
 /* ---------- actions ---------- */
 function hurtPlayer(n,quiet){
   if(S.dead>0||S.hp<=0||(S.safeT||0)>0)return;
-  if(combatState&&rightAct&&!quiet){n=Math.max(1,Math.round(n*.3));floatText(S.px,S.py-.7,'🛡️ 格挡','#aef3ff');}
-  const armorCut=[0,.12,.28,.36,.46,.58,.7][S.armor||0];
+  if(combatState&&rightAct&&!quiet){n=Math.max(1,Math.round(n*.3));floatText(S.px,S.py-.7,'🛡️ 格挡','#aef3ff');spawnP(S.px,S.py,'spark',7);SFX.rock();}
+  const armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8][S.armor||0];
   if(armorCut&&!quiet){n=Math.max(1,Math.round(n*(1-armorCut)));}
   const thornEn=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].find(e=>e&&e.id==='thorns');
   if(thornEn&&!quiet){
@@ -621,7 +670,7 @@ function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
   Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,torch:0});
   S.onBoat=false;const bp=document.getElementById('boatPanel');if(bp)bp.remove();
-  S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0};S.ench={weapon:null,armor:null};
+  S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0};S.ench={weapon:null,armor:null};S.buffSpeed=0;S.buffNight=0;S.curseT=0;S.selArrow='arrow';
 }
 function validRespawnTile(x,y){
   const b=getB(x,y);
@@ -665,7 +714,7 @@ function die(){
   closeCraftPanel();closeInvMenu();closeActionMenu();closeChestPanel();destroyMode=false;
   for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;joy.x=joy.y=0;
   clearInventory();
-  slimes=[];npcs=[];openTradeNpc=null;
+  slimes=[];npcs=[];openTradeNpc=null;particles=[];hazards=[];AU.boss=false;AU.bossKind=null;
   updateHud();
   save();
 }
@@ -702,9 +751,9 @@ function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
 }
-const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢',chest:'📦',door:'🚪',roofWood:'🏠',roofStone:'🏠',window:'🪟',lamp:'🏮',fence:'🚧',bookFire:'📕',bookFrost:'📘',bookHeal:'📗',bookBolt:'📙',enchSharp:'✨',enchFire:'✨',enchFrost:'✨',enchVamp:'✨',enchThorns:'✨',enchSwift:'✨'};
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢',chest:'📦',door:'🚪',roofWood:'🏠',roofStone:'🏠',window:'🪟',lamp:'🏮',fence:'🚧',bookFire:'📕',bookFrost:'📘',bookHeal:'📗',bookBolt:'📙',enchSharp:'✨',enchFire:'✨',enchFrost:'✨',enchVamp:'✨',enchThorns:'✨',enchSwift:'✨',redBrick:'🧱',mossBrick:'🌿',logBlock:'🪵',stoneSlab:'🪜',sandstone:'🏜️',snowBlock:'❄️',iceBlock:'🧊',obsidian:'⬛',clayBrick:'🟧',woolRed:'🟥',woolBlue:'🟦',carpetRed:'🟥',ladder:'🪜',magmaBlock:'🌋',mushroomBlock:'🍄',clay:'🟤',wool:'🐑',reed:'🌾',mushroom:'🍄',flameCore:'🔥',barbHeart:'❤️',frostCore:'❄️',omenCore:'🔮',bomb:'💣',potionHp:'🧪',potionSpeed:'🧪',potionNight:'🧪',totemFlame:'🗿',totemBarb:'🗿',totemFrost:'🗿',totemOmen:'🗿',earthCore:'🪨',bookEarth:'📙',bookPoison:'📗',enchEarth:'✨',enchPoison:'✨',arrowFire:'🔥',arrowEarth:'🪨',arrowFrost:'❄️',arrowPoison:'☠️',huntMap:'🗺️'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
-const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去',bookFire:'魔导士出售,点开学习火球术(Y释放,耗饱食)',bookFrost:'魔导士出售,点开学习冰冻新星',bookHeal:'魔导士出售,点开学习治疗术',bookBolt:'魔导士出售,点开学习闪电链',enchSharp:'站在附魔台旁点开:武器锋利Lv2',enchFire:'站在附魔台旁点开:武器火焰Lv2',enchFrost:'站在附魔台旁点开:武器冰冻Lv2',enchVamp:'站在附魔台旁点开:武器吸血Lv2',enchThorns:'站在附魔台旁点开:铠甲荆棘Lv2',enchSwift:'站在附魔台旁点开:铠甲迅捷Lv2'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去',bookFire:'魔导士出售,点开学习火球术(Y释放,耗饱食)',bookFrost:'魔导士出售,点开学习冰冻新星',bookHeal:'魔导士出售,点开学习治疗术',bookBolt:'魔导士出售,点开学习闪电链',enchSharp:'站在附魔台旁点开:武器锋利Lv2',enchFire:'站在附魔台旁点开:武器火焰Lv2',enchFrost:'站在附魔台旁点开:武器冰冻Lv2',enchVamp:'站在附魔台旁点开:武器吸血Lv2',enchThorns:'站在附魔台旁点开:铠甲荆棘Lv2',enchSwift:'站在附魔台旁点开:铠甲迅捷Lv2',redBrick:'红砖方块,可放置叠放',mossBrick:'苔石砖方块,古朴建筑',logBlock:'原木方块,树皮+年轮',stoneSlab:'半格台阶,可直接走上去叠放',sandstone:'沙岩方块,沙漠建筑',snowBlock:'雪地方块,破坏雪地获得',iceBlock:'冰块,站上去会滑行',obsidian:'黑曜石,极坚硬方块',clayBrick:'粘土砖方块',woolRed:'红色羊毛方块',woolBlue:'蓝色羊毛方块',carpetRed:'红地毯,平铺可走过',ladder:'梯子,靠墙放下后可攀爬高低差',magmaBlock:'岩浆块,发光发热,站久了烫脚,怪物怕它',mushroomBlock:'蘑菇块,沼泽风情',clay:'沼泽/水边挖地获得,做粘土砖',wool:'蛛丝+草方块纺成,做羊毛/地毯',reed:'沼泽芦苇采集,做地毯/药水',mushroom:'沼泽蘑菇,点开吃掉或做蘑菇块',flameCore:'击败沙漠烈焰虫母掉落,做烈焰鞭/烈焰铠甲',barbHeart:'击败孤高蛮王掉落的大地之心,做蛮王铠甲',frostCore:'击败极寒巫妖掉落,做极寒战锤',omenCore:'击败厄兆法皇掉落的毒核心,做毒法杖/厄兆回旋镖',bomb:'Z切换到炸弹后攻击投掷,范围爆炸',potionHp:'点开或低血按Q:恢复55生命',potionSpeed:'点开:60秒移动+45%',potionNight:'点开:90秒夜里看得清',totemFlame:'在沙漠点开:召唤烈焰虫母',totemBarb:'在高山/雪地/钻石矿旁点开:召唤孤高蛮王',totemFrost:'在雪地/冰湖点开:召唤极寒巫妖',totemOmen:'在沼泽点开:召唤厄兆法皇',earthCore:'击败孤高蛮王掉落,做土法杖',bookEarth:'点开学习土震术(Y释放,石弹震地破甲)',bookPoison:'点开学习毒雾术(Y释放,范围中毒)',enchEarth:'站在附魔台旁点开:武器土附魔(击退破甲)',enchPoison:'站在附魔台旁点开:武器毒附魔(中毒DoT)',arrowFire:'点开选中:弓射火焰箭,燃烧DoT',arrowEarth:'点开选中:弓射土箭,击退破甲',arrowFrost:'点开选中:弓射冰箭,减速冻结',arrowPoison:'点开选中:弓射毒箭,中毒DoT',huntMap:'游行商人出售,屏幕边缘追踪四大Boss'};
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
@@ -714,18 +763,38 @@ function renderInvMenu(){
   $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / 100<br>饱食 '+Math.round(S.food)+' / 100<br>'+
     ['axe','pick','sword'].map(k=>TOOL_ICONS[k]+' '+TOOL_NAMES[k]+':'+TOOL_TIERS[S.tools[k]]).join('<br>')+
     '<br>🛡️ 铠甲:'+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+
-    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br><small>按 Z 切换武器</small>'+(learnedSpells().length?'<br>🔮 法术:'+learnedSpells().map(k=>SPELL_DEFS[k].icon+SPELL_DEFS[k].name).join(' ')+'<br><small>Y释放 · U切换 · 当前:'+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+'</small>':'<br><small>法术:石屋+附魔台吸引魔导士,买法术书学习</small>')+
+    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br>🏆 Boss成就 '+Object.keys(S.ach||{}).length+'/4'+'<br><small>按 Z 切换武器</small>'+(learnedSpells().length?'<br>🔮 法术:'+learnedSpells().map(k=>SPELL_DEFS[k].icon+SPELL_DEFS[k].name).join(' ')+'<br><small>Y释放 · U切换 · 当前:'+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+'</small>':'<br><small>法术:石屋+附魔台吸引魔导士,买法术书学习</small>')+
     (()=>{const ei=enchantInfo();return ei?'<br>🔮 附魔台:等级'+ei.lv+'(书架'+ei.shelf+'/8 营火'+ei.fire+' 法阵方块'+ei.fancy+'/4) 消耗魔法石×'+ei.cost+(ei.next?'<br><small>'+ei.next+'</small>':'<br><small>高级双附魔已解锁</small>'):'';})();
   const gridEl=$('invGrid');gridEl.innerHTML='';
-  for(const [k,n] of INV_NAMES){
+  const CAT={'材料':['wood','stone','iron','stick','coal','gold','rawIron','steel','diamond','infIngot','magicStone','string','gunpowder','clay','wool','reed','flameCore','barbHeart','frostCore','omenCore','earthCore'],
+    '方块与建筑':['grassBlock','dirt','sand','plank','stoneBrick','glass','redBrick','mossBrick','logBlock','stoneSlab','sandstone','snowBlock','iceBlock','obsidian','clayBrick','woolRed','woolBlue','carpetRed','ladder','magmaBlock','mushroomBlock','craftTable','furnace','bed','blastFurnace','enchantTable','bookshelf','torch','chest','door','roofWood','roofStone','window','lamp','fence'],
+    '食物与药水':['berry','meat','apple','mushroom','bandage','potionHp','potionSpeed','potionNight'],
+    '武器与道具':['arrow','bullet','bomb','arrowFire','arrowEarth','arrowFrost','arrowPoison','woodBoat','steelBoat','totemFlame','totemBarb','totemFrost','totemOmen','huntMap'],
+    '书籍与附魔':['bookFire','bookFrost','bookHeal','bookBolt','bookEarth','bookPoison','enchSharp','enchFire','enchFrost','enchVamp','enchThorns','enchSwift','enchEarth','enchPoison']};
+  const catOf={};for(const c in CAT)for(const k of CAT[c])catOf[k]=c;
+  const ordered=[...INV_NAMES].sort((a,b)=>Object.keys(CAT).indexOf(catOf[a[0]]||'材料')-Object.keys(CAT).indexOf(catOf[b[0]]||'材料'));
+  let lastCat='';
+  for(const [k,n] of ordered){
+    const cat=catOf[k]||'材料';
+    if(cat!==lastCat){lastCat=cat;const h=document.createElement('div');h.className='invCat';h.textContent=cat;gridEl.appendChild(h);}
     const d=document.createElement('div');
     d.className='invSlot';d.title=n+' — '+(INV_DESC[k]||'');
-    if(PLACE_DEFS[k]&&k===selBlock)d.style.borderColor='var(--accent)';
+    if((PLACE_DEFS[k]&&k===selBlock)||k===S.selArrow)d.style.borderColor='var(--accent)';
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
       const hint=$('invHint');if(hint)hint.textContent=n+':'+(INV_DESC[k]||'');
       if(BOOK_SPELL[k]){learnSpellBook(k);}
       else if(ENCH_BOOK[k]){useEnchBook(k);}
+      else if(k==='potionHp'||k==='potionSpeed'||k==='potionNight'){usePotion(k);}
+      else if(k.indexOf('totem')===0){useTotem(k);}
+      else if(k==='arrow'||k.indexOf('arrow')===0&&k!=='arrow'){
+        S.selArrow=k;toast('🏹 弓箭切换为:'+n+' ×'+(S.inv[k]||0)+'(Z切到弓射击)');SFX.ui();invSig='';updateHud();save();
+      }
+      else if(k==='huntMap'){toast(S.huntMap?'🗺️ 讨伐地图已生效:看屏幕边缘的Boss追踪箭头,按N开大地图':'还没有讨伐地图,找游行商人买(8金)');}
+      else if(k==='mushroom'){
+        if(S.inv.mushroom<1){toast('没有蘑菇');return;}
+        S.inv.mushroom--;S.food=Math.min(100,S.food+18);S.hp=Math.min(100,S.hp+6);SFX.eat();invSig='';updateHud();save();
+      }
       else if(k==='woodBoat'){launchBoat('wood');}
       else if(k==='steelBoat'){launchBoat('steel');}
       else if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
@@ -741,7 +810,10 @@ function renderInvMenu(){
     gridEl.appendChild(d);
   }
   const box=$('invCraft');box.innerHTML='';
+  let lastRCat='';
   for(const r of RECIPES){
+    const rc=r.cat||'🛠️ 基础与工具';
+    if(rc!==lastRCat){lastRCat=rc;const h=document.createElement('div');h.className='craftCat';h.textContent=rc;box.appendChild(h);}
     const owned=!!r.tool&&ownedTier(r)>=r.tier;
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
@@ -774,9 +846,9 @@ function destroyAct(etx,ety){
     if(bx!==null){tx=bx;ty=by;}
   }
   const k=tx+','+ty;
-  const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword);
+  const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword)+(S.weapon==='hammer'?3:0);
   const st=stAt(tx,ty);
-  if(!st){const o0=objAt(tx,ty);if(o0===1||o0===2||o0===3||o0===6||o0===7)return;}
+  if(!st){const o0=objAt(tx,ty);if(o0>=1)return;}
   if(st){
     if(st.t==='treasure'){toast(st.opened?'宝箱已经开过了,空空如也':'宝箱不能拆,靠近按 F / 点按开箱(小心守卫!)');return;}
     const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='blast'?60:st.t==='rwall'?60:st.t==='door'||st.t==='chest'?30:st.t==='window'||st.t==='rroof'?20:st.t==='fence'||st.t==='lamp'?15:st.t==='rfloor'?10:st.t==='table'||st.t==='bed'||st.t==='ench'||st.t==='shelf'?20:10;
@@ -795,7 +867,7 @@ function destroyAct(etx,ety){
     delete S.st[k];
     if(wasRuin)S.st[k]={t:'gone',x:tx,y:ty};
     rebuildFires();
-    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把'],chest:['chest',1,'箱子'],door:['door',1,'木门'],window:['window',1,'窗户'],roofWood:['roofWood',1,'木屋顶'],roofStone:['roofStone',1,'石屋顶'],lamp:['lamp',1,'灯'],fence:['fence',1,'栅栏'],rwall:['stone',2,'石头'],rroof:['wood',2,'木材'],rfloor:['plank',1,'木板']}[st.t];
+    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把'],chest:['chest',1,'箱子'],door:['door',1,'木门'],window:['window',1,'窗户'],roofWood:['roofWood',1,'木屋顶'],roofStone:['roofStone',1,'石屋顶'],lamp:['lamp',1,'灯'],fence:['fence',1,'栅栏'],ladder:['ladder',1,'梯子'],rwall:['stone',2,'石头'],rroof:['wood',2,'木材'],rfloor:['plank',1,'木板']}[st.t];
     if(refund){S.inv[refund[0]]+=refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
     updateHud();save();return;
@@ -804,13 +876,13 @@ function destroyAct(etx,ety){
   if(o){
     if(o===6&&S.tools.pick<1){toast('铁矿需要石镐才能破坏');return;}
     if(o===7&&S.tools.pick<2){toast('钻石矿需要铁镐以上才能破坏');return;}
-    const max=o===1?3:o===2?4:o===6?5:o===7?8:1;
-    const dmg=o===1?1+S.tools.axe:(o===2||o===6||o===7)?1+S.tools.pick:1;
+    const max=o===1||o===10?3:o===2?4:o===6?5:o===7?8:o===12?2:1;
+    const dmg=o===1||o===10?1+S.tools.axe:(o===2||o===6||o===7||o===12)?1+S.tools.pick:1;
     const left=(hits[k]===undefined?max:hits[k])-dmg;
     hits[k]=left;shakes[k]=.22;
     if(left>0){(o===1?SFX.chop:SFX.rock)();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
     delete hits[k];S.dep[k]=S.time+1e9;
-    const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁'],7:['diamond',1,'钻石']}[o];
+    const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁'],7:['diamond',1,'钻石'],8:['reed',2,'芦苇'],9:['mushroom',2,'蘑菇'],10:['wood',2,'木材'],12:['iceBlock',1,'冰块']}[o];
     if(drop){S.inv[drop[0]]+=drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'破坏了','#ffd9a0');
     (o===1?SFX.treeFall:SFX.rockBreak)();
@@ -820,19 +892,22 @@ function destroyAct(etx,ety){
   if(b<2){toast('水不能破坏');return;}
   if(b===8){toast('这里已经是空地了');return;}
   const gk='g:'+k;
-  const gmax=(b===5||b===6)?3:1;
-  const gdmg=(b===5||b===6)?1+S.tools.pick:1;
+  const gmax=(b===5||b===6||b===11)?3:1;
+  const gdmg=(b===5||b===6||b===11)?1+S.tools.pick+(S.weapon==='hammer'?2:0):1;
   const gleft=(hits[gk]===undefined?gmax:hits[gk])-gdmg;
   hits[gk]=gleft;shakes[k]=.22;
   if(gleft>0){SFX.rock();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
   delete hits[gk];
   S.terr[k]=8;
   SFX.rockBreak();
-  const gdrop={2:['sand','沙子'],3:['grassBlock','草方块'],4:['dirt','泥土'],5:['stone','石头'],6:['stone','石头'],7:['sand','沙子']}[b];
+  const gdrop={2:['sand','沙子'],3:['grassBlock','草方块'],4:['dirt','泥土'],5:['stone','石头'],6:['snowBlock','雪块'],7:['sand','沙子'],9:['clay','粘土'],10:['grassBlock','草方块'],11:['iceBlock','冰块']}[b];
   if(gdrop){S.inv[gdrop[0]]=(S.inv[gdrop[0]]||0)+1;floatText(tx+.5,ty,'破坏了 +1 '+gdrop[1],'#ffd9a0');}
   if((b===5||b===6)&&Math.random()<.3){S.inv.coal+=1;floatText(tx+.5,ty-.6,'+1 煤炭','#cfcfcf');}
   if(b===6&&Math.random()<.12){S.inv.gold+=1;floatText(tx+.5,ty-.9,'+1 金','#ffe27a');}
   if((b===3||b===4)&&Math.random()<.2){S.inv.berry+=1;floatText(tx+.5,ty-.6,'+1 浆果','#ffb3c1');}
+  if(b===9&&Math.random()<.35){S.inv.clay+=1;floatText(tx+.5,ty-.6,'+1 粘土','#d8b490');}
+  if(b===2&&Math.random()<.25){S.inv.clay+=1;floatText(tx+.5,ty-.6,'+1 粘土(水边)','#d8b490');}
+  spawnP(tx+.5,ty+.5,b===6||b===11?'snow':b===9?'poison':'dust',6);
   updateHud();save();
 }
 /* ---------- boats & water monsters ---------- */
@@ -973,14 +1048,22 @@ function drawVine(sx,sy,e,t){
   for(let i=0;i<3;i++)circ(sx-TS*.14+i*TS*.14,sy-TS*.24-Math.abs(Math.sin(t*3+i))*TS*.05,TS*.035,'rgba(190,255,220,.8)');
 }
 /* ---------- armor, weapons & enchanting ---------- */
-const ARMOR_TIERS=['无','皮革','铁制','金制','钢制','钻石','无尽'];
-const ARMOR_COL=['','#a9743f','#c8ccd2','#f2c94c','#6a7f95','#7fe7ff','#c792ff'];
+const ARMOR_TIERS=['无','皮革','铁制','金制','钢制','钻石','无尽','蛮王','烈焰'];
+const ARMOR_COL=['','#a9743f','#c8ccd2','#f2c94c','#6a7f95','#7fe7ff','#c792ff','#b57a48','#ff7a3c'];
 const WEAPON_DEFS={
   melee:{name:'近战',icon:'🗡️'},
   bow:{name:'弓',icon:'🏹',tiers:['','猎弓','铁胎弓','复合弓']},
   spear:{name:'长矛',icon:'🔱',tiers:['','石矛','铁矛','钢矛']},
   gun:{name:'枪',icon:'🔫',tiers:['','手枪','步枪','狙击枪']},
-  staff:{name:'法杖',icon:'🪄',tiers:['','魔法法杖','奥术法杖']}
+  staff:{name:'法杖',icon:'🪄',tiers:['','魔法法杖','奥术法杖','厄兆法杖']},
+  whip:{name:'鞭子',icon:'〰️',tiers:['','皮鞭','烈焰鞭']},
+  hammer:{name:'战锤',icon:'🔨',tiers:['','石锤','铁战锤','极寒战锤']},
+  boomerang:{name:'回旋镖',icon:'🪃',tiers:['','木回旋镖','厄兆回旋镖']},
+  bomb:{name:'炸弹',icon:'💣',tiers:['','炸弹']},
+  staffFire:{name:'火法杖',icon:'🔥',tiers:['','火法杖']},
+  staffEarth:{name:'土法杖',icon:'🪨',tiers:['','土法杖']},
+  staffFrost:{name:'冰法杖',icon:'❄️',tiers:['','冰法杖']},
+  staffPoison:{name:'毒法杖',icon:'☠️',tiers:['','毒法杖']}
 };
 const ENCHANTS=[
   {id:'sharp',name:'锋利',desc:'武器伤害+2'},
@@ -988,26 +1071,42 @@ const ENCHANTS=[
   {id:'frost',name:'冰冻',desc:'减速敌人'},
   {id:'vamp',name:'吸血',desc:'命中回血'},
   {id:'thorns',name:'荆棘',desc:'受击反伤附近敌人'},
-  {id:'swift',name:'迅捷',desc:'移动速度+18%'}
+  {id:'swift',name:'迅捷',desc:'移动速度+18%'},
+  {id:'earth',name:'大地',desc:'击退敌人并破甲(后续伤害+3)'},
+  {id:'poison',name:'剧毒',desc:'命中使敌人中毒持续掉血'}
 ];
 function weaponName(){
   const w=S.weapon||'melee';
   if(w==='melee')return '🗡️ 近战(剑'+TOOL_TIERS[S.tools.sword]+')';
+  if(w==='bomb')return '💣 炸弹 ×'+(S.inv.bomb||0);
   const d=WEAPON_DEFS[w],tier=(S.weapons&&S.weapons[w])||0;
   return d.icon+' '+(d.tiers[tier]||d.name);
 }
 function cycleWeapon(){
   if(!running||S.dead>0)return;
   const list=['melee'];
-  for(const k of['bow','spear','gun','staff'])if(S.weapons&&S.weapons[k]>0)list.push(k);
-  if(list.length<2){toast('还没有其他武器,按 C 制作弓/长矛/枪/法杖');return;}
+  for(const k of['bow','spear','gun','staff','whip','hammer','boomerang','staffFire','staffEarth','staffFrost','staffPoison'])if(S.weapons&&S.weapons[k]>0)list.push(k);
+  if((S.inv.bomb||0)>0)list.push('bomb');
+  if(list.length<2){toast('还没有其他武器,按 C 制作弓/长矛/枪/法杖/鞭子/战锤/回旋镖/炸弹');return;}
   S.weapon=list[(list.indexOf(S.weapon)+1)%list.length];
   toast('切换武器:'+weaponName()+(S.weapon==='bow'?' (箭 '+S.inv.arrow+')':S.weapon==='gun'?' (子弹 '+S.inv.bullet+')':''));
   SFX.ui();updateHud();save();
 }
 function killMonster(e){
   const i=slimes.indexOf(e);if(i<0)return;
-  if(e.kind==='boss'){S.inv.magicStone+=1;S.inv.diamond+=2;floatText(e.x,e.y-.8,'👑 击败蛮王!+1 🔮魔法石 +2 💎钻石','#ffd9ff');toast('👑 蛮王被击败了!掉落魔法石');AU.boss=false;bossCd=300;}
+  if(isBoss(e)){
+    const d=BOSS_DEFS[e.kind];
+    for(const [k,n] of d.drops)S.inv[k]=(S.inv[k]||0)+n;
+    S.ach=S.ach||{};const first=!S.ach[e.kind];S.ach[e.kind]=1;
+    floatText(e.x,e.y-.9,d.icon+' 击败'+d.name+'! '+d.dropText,'#ffd9ff');
+    toast('🏆 成就达成:击败'+d.name+'!掉落 '+d.dropText+(first?' ('+Object.keys(S.ach).length+'/4)':''));
+    spawnP(e.x,e.y,'star',34);spawnP(e.x,e.y,d.particle,26);shakeT=Math.max(shakeT,.35);
+    AU.boss=false;AU.bossKind=null;bossCds[e.kind]=300;if(e.kind==='boss')bossCd=300;
+    SFX.chest();vibrate(80);
+  }
+  else if(e.kind==='firebug'){S.inv.coal+=1;if(Math.random()<.5)S.inv.gunpowder+=1;floatText(e.x,e.y-.8,'+1 煤炭(火虫)','#ffb060');}
+  else if(e.kind==='frostling'){S.inv.iceBlock=(S.inv.iceBlock||0)+1;floatText(e.x,e.y-.8,'+1 冰块(雪灵)','#aef3ff');}
+  else if(e.kind==='swampling'){S.inv.clay=(S.inv.clay||0)+1;if(Math.random()<.5)S.inv.string+=1;floatText(e.x,e.y-.8,'+1 粘土(沼泽怪)','#b8f0a8');}
   else if(e.kind==='zombie'){if(Math.random()<.6){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');}}
   else if(e.kind==='skeleton'){S.inv.stick+=2;floatText(e.x,e.y-.8,'+2 木棍','#e8e8e8');}
   else if(e.kind==='spider'){const sn=1+(Math.random()<.5?1:0);S.inv.string=(S.inv.string||0)+sn;floatText(e.x,e.y-.8,'+'+sn+' 蛛丝','#e6e6fa');}
@@ -1016,61 +1115,154 @@ function killMonster(e){
   slimes.splice(i,1);updateHud();save();
 }
 function vibrate(ms){try{if(isTouch&&navigator.vibrate)navigator.vibrate(ms);}catch(_){}}
+function applyElemHit(e,a){
+  if(!a||!a.elem)return;
+  if(a.elem==='fire'){e.burnT=3.2;spawnP(e.x,e.y,'flame',10);floatText(e.x,e.y-.85,'🔥 燃烧','#ffb060');}
+  else if(a.elem==='frost'){e.slowT=3;if(Math.random()<.45)e.freezeT=1.1;spawnP(e.x,e.y,'frost',10);floatText(e.x,e.y-.85,'❄️ 冰冻','#aef3ff');}
+  else if(a.elem==='poison'){e.poisonT=5;spawnP(e.x,e.y,'poison',10);floatText(e.x,e.y-.85,'☠️ 中毒','#b8f0a8');}
+  else if(a.elem==='earth'){
+    e.armorBreakT=5;spawnP(e.x,e.y,'dust',10);floatText(e.x,e.y-.85,'🪨 破甲击退','#ffd9a0');
+    const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
+    if(!isBoss(e)&&!collide(e.x+dx/d*.75,e.y+dy/d*.75,.28)){e.x+=dx/d*.75;e.y+=dy/d*.75;}
+  }
+}
 function damageMonster(e,dmg){
   vibrate(15);
   const ens=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].filter(Boolean);
   for(const en of ens)if(en.id==='sharp')dmg+=2*(en.lv||1);
+  if(e.armorBreakT>0)dmg+=3;
+  if(e.burrowT>0){floatText(e.x,e.y-.6,'钻地中,打不到!','#ffd0a0');return;}
   e.hp-=dmg;e.aggro=true;e.returning=false;
+  spawnP(e.x,e.y,isBoss(e)?BOSS_DEFS[e.kind].particle:'spark',isBoss(e)?8:4);
   for(const en of ens){
     if(en.id==='fire')e.burnT=2+(en.lv||1);
     if(en.id==='frost')e.slowT=1.5+(en.lv||1);
     if(en.id==='vamp')S.hp=Math.min(100,S.hp+(en.lv||1));
+    if(en.id==='earth'){e.armorBreakT=4+(en.lv||1);spawnP(e.x,e.y,'dust',6);}
+    if(en.id==='poison'){e.poisonT=3+(en.lv||1)*1.5;spawnP(e.x,e.y,'poison',6);}
   }
   const en=ens[0];
   floatText(e.x,e.y-.5,'-'+dmg,en?'#e6c8ff':'#ffd0c8');
   if(e.hp<=0)killMonster(e);
 }
 function shootWeapon(){
-  const w=S.weapon,tier=S.weapons[w]||0;
+  const w=S.weapon,tier=(S.weapons&&S.weapons[w])||0;
   let cd=.4,dmg=3,speed=13,life=1,kind=w;
+  atkKind=w;
+  if(w==='boomerang'){
+    cd=.55;dmg=tier>=2?9:5;speed=11;life=1.5;SFX.swing();
+    let tx=S.fx,ty=S.fy,bd=11,bt=null;
+    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
+    S.cd=cd;S.swing=.3;swingDur=.3;
+    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*speed,vy:ty*speed,t:life,friendly:true,dmg,kind:'boomerang',phase:0,hitSet:[]});
+    updateHud();return true;
+  }
+  if(w==='bomb'){
+    if((S.inv.bomb||0)<1){toast('没有炸弹了,按 C 用火药+铁做炸弹');S.cd=.4;S.weapon='melee';return true;}
+    S.inv.bomb--;cd=.8;dmg=20;speed=8.5;life=.85;SFX.swing();
+    let tx=S.fx,ty=S.fy,bd=10,bt=null;
+    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
+    S.cd=cd;S.swing=.35;swingDur=.35;
+    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*speed,vy:ty*speed,t:life,friendly:true,dmg,kind:'bomb',z:1});
+    if(S.inv.bomb<1)S.weapon='melee';
+    updateHud();return true;
+  }
+  let elem=null;
   if(w==='bow'){
-    if(S.inv.arrow<1){toast('没有箭了,按 C 用木棍+石头做箭');S.cd=.4;return true;}
-    S.inv.arrow--;cd=.45;dmg=2+tier*2;speed=14;life=1.1;SFX.swing();
+    const sel=(S.selArrow&&S.inv[S.selArrow]>0)?S.selArrow:'arrow';
+    if((S.inv[sel]||0)<1){toast('没有箭了,按 C 用木棍+石头做箭');S.cd=.4;return true;}
+    S.inv[sel]--;cd=.45;dmg=2+tier*2;speed=14;life=1.1;SFX.swing();
+    elem={arrowFire:'fire',arrowEarth:'earth',arrowFrost:'frost',arrowPoison:'poison'}[sel]||null;
+    if(elem)dmg+=2;
+    if(sel!=='arrow'&&S.inv[sel]<1){toast('属性箭用完了,切回普通箭');S.selArrow='arrow';}
+  }else if(w.startsWith('staff')&&w!=='staff'){
+    if(S.food<4){toast('饱食太低,法杖需要消耗饱食');S.cd=.4;return true;}
+    S.food-=3;cd=.55;dmg=13;speed=12;life=1.2;SFX.berry();
+    elem={staffFire:'fire',staffEarth:'earth',staffFrost:'frost',staffPoison:'poison'}[w];
   }else if(w==='gun'){
     if(S.inv.bullet<1){toast('没有子弹了,按 C 用铁+火药做子弹');S.cd=.4;return true;}
     S.inv.bullet--;cd=tier===1?.5:tier===2?.28:.9;dmg=tier===1?5:tier===2?6:14;speed=26;life=tier===3?1.2:.8;
     SFX.rockBreak();floatText(S.px+S.fx,S.py+S.fy-.6,'💥','#ffd65c');
   }else if(w==='staff'){
     if(S.food<4){toast('饱食太低,法杖需要消耗饱食');S.cd=.4;return true;}
-    S.food-=3;cd=.55;dmg=tier===1?7:11;speed=11;life=1.2;SFX.berry();
+    S.food-=3;cd=.55;dmg=tier===1?7:tier===2?11:16;speed=11;life=1.2;SFX.berry();
   }else return false;
-  S.cd=cd;S.swing=.18;
+  S.cd=cd;S.swing=w==='gun'?.22:w==='bow'?.3:.32;swingDur=S.swing;
+  if(w==='gun')spawnP(S.px+S.fx,S.py+S.fy,'flame',5);
+  if(w.startsWith('staff'))spawnP(S.px+S.fx*.6,S.py+S.fy*.6,elem==='fire'?'flame':elem==='frost'?'frost':elem==='poison'?'poison':elem==='earth'?'dust':'star',8);
   // aim assist: nearest monster within 13 tiles in facing cone
   let tx=S.fx,ty=S.fy,bd=13,bt=null;
   for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
     if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.35){bd=d;bt=e;}}
   if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
-  arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*speed,vy:ty*speed,t:life,friendly:true,dmg,kind});
+  arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*speed,vy:ty*speed,t:life,friendly:true,dmg,kind,elem});
   updateHud();
   return true;
 }
 function act(){
   if(S.dead>0||S.cd>0)return;
   if(isTouch){ // lock-on: keep facing locked monster, else nearest
-    const ranged=S.weapon==='bow'||S.weapon==='gun'||S.weapon==='staff';
-    const range=ranged?13:3.4;
+    const ranged=['bow','gun','staff','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison'].includes(S.weapon);
+    const range=ranged?13:S.weapon==='whip'?3.6:3.4;
     if(lockTarget&&(!slimes.includes(lockTarget)||lockTarget.hp<=0||Math.hypot(lockTarget.x-S.px,lockTarget.y-S.py)>range))lockTarget=null;
     let bd=range,bt=lockTarget;
     if(!bt)for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
     if(bt)lockTarget=bt;
     if(!bt)for(let y=Math.floor(S.py-3);y<=S.py+3;y++)for(let x=Math.floor(S.px-3);x<=S.px+3;x++){
-      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7))continue;
+      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12))continue;
       const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bt={x:x+.5,y:y+.5};}
     }
     if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
   }
-  if(S.weapon==='bow'||S.weapon==='gun'||S.weapon==='staff'){shootWeapon();return;}
-  S.cd=S.weapon==='spear'?.38:.32;S.swing=.18;
+  if(['bow','gun','staff','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison'].includes(S.weapon)){shootWeapon();return;}
+  atkKind=S.weapon;
+  if(S.weapon==='whip'){
+    S.cd=.18;S.swing=.22;swingDur=.22;SFX.swing();
+    const tier=S.weapons.whip||1,dmg=tier>=2?6:3;
+    let hitAny=false;
+    for(const e of [...slimes]){
+      const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<3.3&&(d<1.1||(dx*S.fx+dy*S.fy)/(d||1)>.15)){
+        damageMonster(e,dmg);hitAny=true;
+        if(tier>=2){e.burnT=2.5;spawnP(e.x,e.y,'flame',8);}
+        const bx=e.x+dx/(d||1)*.35,by=e.y+dy/(d||1)*.35;
+        if(!collide(bx,by,.28)){e.x=bx;e.y=by;}
+      }
+    }
+    for(let i=deer.length-1;i>=0;i--){const e=deer[i],d=Math.hypot(e.x-S.px,e.y-S.py);
+      if(d<3.3){e.hp-=dmg;floatText(e.x,e.y-.5,'-'+dmg,'#ffd0c8');hitAny=true;
+        if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(i,1);}}}
+    spawnP(S.px+S.fx*1.8,S.py+S.fy*1.8,tier>=2?'flame':'dust',6);
+    if(hitAny)vibrate(12);
+    updateHud();return;
+  }
+  if(S.weapon==='hammer'){
+    S.cd=.75;S.swing=.42;swingDur=.42;
+    const tier=S.weapons.hammer||1,dmg=tier>=3?17:tier>=2?12:8;
+    const cx=S.px+S.fx*1.5,cy=S.py+S.fy*1.5;
+    let hitAny=false;
+    for(const e of [...slimes]){
+      if(Math.hypot(e.x-cx,e.y-cy)<1.75||Math.hypot(e.x-S.px,e.y-S.py)<1.3){
+        damageMonster(e,dmg);hitAny=true;
+        if(tier>=3){e.slowT=2.5;spawnP(e.x,e.y,'frost',10);}
+        const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
+        const bx=e.x+dx/d*.8,by=e.y+dy/d*.8;
+        if(!collide(bx,by,.28)&&!isBoss(e)){e.x=bx;e.y=by;}
+      }
+    }
+    spawnP(cx,cy,tier>=3?'frost':'dust',18);shakeT=Math.max(shakeT,.22);SFX.explosion();vibrate(35);
+    floatText(cx,cy-.7,'🔨 震地!','#ffd9a0');
+    if(!hitAny){ // smash blocks/ground in front, much faster than tools
+      const tx=Math.floor(cx),ty=Math.floor(cy);
+      if(stAt(tx,ty)||getB(tx,ty)>=2)destroyAct(tx,ty);
+    }
+    updateHud();return;
+  }
+  S.cd=S.weapon==='spear'?.38:.32;S.swing=.24;swingDur=.24;
   let best=null,bd=S.weapon==='spear'?3.4:2.3;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
   if(!best){bd=1.9;for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}}
@@ -1078,7 +1270,7 @@ function act(){
   const x0=Math.floor(S.px-2),x1=Math.floor(S.px+2),y0=Math.floor(S.py-2),y1=Math.floor(S.py+2);
   if(!best||best.k==='deer')for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const o=objAt(x,y);
-    if(!(o>=1&&o<=3||o===6||o===7))continue;
+    if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
     if(d<bd){bd=d;best={k:'obj',x,y,o};}
   }
@@ -1098,6 +1290,21 @@ function act(){
     return;
   }
   const k=best.x+','+best.y;
+  if(best.o===8){
+    S.inv.reed=(S.inv.reed||0)+2;S.dep[k]=S.time+90;SFX.berry();
+    floatText(best.x+.5,best.y,'+2 🌾 芦苇','#d8f0a8');spawnP(best.x+.5,best.y+.5,'leaf',5);updateHud();return;
+  }
+  if(best.o===9){
+    S.inv.mushroom=(S.inv.mushroom||0)+2;S.dep[k]=S.time+120;SFX.berry();
+    floatText(best.x+.5,best.y,'+2 🍄 蘑菇','#ffc8a8');spawnP(best.x+.5,best.y+.5,'poison',4);updateHud();return;
+  }
+  if(best.o===12){
+    if(S.tools.pick<1){toast('冰晶需要石镐才能开采');return;}
+    const left=(hits[k]===undefined?2:hits[k])-(1+S.tools.pick);hits[k]=left;shakes[k]=.22;
+    if(left>0){SFX.rock();floatText(best.x+.5,best.y,'铛','#e9e9e9');return;}
+    delete hits[k];S.inv.iceBlock=(S.inv.iceBlock||0)+2;S.dep[k]=S.time+600;SFX.rockBreak();
+    floatText(best.x+.5,best.y,'+2 🧊 冰块','#aef3ff');spawnP(best.x+.5,best.y+.5,'frost',10);updateHud();return;
+  }
   if(best.o===3){
     const n=2+(Math.random()<.5?1:0);
     S.inv.berry+=n;S.dep[k]=S.time+70;SFX.berry();
@@ -1106,14 +1313,17 @@ function act(){
   }
   if(best.o===6&&S.tools.pick<1){toast('铁矿需要石镐,按 C 打开制作界面');return;}
   if(best.o===7&&S.tools.pick<2){toast('💎 钻石矿!需要铁镐以上才能开采');return;}
-  const max=best.o===1?3:best.o===6?5:best.o===7?8:4;
-  const toolDmg=best.o===1?1+S.tools.axe:1+S.tools.pick;
+  const max=best.o===1||best.o===10?3:best.o===6?5:best.o===7?8:4;
+  const toolDmg=best.o===1||best.o===10?1+S.tools.axe:1+S.tools.pick;
   const left=(hits[k]===undefined?max:hits[k])-toolDmg;
   hits[k]=left;shakes[k]=.22;
-  if(left>0){(best.o===1?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,best.o===1?'咔':'铛','#e9e9e9');return;}
+  if(left>0){(best.o===1||best.o===10?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,best.o===1||best.o===10?'咔':'铛','#e9e9e9');spawnP(best.x+.5,best.y+.5,best.o===1||best.o===10?'leaf':'dust',4);return;}
   delete hits[k];
-  (best.o===1?SFX.treeFall:SFX.rockBreak)();
-  if(best.o===1){
+  (best.o===1||best.o===10?SFX.treeFall:SFX.rockBreak)();
+  if(best.o===10){
+    S.inv.wood+=3;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+3 木材(棕榈)','#ffd9a0');
+    S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 🥥椰子(苹果)','#ffb3b3');spawnP(best.x+.5,best.y+.5,'leaf',10);
+  }else if(best.o===1){
     const n=2+(Math.random()<.5?1:0)+(S.tools.axe>=2&&Math.random()<.5?1:0);
     S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
     if(Math.random()<.3){S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 苹果','#ffb3b3');}
@@ -1168,11 +1378,13 @@ function selectPlace(kind){
 }
 function eatBest(){
   if(S.dead>0||!running||invOpen)return;
+  if(S.hp<=50&&(S.inv.potionHp||0)>=1){usePotion('potionHp');return;}
   if(S.hp<=65&&(S.inv.bandage||0)>=1){S.inv.bandage--;S.hp=Math.min(100,S.hp+30);SFX.eat();toast('用了绷带 +30生命');floatText(S.px,S.py-.8,'+30 ❤️','#ffb3c1');updateHud();save();return;}
   if(S.food>=98){toast('已经吃饱了');return;}
   if(S.inv.meat>=1)craft(6);
   else if(S.inv.apple>=1){S.inv.apple--;S.food=Math.min(100,S.food+25);S.hp=Math.min(100,S.hp+4);SFX.eat();toast('吃了苹果 +25饱食');updateHud();save();}
   else if(S.inv.berry>=1)craft(5);
+  else if(S.inv.mushroom>=1){S.inv.mushroom--;S.food=Math.min(100,S.food+18);S.hp=Math.min(100,S.hp+6);SFX.eat();toast('吃了蘑菇 +18饱食');updateHud();save();}
   else toast('没有食物了,去摘浆果或打猎吧');
 }
 function placeSelected(etx,ety){
@@ -1201,6 +1413,7 @@ function placeSelectedInner(){
   else if(selBlock==='window')placeStation('window');
   else if(selBlock==='lamp')placeStation('lamp');
   else if(selBlock==='fence')placeStation('fence');
+  else if(selBlock==='ladder')placeStation('ladder');
 }
 function placeBlock(){
   if(S.dead>0||!running||invOpen)return;
@@ -1220,8 +1433,8 @@ function placeBlock(){
 }
 function placeStation(type){
   if(S.dead>0||!running)return;
-  const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉',ench:'附魔台',shelf:'书架',torch:'火把',chest:'箱子',door:'木门',roofWood:'木屋顶',roofStone:'石屋顶',window:'窗户',lamp:'灯',fence:'栅栏'};
-  const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf',torch:'torch',chest:'chest',door:'door',roofWood:'roofWood',roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence'}[type];
+  const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉',ench:'附魔台',shelf:'书架',torch:'火把',chest:'箱子',door:'木门',roofWood:'木屋顶',roofStone:'石屋顶',window:'窗户',lamp:'灯',fence:'栅栏',ladder:'梯子'};
+  const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf',torch:'torch',chest:'chest',door:'door',roofWood:'roofWood',roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence',ladder:'ladder'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+((type==='ench'||type==='shelf')?',去房屋遗迹里找(不能制作)':',先在制作面板里做一个'));return;}
   const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
@@ -1232,7 +1445,7 @@ function placeStation(type){
   S.inv[item]--;
   rebuildFires();
   if(type==='torch'||type==='lamp')SFX.fire();else SFX.wall();
-  toast(type==='bed'?'床放好了,按 R 睡觉并设为重生点':type==='torch'?'火把插好了,夜里照明驱怪':type==='lamp'?'灯挂好了,照得远,怪物不敢靠近':type==='door'?'木门装好了,按 F / 点按开关':type==='chest'?'箱子放好了,按 F / 点按打开储物':(type==='roofWood'||type==='roofStone')?'屋顶盖好了,可以从下面走过':names[type]+'放好了,站在旁边使用');
+  toast(type==='ladder'?'梯子靠好了,贴着它就能爬上高处':type==='bed'?'床放好了,按 R 睡觉并设为重生点':type==='torch'?'火把插好了,夜里照明驱怪':type==='lamp'?'灯挂好了,照得远,怪物不敢靠近':type==='door'?'木门装好了,按 F / 点按开关':type==='chest'?'箱子放好了,按 F / 点按打开储物':(type==='roofWood'||type==='roofStone')?'屋顶盖好了,可以从下面走过':names[type]+'放好了,站在旁边使用');
   updateHud();save();
 }
 /* ---------- interact: doors, chests, treasure ---------- */
@@ -1353,11 +1566,13 @@ const SPELL_DEFS={
   fire:{name:'火球术',icon:'🔥',food:6,desc:'火球伤害14+燃烧+溅射'},
   frost:{name:'冰冻新星',icon:'❄️',food:5,desc:'周围4格伤害6+减速4秒'},
   heal:{name:'治疗术',icon:'💚',food:8,desc:'恢复35生命'},
-  bolt:{name:'闪电链',icon:'⚡',food:10,desc:'闪电伤害18并跳跃2个敌人'}
+  bolt:{name:'闪电链',icon:'⚡',food:10,desc:'闪电伤害18并跳跃2个敌人'},
+  earth:{name:'土震术',icon:'🪨',food:7,desc:'石弹伤害16+震地溅射+破甲击退'},
+  poison:{name:'毒雾术',icon:'☠️',food:7,desc:'周围5格敌人中毒DoT+伤害5'}
 };
-const SPELL_ORDER=['fire','frost','heal','bolt'];
-const BOOK_SPELL={bookFire:'fire',bookFrost:'frost',bookHeal:'heal',bookBolt:'bolt'};
-const ENCH_BOOK={enchSharp:'sharp',enchFire:'fire',enchFrost:'frost',enchVamp:'vamp',enchThorns:'thorns',enchSwift:'swift'};
+const SPELL_ORDER=['fire','frost','earth','poison','heal','bolt'];
+const BOOK_SPELL={bookFire:'fire',bookFrost:'frost',bookHeal:'heal',bookBolt:'bolt',bookEarth:'earth',bookPoison:'poison'};
+const ENCH_BOOK={enchSharp:'sharp',enchFire:'fire',enchFrost:'frost',enchVamp:'vamp',enchThorns:'thorns',enchSwift:'swift',enchEarth:'earth',enchPoison:'poison'};
 function learnedSpells(){return SPELL_ORDER.filter(k=>S.spells&&S.spells[k]);}
 function houseBarrierKind(st){
   if(!st)return null;
@@ -1365,8 +1580,8 @@ function houseBarrierKind(st){
   if(st.t==='stoneWall')return 'stone';
   if(st.t==='window')return 'window';
   if(st.t==='door')return 'door';
-  if(st.t==='block'&&st.kind==='plank')return 'wood';
-  if(st.t==='block'&&(st.kind==='stoneBrick'||st.kind==='glass'))return 'stone';
+  if(st.t==='block'&&['plank','logBlock','woolRed','woolBlue','mushroomBlock'].includes(st.kind))return 'wood';
+  if(st.t==='block'&&['stoneBrick','glass','redBrick','mossBrick','sandstone','obsidian','clayBrick','iceBlock','snowBlock','magmaBlock'].includes(st.kind))return 'stone';
   return null;
 }
 function analyzeHouseAt(sx,sy){
@@ -1544,7 +1759,8 @@ const MERCHANT_GOODS=[
   {item:'arrow',n:12,price:2,desc:'弓的弹药'},
   {item:'bullet',n:10,price:3,desc:'枪的弹药'},
   {item:'bandage',n:1,price:2,desc:'按Q回30生命'},
-  {item:'torch',n:3,price:1,desc:'照明驱怪'}
+  {item:'torch',n:3,price:1,desc:'照明驱怪'},
+  {item:'huntMap',n:1,price:8,desc:'🗺️ 讨伐地图:屏幕边缘追踪四大Boss位置+距离(按N大地图标记)'}
 ];
 const MAGE_GOODS=[
   {staff:1,name:'🪄 魔法法杖',price:6,desc:'魔法弹伤害7,耗饱食'},
@@ -1559,9 +1775,14 @@ const MAGE_GOODS=[
   {item:'enchVamp',n:1,price:8,desc:'附魔台旁使用:武器吸血Lv2'},
   {item:'enchThorns',n:1,price:5,desc:'附魔台旁使用:铠甲荆棘Lv2'},
   {item:'enchSwift',n:1,price:5,desc:'附魔台旁使用:铠甲迅捷Lv2'},
-  {item:'magicStone',n:1,price:4,desc:'附魔材料'}
+  {item:'bookEarth',n:1,price:6,desc:'背包点开学土震术(Y释放)'},
+  {item:'bookPoison',n:1,price:6,desc:'背包点开学毒雾术(Y释放)'},
+  {item:'enchEarth',n:1,price:6,desc:'附魔台旁使用:武器大地Lv2'},
+  {item:'enchPoison',n:1,price:6,desc:'附魔台旁使用:武器剧毒Lv2'},
+  {item:'magicStone',n:1,price:4,desc:'附魔材料(蛮王也掉,附魔/基础法杖用)'}
 ];
 function goodOwned(g){
+  if(g.item==='huntMap')return !!S.huntMap;
   if(g.staff)return (S.weapons.staff||0)>=g.staff;
   if(g.item&&BOOK_SPELL[g.item])return !!(S.spells&&S.spells[BOOK_SPELL[g.item]])||(S.inv[g.item]||0)>0;
   return false;
@@ -1598,6 +1819,7 @@ function buyGood(g){
     label=g.name;
   }else{
     S.inv[g.item]=(S.inv[g.item]||0)+(g.n||1);
+    if(g.item==='huntMap'){S.huntMap=true;setTimeout(()=>toast('🗺️ 讨伐地图生效:屏幕边缘箭头指向四大Boss,按N看大地图'),60);}
     label=(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:'');
   }
   floatText(S.px,S.py-.9,'买到 '+label,'#ffe27a');
@@ -1664,7 +1886,7 @@ function castSpell(){
     targets=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<4.2);
     if(!targets.length){toast('周围4格没有敌人,别浪费冰冻新星');return;}
   }
-  S.food-=def.food;spellCd=.85;S.swing=.18;
+  S.food-=def.food;spellCd=.85;S.swing=.34;swingDur=.34;atkKind='staff';
   if(key==='fire'){
     let tx=S.fx,ty=S.fy,bd=13,bt=null;
     for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
@@ -1681,6 +1903,20 @@ function castSpell(){
     S.hp=Math.min(100,S.hp+35);
     floatText(S.px,S.py-.9,'💚 +35 生命','#a8f0c0');
     SFX.eat();
+  }else if(key==='earth'){
+    let tx=S.fx,ty=S.fy,bd=13,bt=null;
+    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
+    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*11,vy:ty*11,t:1.25,friendly:true,dmg:16,kind:'spellEarth',spell:'earth',elem:'earth'});
+    floatText(S.px+tx,S.py+ty-.7,'🪨 土震术','#ffd9a0');spawnP(S.px,S.py,'dust',10);
+    SFX.rockBreak();shakeT=Math.max(shakeT,.15);
+  }else if(key==='poison'){
+    const targets2=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<5.2);
+    for(const e of [...targets2]){e.poisonT=6;floatText(e.x,e.y-.8,'☠️ 中毒','#b8f0a8');damageMonster(e,5);}
+    spawnP(S.px,S.py,'poison',30);
+    floatText(S.px,S.py-.9,'☠️ 毒雾术','#b8f0a8');
+    SFX.berry();
   }else if(key==='bolt'){
     targets.forEach((e,i)=>{floatText(e.x,e.y-.9,'⚡ 闪电','#ffe27a');damageMonster(e,i?11:18);});
     SFX.rockBreak();vibrate(30);
@@ -1714,7 +1950,7 @@ function renderActionMenu(){
     ['🧱 木墙','木3',()=>craft(2),S.inv.wood<3],
     ['🪨 石墙','石4',()=>craft(3),S.inv.stone<4],
     ['🧨 TNT','木3 石5',()=>craft(4),!(S.inv.wood>=3&&S.inv.stone>=5)],
-    ['🧱 放'+BLOCKS[selBlock].name,'B ×'+(S.inv[selBlock]||0),()=>placeBlock(),(S.inv[selBlock]||0)<1],
+    ['🧱 放'+PLACE_DEFS[selBlock].name,'B ×'+(S.inv[selBlock]||0),()=>placeBlock(),(S.inv[selBlock]||0)<1],
     ['🔄 切换方块','V',()=>{cycleBlock();renderActionMenu();},false],
     ['🛠️ 放制作台','×'+(S.inv.craftTable||0),()=>placeStation('table'),(S.inv.craftTable||0)<1],
     ['🔥 放熔炉','×'+(S.inv.furnace||0),()=>placeStation('furnace'),(S.inv.furnace||0)<1],
@@ -1855,12 +2091,54 @@ const RECIPES=[
   {id:'enchWeapon',ench:'weapon',name:'✨ 附魔武器',cost:{magicStone:1},desc:'附魔台旁:锋利/火焰/冰冻/吸血',req:'ench'},
   {id:'woodBoat',give:['woodBoat',1],name:'🛶 木船',cost:{plank:6,stick:2},desc:'水边按G放船上船,航行一般',req:'table'},
   {id:'steelBoat',give:['steelBoat',1],name:'🚢 钢铁船',cost:{steel:6,iron:4,plank:4},desc:'航行快+船舱储物+撞击伤害',req:'blast'},
-  {id:'enchArmor',ench:'armor',name:'✨ 附魔铠甲',cost:{magicStone:1},desc:'附魔台旁:荆棘/迅捷/锋利',req:'ench'}
+  {id:'enchArmor',ench:'armor',name:'✨ 附魔铠甲',cost:{magicStone:1},desc:'附魔台旁:荆棘/迅捷/锋利',req:'ench'},
+  {id:'redBrick',cat:'🧱 新方块',give:['redBrick',2],name:'🧱 红砖 ×2',cost:{clay:2,stone:2},desc:'红砖方块',req:'table'},
+  {id:'mossBrick',cat:'🧱 新方块',give:['mossBrick',2],name:'🌿 苔石砖 ×2',cost:{stoneBrick:2,grassBlock:1},desc:'古朴苔砖',req:'table'},
+  {id:'logBlock',cat:'🧱 新方块',give:['logBlock',2],name:'🪵 原木 ×2',cost:{wood:2},desc:'树皮年轮方块'},
+  {id:'stoneSlab',cat:'🧱 新方块',give:['stoneSlab',2],name:'🪜 石台阶 ×2',cost:{stoneBrick:1},desc:'半格台阶可走上去'},
+  {id:'sandstone',cat:'🧱 新方块',give:['sandstone',2],name:'🏜️ 沙岩 ×2',cost:{sand:4},desc:'沙漠建筑方块',req:'table'},
+  {id:'iceBlock',cat:'🧱 新方块',give:['iceBlock',1],name:'🧊 冰块',cost:{snowBlock:2},desc:'站上去滑行',req:'table'},
+  {id:'obsidian',cat:'🧱 新方块',give:['obsidian',1],name:'⬛ 黑曜石',cost:{stone:2,coal:2},desc:'极坚硬方块',req:'furnace'},
+  {id:'clayBrick',cat:'🧱 新方块',give:['clayBrick',2],name:'🟧 粘土砖 ×2',cost:{clay:4},desc:'粘土烧砖',req:'furnace'},
+  {id:'wool',cat:'🧱 新方块',give:['wool',1],name:'🐑 羊毛',cost:{string:3,grassBlock:1},desc:'纺羊毛'},
+  {id:'woolRed',cat:'🧱 新方块',give:['woolRed',1],name:'🟥 红羊毛',cost:{wool:1,berry:2},desc:'浆果染色'},
+  {id:'woolBlue',cat:'🧱 新方块',give:['woolBlue',1],name:'🟦 蓝羊毛',cost:{wool:1,glass:1},desc:'蓝染羊毛'},
+  {id:'carpetRed',cat:'🧱 新方块',give:['carpetRed',2],name:'🟥 红地毯 ×2',cost:{wool:1,reed:1},desc:'平铺可走过'},
+  {id:'ladder',cat:'🧱 新方块',give:['ladder',2],name:'🪜 梯子 ×2',cost:{stick:4},desc:'靠墙攀爬高低差'},
+  {id:'magmaBlock',cat:'🧱 新方块',give:['magmaBlock',1],name:'🌋 岩浆块',cost:{stone:3,coal:3},desc:'发光发热驱怪烫脚',req:'furnace'},
+  {id:'mushroomBlock',cat:'🧱 新方块',give:['mushroomBlock',1],name:'🍄 蘑菇块',cost:{mushroom:4},desc:'沼泽风情方块',req:'table'},
+  {id:'whip1',cat:'⚔️ 新武器',tool:'whip',tier:1,name:'〰️ 皮鞭',cost:{stick:2,string:4,meat:1},desc:'中距离横扫,攻速极快,伤害3',req:'table'},
+  {id:'hammer1',cat:'⚔️ 新武器',tool:'hammer',tier:1,name:'🔨 石锤',cost:{stick:3,stone:5},desc:'慢速高伤8震地范围,砸方块快'},
+  {id:'hammer2',cat:'⚔️ 新武器',tool:'hammer',tier:2,name:'🔨 铁战锤',cost:{stick:3,iron:5},desc:'震地伤害12',req:'table'},
+  {id:'boomerang1',cat:'⚔️ 新武器',tool:'boomerang',tier:1,name:'🪃 木回旋镖',cost:{plank:3,stick:2},desc:'飞出再飞回,伤害5',req:'table'},
+  {id:'bomb',cat:'⚔️ 新武器',give:['bomb',3],name:'💣 炸弹 ×3',cost:{gunpowder:2,iron:1},desc:'Z切换投掷,范围爆炸20',req:'table'},
+  {id:'potionHp',cat:'🧪 药水',give:['potionHp',1],name:'🧪 生命药水',cost:{berry:3,apple:1,glass:1},desc:'恢复55生命,低血按Q',req:'table'},
+  {id:'potionSpeed',cat:'🧪 药水',give:['potionSpeed',1],name:'🧪 速度药水',cost:{reed:2,berry:2,glass:1},desc:'60秒移动+45%',req:'table'},
+  {id:'potionNight',cat:'🧪 药水',give:['potionNight',1],name:'🧪 夜视药水',cost:{mushroom:2,coal:1,glass:1},desc:'90秒夜里看得清',req:'table'},
+  {id:'totemFlame',cat:'🗿 Boss召唤',give:['totemFlame',1],name:'🗿 烈焰图腾',cost:{coal:4,gunpowder:2,gold:1},desc:'沙漠点开召唤烈焰虫母',req:'table'},
+  {id:'totemBarb',cat:'🗿 Boss召唤',give:['totemBarb',1],name:'🗿 蛮王图腾',cost:{meat:4,magicStone:1},desc:'高山/雪地召唤孤高蛮王',req:'table'},
+  {id:'totemFrost',cat:'🗿 Boss召唤',give:['totemFrost',1],name:'🗿 极寒图腾',cost:{iceBlock:2,diamond:1},desc:'雪地/冰湖召唤极寒巫妖',req:'table'},
+  {id:'totemOmen',cat:'🗿 Boss召唤',give:['totemOmen',1],name:'🗿 厄兆图腾',cost:{mushroom:4,reed:2,magicStone:1},desc:'沼泽召唤厄兆法皇',req:'table'},
+  {id:'whip2',cat:'👑 Boss装备',tool:'whip',tier:2,name:'🔥 烈焰鞭',cost:{flameCore:1,string:4,steel:2},desc:'横扫伤害6+点燃',req:'blast'},
+  {id:'armor8',cat:'👑 Boss装备',tool:'armor',tier:8,name:'🔥 烈焰铠甲',cost:{flameCore:1,diamond:4},desc:'减伤80%',req:'blast'},
+  {id:'armor7',cat:'👑 Boss装备',tool:'armor',tier:7,name:'👑 蛮王铠甲',cost:{barbHeart:1,steel:4},desc:'减伤76%',req:'blast'},
+  {id:'hammer3',cat:'👑 Boss装备',tool:'hammer',tier:3,name:'❄️ 极寒战锤',cost:{frostCore:1,steel:4},desc:'震地伤害17+冰冻减速',req:'blast'},
+  {id:'boomerang2',cat:'👑 Boss装备',tool:'boomerang',tier:2,name:'🔮 厄兆回旋镖',cost:{omenCore:1,diamond:2},desc:'伤害9,来回穿透',req:'blast'},
+  {id:'staff3',cat:'👑 Boss装备',tool:'staff',tier:3,name:'🔮 厄兆法杖',cost:{omenCore:1,gold:3,magicStone:1},desc:'魔法弹伤害16,耗饱食',req:'blast'},
+  {id:'staffFire',cat:'👑 Boss装备',tool:'staffFire',tier:1,name:'🔥 火法杖',cost:{flameCore:1,stick:2,magicStone:1},desc:'火弹伤害13+燃烧DoT,耗饱食',req:'table'},
+  {id:'staffEarth',cat:'👑 Boss装备',tool:'staffEarth',tier:1,name:'🪨 土法杖',cost:{earthCore:1,stick:2,magicStone:1},desc:'石弹伤害13+击退破甲,耗饱食',req:'table'},
+  {id:'staffFrost',cat:'👑 Boss装备',tool:'staffFrost',tier:1,name:'❄️ 冰法杖',cost:{frostCore:1,stick:2,magicStone:1},desc:'冰弹伤害13+减速冻结,耗饱食',req:'table'},
+  {id:'staffPoison',cat:'👑 Boss装备',tool:'staffPoison',tier:1,name:'☠️ 毒法杖',cost:{omenCore:1,stick:2,magicStone:1},desc:'毒弹伤害13+中毒DoT,耗饱食',req:'table'},
+  {id:'arrowFire',cat:'🏹 属性箭',give:['arrowFire',8],name:'🔥 火焰箭 ×8',cost:{arrow:8,coal:2},desc:'背包点开选中,燃烧DoT'},
+  {id:'arrowEarth',cat:'🏹 属性箭',give:['arrowEarth',8],name:'🪨 土箭 ×8',cost:{arrow:8,stone:2},desc:'背包点开选中,击退破甲'},
+  {id:'arrowFrost',cat:'🏹 属性箭',give:['arrowFrost',8],name:'❄️ 冰箭 ×8',cost:{arrow:8,iceBlock:1},desc:'背包点开选中,减速冻结'},
+  {id:'arrowPoison',cat:'🏹 属性箭',give:['arrowPoison',8],name:'☠️ 毒箭 ×8',cost:{arrow:8,mushroom:2},desc:'背包点开选中,中毒DoT'}
 ];
-const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉',glass:'玻璃'};
-const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'}};
+const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉',glass:'玻璃',clay:'粘土',wool:'羊毛',reed:'芦苇',mushroom:'蘑菇',flameCore:'烈焰核心',barbHeart:'蛮王之心',frostCore:'极寒核心',omenCore:'厄兆核心',berry:'浆果',apple:'苹果',snowBlock:'雪块',iceBlock:'冰块',obsidian:'黑曜石',stoneBrick:'石砖',earthCore:'大地核心',flameCore:'烈焰核心',frostCore:'极寒核心',omenCore:'毒核心'};
+const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'},
+redBrick:{name:'红砖',hp:42,top:'#b0523f',front:'#96422f'},mossBrick:{name:'苔石砖',hp:42,top:'#7d8f6d',front:'#66755c'},logBlock:{name:'原木',hp:24,top:'#c9a86a',front:'#6e4a29'},stoneSlab:{name:'石台阶',hp:26,top:'#a8adb3',front:'#83898f'},sandstone:{name:'沙岩',hp:30,top:'#e3cf9e',front:'#cbb27e'},snowBlock:{name:'雪块',hp:8,top:'#ffffff',front:'#dce8f2'},iceBlock:{name:'冰块',hp:14,top:'#bfe9f7',front:'#8fcbe8'},obsidian:{name:'黑曜石',hp:110,top:'#35264d',front:'#241735'},clayBrick:{name:'粘土砖',hp:34,top:'#c47a52',front:'#a55f3d'},woolRed:{name:'红羊毛',hp:10,top:'#d64545',front:'#b53434'},woolBlue:{name:'蓝羊毛',hp:10,top:'#4a7fd6',front:'#3863b3'},carpetRed:{name:'红地毯',hp:5,top:'#c23b3b',front:'#9e2c2c'},magmaBlock:{name:'岩浆块',hp:46,top:'#7a2d16',front:'#5c2010'},mushroomBlock:{name:'蘑菇块',hp:16,top:'#c95a4a',front:'#e8d8c0'}};
 const BLOCK_KINDS=Object.keys(BLOCKS);
-const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'},blastFurnace:{name:'高炉'},enchantTable:{name:'附魔台'},bookshelf:{name:'书架'},torch:{name:'火把'},chest:{name:'箱子'},door:{name:'木门'},roofWood:{name:'木屋顶'},roofStone:{name:'石屋顶'},window:{name:'窗户'},lamp:{name:'灯'},fence:{name:'栅栏'}};
+const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'},blastFurnace:{name:'高炉'},enchantTable:{name:'附魔台'},bookshelf:{name:'书架'},torch:{name:'火把'},chest:{name:'箱子'},door:{name:'木门'},roofWood:{name:'木屋顶'},roofStone:{name:'石屋顶'},window:{name:'窗户'},lamp:{name:'灯'},fence:{name:'栅栏'},redBrick:{name:'红砖'},mossBrick:{name:'苔石砖'},logBlock:{name:'原木'},stoneSlab:{name:'石台阶'},sandstone:{name:'沙岩'},snowBlock:{name:'雪块'},iceBlock:{name:'冰块'},obsidian:{name:'黑曜石'},clayBrick:{name:'粘土砖'},woolRed:{name:'红羊毛'},woolBlue:{name:'蓝羊毛'},carpetRed:{name:'红地毯'},ladder:{name:'梯子'},magmaBlock:{name:'岩浆块'},mushroomBlock:{name:'蘑菇块'}};
 const PLACE_KINDS=Object.keys(PLACE_DEFS);
 let craftOpen=false,craftSig='';
 function costText(cost){return Object.entries(cost).map(([k,n])=>COST_NAMES[k]+n).join(' ');}
@@ -1880,7 +2158,10 @@ function renderCraftPanel(){
   if(sig===craftSig)return;
   craftSig=sig;
   panel.innerHTML='<div style="grid-column:1/-1;font-weight:700;font-size:13px">制作工具 <span style="color:var(--muted);font-weight:400">再点一次“制作”或按 C 关闭</span></div>';
+  let lastRCat='';
   for(const r of RECIPES){
+    const rc=r.cat||'🛠️ 基础与工具';
+    if(rc!==lastRCat){lastRCat=rc;const h=document.createElement('div');h.className='craftCat';h.textContent=rc;panel.appendChild(h);}
     const owned=!!r.tool&&ownedTier(r)>=r.tier;
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
@@ -1908,7 +2189,7 @@ function enchantInfo(){
     if(Math.hypot(x-table.x,y-table.y)>4)continue;
     if(st.t==='shelf')shelf++;
     else if(st.t==='fire')fire++;
-    else if(st.t==='block'&&(st.kind==='stoneBrick'||st.kind==='glass'))fancy+=st.lv||1;
+    else if(st.t==='block'&&['stoneBrick','glass','obsidian','mossBrick','redBrick'].includes(st.kind))fancy+=st.lv||1;
   }
   let lv=1,cost=1,next='';
   if(shelf>=8&&fire>=1&&fancy>=4){lv=3;cost=3;}
@@ -1929,7 +2210,7 @@ function craftTool(r){
   if(r.give)S.inv[r.give[0]]=(S.inv[r.give[0]]||0)+r.give[1];
   else if(r.ench){
     S.inv.magicStone-=(enchInfo.cost-1); // base cost 1 already deducted
-    const pool=r.ench==='weapon'?ENCHANTS.filter(e=>['sharp','fire','frost','vamp'].includes(e.id)):ENCHANTS.filter(e=>['thorns','swift','sharp'].includes(e.id));
+    const pool=r.ench==='weapon'?ENCHANTS.filter(e=>['sharp','fire','frost','vamp','earth','poison'].includes(e.id)):ENCHANTS.filter(e=>['thorns','swift','sharp'].includes(e.id));
     const en=pool[Math.floor(Math.random()*pool.length)];
     S.ench[r.ench]={id:en.id,name:en.name,lv:enchInfo.lv};
     let msg='✨ '+['','初级','中级','高级'][enchInfo.lv]+'附魔成功:'+en.name+' Lv'+enchInfo.lv+'('+en.desc+')';
@@ -2069,7 +2350,7 @@ function audioAmbient(dt,di){
   let near=9;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<near)near=d;}
   AU.tension=near<8&&di.dark>.3;
-  if(!AU.boss&&slimes.some(e=>e.kind==='boss'))AU.boss=true;
+  if(!AU.boss&&slimes.some(e=>isBoss(e)&&e.aggro)){AU.boss=true;AU.bossKind=slimes.find(e=>isBoss(e)&&e.aggro).kind;}
   ambT-=dt;if(ambT>0)return;
   ambT=.12+Math.random()*.3;
   const f=nearestFire(S.px,S.py,9);
@@ -2114,8 +2395,15 @@ function musicStep(t){
   if(k===0){
     seq.night=dayInfo().dark>.5;
     seq.bar=(seq.bar+1)%4;
-    seq.dur=60/(AU.boss?92:seq.night?50:66)/2;
-    seq.chord=AU.boss?[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]][seq.bar]:(seq.night?NIGHTP:DAYP)[seq.bar];
+    const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84}[AU.bossKind]||92;
+    seq.dur=60/(AU.boss?bossTempo:seq.night?50:66)/2;
+    const bossChords={
+      boss:[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]],
+      bossFlame:[[40,43,47,50],[38,42,45,49],[36,40,43,47],[38,41,45,50]],
+      bossFrost:[[45,52,57,60],[43,50,55,59],[41,48,53,57],[43,50,55,60]],
+      bossOmen:[[38,44,45,51],[36,42,43,49],[34,40,41,47],[37,43,44,50]]
+    }[AU.bossKind]||[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]];
+    seq.chord=AU.boss?bossChords[seq.bar]:(seq.night?NIGHTP:DAYP)[seq.bar];
     const len=seq.dur*8;
     for(const m of seq.chord)padNote(NOTEF(seq.night?m:m+12),t,len,seq.night?.06:.07,seq.night?700:1400);
   }
@@ -2127,7 +2415,12 @@ function musicStep(t){
     seq.mi=Math.max(0,Math.min(sc.length-1,seq.mi+Math.floor(Math.random()*5)-2));
     pluck(NOTEF(sc[seq.mi]),t+(Math.random()<.3?seq.dur*.5:0),seq.night?.09:.11,seq.night?2:1.2,seq.night?'sine':'triangle');
   }
-  if(AU.boss){kick(t);if(k%2===0)pluck(NOTEF(seq.chord[0]+12),t,.3,1.4,'sawtooth');}
+  if(AU.boss){
+    if(AU.bossKind==='bossFlame'){kick(t);if(k%2===0)pluck(NOTEF(seq.chord[0]+12),t,.3,1.2,'sawtooth');if(k%4===2)pluck(NOTEF(seq.chord[2]+24),t,.12,.7,'square');}
+    else if(AU.bossKind==='bossFrost'){if(k===0)kick(t);if(k%2===0)pluck(NOTEF(seq.chord[k/2%4]+36),t,.14,2.2,'sine');}
+    else if(AU.bossKind==='bossOmen'){kick(t);if(k%2===0)pluck(NOTEF(seq.chord[0]+13),t,.22,1.6,'square');if(k===6)pluck(NOTEF(seq.chord[1]+25),t,.1,1.4,'triangle');}
+    else{kick(t);if(k%2===0)pluck(NOTEF(seq.chord[0]+12),t,.3,1.4,'sawtooth');}
+  }
   else if(AU.tension&&k%2===0)kick(t);
   seq.step++;
 }
@@ -2179,6 +2472,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&!e.repeat){if(!interactNearest())toast('附近没有门/箱子/宝箱/NPC可互动');}
   if(e.code==='KeyZ'&&!e.repeat)cycleWeapon();
   if(e.code==='KeyY'&&!e.repeat)castSpell();
+  if(e.code==='KeyN'&&!e.repeat)toggleBigMap();
   if(e.code==='KeyU'&&!e.repeat)cycleSpell();
   if(e.code==='KeyG'&&!e.repeat)toggleBoat();
   if(e.code==='KeyT'&&!e.repeat)boatStorage();
@@ -2369,30 +2663,46 @@ document.querySelectorAll('.slot').forEach(b=>{
 function trySpawn(){
   const di=dayInfo();
   bossCd=Math.max(0,bossCd-1.2);
-  if(bossCd<=0&&!slimes.some(e=>e.kind==='boss')){
+  for(const k in bossCds)bossCds[k]=Math.max(0,bossCds[k]-2.4);
+  // Barbarian: near diamond ore in the highlands (upgraded)
+  if(bossCd<=0&&bossCds.boss<=0&&!slimes.some(e=>e.kind==='boss')){
     outer:
     for(let y=Math.floor(S.py)-14;y<=Math.floor(S.py)+14;y++)
       for(let x=Math.floor(S.px)-14;x<=Math.floor(S.px)+14;x++){
         if(objAt(x,y)!==7)continue;
-        if(Math.random()<.35){
-          const bx=x+2.5,by=y+1.5;
-          if(getB(Math.floor(bx),Math.floor(by))>=2&&!blockedTile(Math.floor(bx),Math.floor(by))){
-            slimes.push({x:bx,y:by,hx:bx,hy:by,hp:120,maxHp:120,cd:0,ph:0,kind:'boss',aggro:false});
-            toast('⚠️ 钻石矿附近传来咆哮——Boss 蛮王出现了!');
-            SFX.die();
-          }
-        }
-        bossCd=90;break outer;
+        if(Math.random()<.35)spawnBoss('boss',x+2.5,y+1.5);
+        bossCd=90;bossCds.boss=Math.max(bossCds.boss,90);break outer;
       }
+  }
+  // Other three bosses: rare in their own biome
+  for(const kind of['bossFlame','bossFrost','bossOmen']){
+    if(bossCds[kind]>0||slimes.some(e=>e.kind===kind))continue;
+    const def=BOSS_DEFS[kind];
+    let tiles=0;
+    for(let y=Math.floor(S.py)-13;y<=S.py+13;y+=2)for(let x=Math.floor(S.px)-13;x<=S.px+13;x+=2)
+      if(def.biomes.includes(getB(x,y)))tiles++;
+    if(tiles<14){bossCds[kind]=18;continue;}
+    if(Math.random()<.16){
+      for(let n=0;n<16;n++){
+        const a=Math.random()*6.2832,dist=10+Math.random()*4;
+        const x=S.px+Math.cos(a)*dist,y=S.py+Math.sin(a)*dist;
+        if(!def.biomes.includes(getB(Math.floor(x),Math.floor(y))))continue;
+        if(spawnBoss(kind,x,y))break;
+      }
+      bossCds[kind]=150;
+    }else bossCds[kind]=22;
   }
   if(di.dark>.45&&slimes.length<5&&Math.random()<.55){
     for(let n=0;n<6;n++){
       const a=Math.random()*6.2832,d=11+Math.random()*7;
       const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d);
       if(getB(x,y)<2||blockedTile(x,y)||nearestFire(x+.5,y+.5,6))continue;
-      const r=Math.random();
-      const kind=r<.35?'slime':r<.6?'zombie':r<.8?'skeleton':'spider';
-      const hp=kind==='slime'?3:kind==='zombie'?9:kind==='spider'?5:6;
+      const r=Math.random(),sb=getB(x,y);
+      let kind=r<.35?'slime':r<.6?'zombie':r<.8?'skeleton':'spider';
+      if(sb===9)kind=r<.34?'swampling':r<.58?'zombie':r<.8?'spider':'skeleton';
+      else if(sb===7||sb===10)kind=r<.34?'firebug':r<.62?'skeleton':r<.84?'spider':'zombie';
+      else if(sb===6||sb===11||sb===5)kind=r<.34?'frostling':r<.62?'skeleton':r<.84?'zombie':'spider';
+      const hp=kind==='slime'?3:kind==='zombie'?9:kind==='spider'?5:kind==='firebug'?7:kind==='frostling'?8:kind==='swampling'?10:6;
       slimes.push({x:x+.5,y:y+.5,hx:x+.5,hy:y+.5,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind,aggro:false});break;
     }
   }
@@ -2410,7 +2720,7 @@ function trySpawn(){
     for(let n=0;n<6;n++){
       const a=Math.random()*6.2832,d=12+Math.random()*10;
       const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d),b=getB(x,y);
-      if((b!==3&&b!==4)||blockedTile(x,y))continue;
+      if((b!==3&&b!==4&&b!==10)||blockedTile(x,y))continue;
       deer.push({x:x+.5,y:y+.5,hp:2,t:0,dx:0,dy:0,dir:1,ph:Math.random()*6});break;
     }
   }
@@ -2420,6 +2730,15 @@ function update(dt){
   for(const k in shakes){shakes[k]-=dt;if(shakes[k]<=0)delete shakes[k];}
   for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0)floats.splice(i,1);}
   S.safeT=Math.max(0,(S.safeT||0)-dt);
+  S.buffSpeed=Math.max(0,(S.buffSpeed||0)-dt);
+  S.buffNight=Math.max(0,(S.buffNight||0)-dt);
+  landT=Math.max(0,landT-dt);shakeT=Math.max(0,shakeT-dt);
+  updateParticles(dt);updateHazards(dt);ambientFx(dt);
+  if(S.curseT>0){S.curseT-=dt;S.hp-=dt*1.5;S.food=Math.max(0,S.food-dt*1.2);
+    if(Math.random()<dt*5)spawnP(S.px,S.py,'poison',2);
+    if(S.hp<=0){die();return;}}
+  if(S.burnT>0){S.burnT-=dt;S.hp-=dt*2.2;if(Math.random()<dt*8)spawnP(S.px,S.py,'flame',2);
+    if(S.hp<=0){die();return;}}
   if(S.dead>0||!Number.isFinite(S.dead)){S.dead=(Number.isFinite(S.dead)?S.dead:0)-dt;if(S.dead<=0)respawn();return;}
 
   const sxIn=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
@@ -2432,9 +2751,21 @@ function update(dt){
   const sprint=((K.ShiftLeft||K.ShiftRight)&&mag>.1||Math.hypot(joy.x,joy.y)>.92)&&!crouching;
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
   if(isTouch&&btnAct&&lockTarget&&slimes.includes(lockTarget)){const dx=lockTarget.x-S.px,dy=lockTarget.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
-  const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
+  const pBiome=getB(Math.floor(S.px),Math.floor(S.py));
+  const inShallow=pBiome===1;
+  const pSt=stAt(Math.floor(S.px),Math.floor(S.py));
+  const onIce=pBiome===11||(pSt&&pSt.t==='block'&&pSt.kind==='iceBlock');
   if(S.slowT>0)S.slowT-=dt;
-  const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
+  const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9?.58:1)*((S.buffSpeed>0)?1.45:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
+  if(pBiome===9&&!S.onBoat){
+    poisonT+=dt;
+    if(poisonT>4){poisonT=0;hurtPlayer(2,true);floatText(S.px,S.py-.8,'☠️ 沼泽毒雾','#b8f0a8');spawnP(S.px,S.py,'poison',8);}
+  }else poisonT=Math.max(0,poisonT-dt*2);
+  if(pBiome===10&&S.hp<100)S.hp=Math.min(100,S.hp+dt*1.1);
+  if(pSt&&pSt.t==='block'&&pSt.kind==='magmaBlock'&&S.pz<=0){
+    S.hp-=dt*3;if(Math.random()<dt*7)spawnP(S.px,S.py,'flame',2);
+    if(S.hp<=0){die();return;}
+  }
   const p={x:S.px,y:S.py};
   if(S.onBoat&&S.boat){
     const bsp=(S.boat.type==='steel'?8.5:5.2)*(sprint?1.3:1);
@@ -2455,8 +2786,13 @@ function update(dt){
     }
   }else{
     if(S.boat){S.boat.vx=0;S.boat.vy=0;}
-    if(!playerCollide(p.x+ix*sp*dt,p.y))p.x+=ix*sp*dt;
-    if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
+    if(onIce&&S.pz<=0){ // slippery: inertia, hard to stop/turn
+      pvx+=(ix*sp*1.12-pvx)*Math.min(1,dt*2.1);
+      pvy+=(iy*sp*1.12-pvy)*Math.min(1,dt*2.1);
+      if(Math.hypot(pvx,pvy)>.8&&Math.random()<dt*7)spawnP(S.px,S.py,'frost',2);
+    }else{pvx=ix*sp;pvy=iy*sp;}
+    if(!playerCollide(p.x+pvx*dt,p.y))p.x+=pvx*dt;else pvx*=.25;
+    if(!playerCollide(p.x,p.y+pvy*dt))p.y+=pvy*dt;else pvy*=.25;
   }
   const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
@@ -2481,12 +2817,20 @@ function update(dt){
     S.vz-=22*dt;S.pz+=S.vz*dt;
     if(S.pz<=0){
       if(S.vz<-13)hurtPlayer(Math.round((-S.vz-13)*3));
+      if(S.vz<-4){landT=.28;spawnP(S.px,S.py,pBiome===6||pBiome===11?'snow':pBiome===9?'poison':'dust',9);}
       S.pz=0;S.vz=0;
     }
   }
   if(moved){
     stepT-=dt*(sprint?1.55:1);
-    if(stepT<=0){stepT=.38;SFX.step(getB(Math.floor(S.px),Math.floor(S.py)));}
+    if(stepT<=0){stepT=.38;SFX.step(getB(Math.floor(S.px),Math.floor(S.py)));
+      if(pBiome===6||pBiome===11)addTrack(S.px,S.py,'snow');
+      else if(pBiome===7||pBiome===2)addTrack(S.px,S.py,'sand');
+      else if(pBiome===9)addTrack(S.px,S.py,'mud');
+      if(inShallow)spawnP(S.px,S.py,'splash',4);
+      else if(pBiome===7&&sprint)spawnP(S.px,S.py,'sand',3);
+      else if(pBiome===3||pBiome===4)spawnP(S.px,S.py,'leaf',1);
+    }
   }else stepT=.05;
 
   S.food=Math.max(0,S.food-dt*.35*(sprint?1.6:1));
@@ -2494,7 +2838,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5,true)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;if(destroyTarget)destroyAct(destroyTarget.x,destroyTarget.y);else destroyAct();}
+  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.24;swingDur=.24;atkKind=S.weapon;if(destroyTarget)destroyAct(destroyTarget.x,destroyTarget.y);else destroyAct();}
   else if(K.KeyJ||leftAct||btnAct)act();
 
   for(const key in S.st){
@@ -2505,6 +2849,7 @@ function update(dt){
     }
   }
   spawnT-=dt;if(spawnT<=0){spawnT=2.4;trySpawn();}
+  markExplored(dt);
   ruinT-=dt;if(ruinT<=0){ruinT=.4;checkTreasureGuards();}
   updateNpcs(dt);
   const di=dayInfo();
@@ -2513,23 +2858,33 @@ function update(dt){
   for(let i=slimes.length-1;i>=0;i--){
     const e=slimes[i],dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
     e.cd=Math.max(0,e.cd-dt);e.ph+=dt;
-    if((e.kind!=='boss'&&d>40)||e.hp<=0){slimes.splice(i,1);continue;}
+    if((!isBoss(e)&&d>40)||(isBoss(e)&&!e.aggro&&d>62)||e.hp<=0){if(isBoss(e)&&e.hp>0)bossCds[e.kind]=Math.max(bossCds[e.kind],45);slimes.splice(i,1);continue;}
     if(e.hx===undefined){e.hx=e.x;e.hy=e.y;}
-    const aggroRange=crouching?(e.kind==='boss'?6:3.5):(e.kind==='boss'?17:12),leashRange=e.kind==='boss'?25:19;
+    const aggroRange=crouching?(isBoss(e)?6:3.5):(isBoss(e)?17:12),leashRange=isBoss(e)?26:19;
     if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
     if(!e.aggro&&!e.returning&&d<aggroRange)e.aggro=true;
-    if(e.aggro&&crouching&&d>(e.kind==='boss'?9:6)){e.aggro=false;e.returning=true;if(e.kind==='boss')e.hp=e.maxHp;}
-    if(e.aggro&&(d>leashRange||Math.hypot(e.x-e.hx,e.y-e.hy)>32)){
+    if(e.aggro&&crouching&&d>(isBoss(e)?9:6)){e.aggro=false;e.returning=true;if(isBoss(e)){e.hp=e.maxHp;e.enraged=false;toast(BOSS_DEFS[e.kind].name+'失去了你的踪迹,回去了');}}
+    if(e.aggro&&(d>leashRange||Math.hypot(e.x-e.hx,e.y-e.hy)>34)){
       e.aggro=false;e.returning=true;
-      if(e.kind==='boss'){e.hp=e.maxHp;toast('蛮王放弃追击,回到了钻石矿旁');}
+      if(isBoss(e)){e.hp=e.maxHp;e.enraged=false;e.burrowT=0;e.leapT=0;toast(BOSS_DEFS[e.kind].name+'放弃追击,回到了老巢(血量回满)');}
     }
     if(di.dark<.15&&(e.kind==='slime'||e.kind==='zombie'||e.kind==='spider'||!e.kind))e.hp-=dt*.8;
     let vx=0,vy=0;
-    const f=e.kind==='boss'||e.kind==='skeleton'?null:nearestFire(e.x,e.y,5.5);
-    if(e.burnT>0){e.burnT-=dt;e.hp-=dt*1.6;if(Math.random()<dt*6)floatText(e.x,e.y-.7,'🔥','#ffb060');if(e.hp<=0){killMonster(e);continue;}}
+    const f=isBoss(e)||e.kind==='skeleton'||e.kind==='firebug'?null:nearestFire(e.x,e.y,5.5);
+    if(e.burnT>0){e.burnT-=dt;e.hp-=dt*1.9;if(Math.random()<dt*7)spawnP(e.x,e.y,'flame',2);if(e.hp<=0){killMonster(e);continue;}}
+    if(e.poisonT>0){e.poisonT-=dt;e.hp-=dt*1.7;if(Math.random()<dt*7)spawnP(e.x,e.y,'poison',2);if(e.hp<=0){killMonster(e);continue;}}
     if(e.slowT>0)e.slowT-=dt;
-    const spd=(e.kind==='boss'?1.05:e.kind==='zombie'?2.0:e.kind==='skeleton'?1.7:e.kind==='spider'?2.7:e.kind==='ghost'?2.4:e.kind==='vine'?1.2:1.8)*(e.slowT>0?.45:1);
-    if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;e.hp-=dt*1.2;}
+    if(e.freezeT>0)e.freezeT-=dt;
+    if(e.armorBreakT>0)e.armorBreakT-=dt;
+    const magmaSt=stAt(Math.floor(e.x),Math.floor(e.y));
+    if(magmaSt&&magmaSt.t==='block'&&magmaSt.kind==='magmaBlock'&&e.kind!=='bossFlame'&&e.kind!=='firebug'){
+      e.hp-=dt*3;e.burnT=Math.max(e.burnT||0,.6);
+      if(e.hp<=0){killMonster(e);continue;}
+    }
+    const spd=(isBoss(e)?BOSS_DEFS[e.kind].speed*(e.enraged?1.45:1):e.kind==='zombie'?2.0:e.kind==='skeleton'?1.7:e.kind==='spider'?2.7:e.kind==='ghost'?2.4:e.kind==='vine'?1.2:e.kind==='firebug'?2.5:e.kind==='frostling'?2.1:e.kind==='swampling'?1.55:1.8)*(e.slowT>0?.45:1)*(e.freezeT>0?0:1);
+    const bossMove=isBoss(e)?updateBoss(e,dt,d,dx,dy):null;
+    if(bossMove){vx=bossMove[0]*(e.freezeT>0?0:1);vy=bossMove[1]*(e.freezeT>0?0:1);}
+    else if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;e.hp-=dt*1.2;}
     else if(e.kind==='skeleton'&&e.aggro){
       if(d<4.5){vx=-dx/d*spd;vy=-dy/d*spd;}
       else if(d>8){vx=dx/d*spd;vy=dy/d*spd;}
@@ -2572,29 +2927,81 @@ function update(dt){
       const nx=e.x+vx*dt,ny=e.y+vy*dt;
       if(getB(Math.floor(nx),Math.floor(e.y))<2)e.x=nx;
       if(getB(Math.floor(e.x),Math.floor(ny))<2)e.y=ny;
-    }else moveEnt(e,vx*dt,vy*dt,.28);
-    const reach=e.kind==='boss'?1.25:.8;
-    if(e.kind!=='skeleton'&&e.aggro&&d<reach&&e.cd<=0){
-      hurtPlayer(e.kind==='boss'?26:e.kind==='zombie'?15:e.kind==='spider'?7:e.kind==='ghost'?11:e.kind==='vine'?8:9);e.cd=e.kind==='boss'?1.4:e.kind==='spider'?.8:1;
+    }else if(isBoss(e)&&(e.burrowT>0||e.leapT>0)){e.x+=vx*dt;e.y+=vy*dt;}
+    else moveEnt(e,vx*dt,vy*dt,isBoss(e)?.42:.28);
+    const reach=isBoss(e)?1.35:.8;
+    if(e.kind!=='skeleton'&&e.aggro&&d<reach&&e.cd<=0&&!(e.burrowT>0)){
+      hurtPlayer(isBoss(e)?BOSS_DEFS[e.kind].dmg*(e.enraged?1.3:1):e.kind==='zombie'?15:e.kind==='spider'?7:e.kind==='ghost'?11:e.kind==='vine'?8:e.kind==='firebug'?10:e.kind==='frostling'?9:e.kind==='swampling'?11:9);
+      if(e.kind==='firebug')S.burnT=1.6;
+      if(e.kind==='frostling')S.slowT=Math.max(S.slowT||0,1.6);
+      if(e.kind==='swampling')S.curseT=Math.max(S.curseT||0,2.5);
+      e.cd=isBoss(e)?1.4:e.kind==='spider'?.8:1;
       const bx=e.x-dx/d*.6,by=e.y-dy/d*.6;
       if(!collide(bx,by,.28)){e.x=bx;e.y=by;}
     }
   }
   for(let i=arrows.length-1;i>=0;i--){
-    const a=arrows[i];a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;
+    const a=arrows[i];
+    if(a.kind==='boomerang'){
+      a.phase+=dt;
+      if(a.phase>.48){
+        const dx=S.px-a.x,dy=S.py-a.y,dd=Math.hypot(dx,dy)||1;
+        a.vx+=(dx/dd*13-a.vx)*Math.min(1,dt*7);
+        a.vy+=(dy/dd*13-a.vy)*Math.min(1,dt*7);
+        if(dd<.55){arrows.splice(i,1);continue;}
+      }
+      if(Math.random()<dt*22)spawnP(a.x,a.y,'star',1);
+    }
+    if(a.kind==='bomb'){a.z=Math.max(0,(a.z||1)-dt*1.15);if(Math.random()<dt*18)spawnP(a.x,a.y,'smoke',1);}
+    if(a.elem&&Math.random()<dt*26)spawnP(a.x,a.y,a.elem==='fire'?'flame':a.elem==='frost'?'frost':a.elem==='poison'?'poison':'dust',1);
+    a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;
     if(a.friendly){
+      if(a.kind==='bomb'&&(a.t<=0||a.z<=0)){explodeBomb(a.x,a.y,a.dmg||20);arrows.splice(i,1);continue;}
       let hit=false;
-      for(const e of [...slimes]){if(Math.hypot(a.x-e.x,a.y-e.y)<(e.kind==='boss'?.8:.5)){damageMonster(e,a.dmg||3);if(a.spell==='fire'){e.burnT=3;floatText(e.x,e.y-.9,'🔥 燃烧','#ffb060');for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.9){o.burnT=2;damageMonster(o,7);}}hit=true;break;}}
-      if(!hit)for(let j=deer.length-1;j>=0;j--){const e=deer[j];if(Math.hypot(a.x-e.x,a.y-e.y)<.5){e.hp-=a.dmg||3;floatText(e.x,e.y-.5,'-'+(a.dmg||3),'#ffd0c8');if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(j,1);updateHud();}hit=true;break;}}
+      for(const e of [...slimes]){
+        if(a.kind==='boomerang'&&a.hitSet&&a.hitSet.includes(e))continue;
+        if(Math.hypot(a.x-e.x,a.y-e.y)<(isBoss(e)?.85:.5)){
+          damageMonster(e,a.dmg||3);
+          applyElemHit(e,a);
+          if(a.spell==='fire'){e.burnT=3;floatText(e.x,e.y-.9,'🔥 燃烧','#ffb060');for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.9){o.burnT=2;damageMonster(o,7);}}
+          if(a.spell==='earth'){spawnP(e.x,e.y,'dust',18);shakeT=Math.max(shakeT,.2);
+            for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.8){o.armorBreakT=5;damageMonster(o,8);}}
+          if(a.kind==='boomerang'){if(a.hitSet)a.hitSet.push(e);}
+          else hit=true;
+          break;
+        }
+      }
+      if(!hit&&a.kind!=='boomerang')for(let j=deer.length-1;j>=0;j--){const e=deer[j];if(Math.hypot(a.x-e.x,a.y-e.y)<.5){e.hp-=a.dmg||3;floatText(e.x,e.y-.5,'-'+(a.dmg||3),'#ffd0c8');if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(j,1);updateHud();}hit=true;break;}}
       if(hit){arrows.splice(i,1);continue;}
-    }else if(Math.hypot(a.x-S.px,a.y-S.py)<.45&&S.pz<.6){if(a.kind==='vine'){hurtPlayer(6);S.slowT=2;floatText(S.px,S.py-.7,'🌿 被藤蔓缠住减速','#a8f0c0');}else hurtPlayer(9);arrows.splice(i,1);continue;}
-    if(a.t<=0||blockedTile(Math.floor(a.x),Math.floor(a.y),null,a.friendly?'player':null))arrows.splice(i,1);
+    }else if(Math.hypot(a.x-S.px,a.y-S.py)<.45&&S.pz<.6){
+      if(a.kind==='vine'){hurtPlayer(6);S.slowT=2;floatText(S.px,S.py-.7,'🌿 被藤蔓缠住减速','#a8f0c0');}
+      else if(a.kind==='bossFire'){hurtPlayer(a.dmg||12);S.burnT=2.2;spawnP(S.px,S.py,'flame',10);}
+      else if(a.kind==='ice'){hurtPlayer(a.dmg||12);S.slowT=Math.max(S.slowT||0,2.6);spawnP(S.px,S.py,'frost',10);floatText(S.px,S.py-.7,'❄️ 冰冻减速','#aef3ff');}
+      else if(a.kind==='poison'){hurtPlayer(a.dmg||12);S.curseT=Math.max(S.curseT||0,4);spawnP(S.px,S.py,'poison',10);}
+      else if(a.kind==='rock'){hurtPlayer(a.dmg||16);shakeT=Math.max(shakeT,.25);spawnP(S.px,S.py,'dust',10);}
+      else hurtPlayer(a.dmg||9);
+      arrows.splice(i,1);continue;
+    }
+    if(a.t<=0||(a.kind!=='boomerang'&&a.kind!=='bomb'&&blockedTile(Math.floor(a.x),Math.floor(a.y),null,a.friendly?'player':null))){
+      if(a.kind==='bomb')explodeBomb(a.x,a.y,a.dmg||20);
+      arrows.splice(i,1);
+    }
   }
-  const boss=slimes.find(e=>e.kind==='boss');
+  const boss=slimes.filter(e=>isBoss(e)&&e.aggro).sort((a,b)=>Math.hypot(a.x-S.px,a.y-S.py)-Math.hypot(b.x-S.px,b.y-S.py))[0];
   const bb=$('bossBar');
-  if(bb){bb.hidden=!(boss&&boss.aggro);if(boss&&boss.aggro)$('bossHp').style.width=Math.max(0,boss.hp/(boss.maxHp||120)*100)+'%';}
-  AU.boss=!!boss&&boss.aggro;
-  combatState=S.dead<=0&&((!!boss&&boss.aggro)||slimes.some(e=>e.aggro&&Math.hypot(e.x-S.px,e.y-S.py)<5));
+  if(bb){
+    bb.hidden=!boss;
+    if(boss){
+      const def=BOSS_DEFS[boss.kind];
+      $('bossName').textContent=def.icon+' '+def.name+(boss.enraged?' · 狂暴':'');
+      const hpEl=$('bossHp');
+      hpEl.style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';
+      hpEl.style.background=def.bar;
+    }
+  }
+  AU.boss=!!boss;AU.bossKind=boss?boss.kind:null;
+  combatState=S.dead<=0&&(!!boss||slimes.some(e=>e.aggro&&Math.hypot(e.x-S.px,e.y-S.py)<5));
+  updateBossTrack();
   const ct=$('combatTag');
   if(ct){ct.hidden=!combatState;if(combatState)ct.textContent=rightAct?'🛡️ 格挡中 · 伤害大幅降低':'⚔️ 战斗状态 · 左键攻击 · 右键格挡';}
   for(let i=deer.length-1;i>=0;i--){
@@ -2615,6 +3022,481 @@ function update(dt){
 
   hudT-=dt;if(hudT<=0){hudT=.1;updateHud();}
   saveT-=dt;if(saveT<=0){saveT=5;save();}
+}
+
+/* ---------- particles, hazards, tracks (capped for performance) ---------- */
+let particles=[],hazards=[],tracks=[];
+const P_COL={flame:['#ff8a3c','#ffc93c','#e85d10'],frost:['#aef3ff','#ffffff','#59d6f2'],poison:['#8fe36a','#c8ff9a','#4a9a3a'],star:['#ffe9a8','#c792ff','#ffffff'],dust:['#d8c8a8','#b8a888','#e8dcc0'],splash:['#aef3ff','#59b6e8','#ffffff'],leaf:['#6ab85c','#a8d86a','#3f8a44'],snow:['#ffffff','#e8f4ff','#cfe8ff'],spark:['#ffe27a','#ffffff','#ffb35c'],bubble:['#c8ffd8','#8fe3a8','#ffffff'],firefly:['#ffe98a','#fff6c0','#d8ff8a'],sand:['#e8d29c','#d8bc7c','#f4e4b8'],smoke:['rgba(230,235,240,.7)','rgba(200,210,220,.55)','rgba(255,255,255,.8)']};
+function spawnP(x,y,kind,n){
+  n=n||6;
+  for(let i=0;i<n;i++){
+    if(particles.length>=280)particles.shift();
+    const a=Math.random()*6.2832,sp=.3+Math.random()*1.5;
+    particles.push({x:x+(Math.random()-.5)*.5,y:y+(Math.random()-.5)*.5,z:Math.random()*.7,
+      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:kind==='flame'||kind==='smoke'||kind==='firefly'?.7+Math.random()*.9:kind==='snow'||kind==='leaf'?-.25-Math.random()*.3:Math.random()*1.4-.2,
+      t:0,max:.55+Math.random()*.95,kind,size:.5+Math.random()*.9,ph:Math.random()*6.28});
+  }
+}
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){const q=particles[i];q.t+=dt;
+    if(q.t>=q.max){particles.splice(i,1);continue;}
+    q.x+=q.vx*dt+(q.kind==='snow'||q.kind==='leaf'?Math.sin(q.t*4+q.ph)*dt*.7:0);
+    q.y+=q.vy*dt;q.z+=q.vz*dt;
+    if(q.kind!=='flame'&&q.kind!=='smoke'&&q.kind!=='firefly'&&q.kind!=='snow')q.vz-=2.6*dt;
+    if(q.z<0){q.z=0;q.vz*=-.3;}
+  }
+  for(let i=tracks.length-1;i>=0;i--){tracks[i].t-=dt;if(tracks[i].t<=0)tracks.splice(i,1);}
+}
+function addTrack(x,y,kind){
+  if(tracks.length>=130)tracks.shift();
+  tracks.push({x,y,kind,t:kind==='snow'?16:9,max:kind==='snow'?16:9,ph:Math.random()*6.28});
+}
+function drawTracks(isoX,isoY){
+  for(const tr of tracks){
+    const gx=isoX(tr.x,tr.y),gy=isoY(tr.x,tr.y,getH(Math.floor(tr.x),Math.floor(tr.y)));
+    const a=Math.min(.5,tr.t/tr.max*.55);
+    ell(gx,gy,TS*.13,TS*.06,tr.kind==='snow'?'rgba(170,200,225,'+a+')':tr.kind==='sand'?'rgba(160,125,70,'+a+')':'rgba(50,70,40,'+a+')');
+  }
+}
+function drawParticles(isoX,isoY,t){
+  for(const q of particles){
+    const gx=isoX(q.x,q.y),gy=isoY(q.x,q.y,getH(Math.floor(q.x),Math.floor(q.y)))-TS*(.25+q.z*.55);
+    const k=1-q.t/q.max,cols=P_COL[q.kind]||P_COL.star,col=cols[Math.floor(q.ph)%cols.length];
+    ctx.globalAlpha=Math.min(1,k*1.6)*(q.kind==='smoke'?.5:.92);
+    const r=TS*.055*q.size*(q.kind==='smoke'?2.6:q.kind==='flame'?1.25:1);
+    if(q.kind==='star'||q.kind==='spark'){
+      seg(gx-r*1.7,gy,gx+r*1.7,gy,2,col);seg(gx,gy-r*1.7,gx,gy+r*1.7,2,col);
+    }else if(q.kind==='frost'){
+      poly([[gx,gy-r*1.6],[gx+r,gy],[gx,gy+r*1.6],[gx-r,gy]],col);
+    }else if(q.kind==='leaf'){
+      ctx.save();ctx.translate(gx,gy);ctx.rotate(q.ph+t*3);ell(0,0,r*1.5,r*.65,col);ctx.restore();
+    }else if(q.kind==='firefly'){
+      circ(gx,gy,r*2.1,'rgba(255,240,150,.28)');circ(gx,gy,r,col);
+    }else if(q.kind==='sand'){
+      seg(gx-r*2.4,gy,gx+r*2.4,gy-r*.5,1.8,col);
+    }else circ(gx,gy,r,col);
+  }
+  ctx.globalAlpha=1;
+}
+function addHazard(x,y,r,t,kind,dmg){hazards.push({x,y,r,t,max:t,kind,dmg});}
+function updateHazards(dt){
+  for(let i=hazards.length-1;i>=0;i--){const h=hazards[i];h.t-=dt;
+    if(Math.random()<dt*9)spawnP(h.x+(Math.random()-.5)*h.r*1.4,h.y+(Math.random()-.5)*h.r*1.4,h.kind==='ice'?'frost':h.kind==='fire'?'flame':'poison',2);
+    if(h.t>0)continue;
+    hazards.splice(i,1);
+    spawnP(h.x,h.y,h.kind==='ice'?'frost':h.kind==='fire'?'flame':h.kind==='curse'?'star':'poison',22);
+    shakeT=Math.max(shakeT,.18);SFX.explosion();
+    if(Math.hypot(S.px-h.x,S.py-h.y)<h.r&&S.pz<.7){
+      hurtPlayer(h.dmg);
+      if(h.kind==='ice'){S.slowT=Math.max(S.slowT||0,2.6);floatText(S.px,S.py-.8,'❄️ 被冰冻减速','#aef3ff');}
+      if(h.kind==='poison'||h.kind==='curse'){S.curseT=Math.max(S.curseT||0,5);floatText(S.px,S.py-.8,'☠️ 中毒/诅咒','#b8f0a8');}
+      if(h.kind==='fire'){S.burnT=2.5;floatText(S.px,S.py-.8,'🔥 燃烧','#ffb060');}
+    }
+  }
+}
+function drawHazards(isoX,isoY,t){
+  for(const h of hazards){
+    const gx=isoX(h.x,h.y),gy=isoY(h.x,h.y,getH(Math.floor(h.x),Math.floor(h.y)));
+    const k=1-h.t/h.max,pulse=.75+.25*Math.sin(t*14);
+    const col=h.kind==='ice'?'89,214,242':h.kind==='fire'?'255,120,50':h.kind==='curse'?'199,146,255':'120,220,90';
+    ctx.fillStyle='rgba('+col+','+(0.10+k*.22)+')';
+    ctx.beginPath();ctx.ellipse(gx,gy,TS*.82*h.r,TS*.41*h.r,0,0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba('+col+','+(0.55+.4*pulse)+')';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(gx,gy,TS*.82*h.r*k,TS*.41*h.r*k,0,0,6.283);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(gx,gy,TS*.82*h.r,TS*.41*h.r,0,0,6.283);ctx.stroke();
+    ctx.font=Math.round(TS*.42)+'px '+FONT;ctx.textAlign='center';
+    ctx.fillText(h.kind==='ice'?'❄️':h.kind==='fire'?'🔥':h.kind==='curse'?'🔮':'☠️',gx,gy-TS*.15);
+  }
+}
+function ambientFx(dt){
+  fxT-=dt;if(fxT>0)return;fxT=.13;
+  const b=getB(Math.floor(S.px),Math.floor(S.py));
+  const rx=S.px+(Math.random()-.5)*13,ry=S.py+(Math.random()-.5)*13;
+  if(b===9){spawnP(rx,ry,'firefly',2);if(Math.random()<.6)spawnP(S.px+(Math.random()-.5)*7,S.py+(Math.random()-.5)*7,'poison',2);}
+  else if(b===7)spawnP(rx,ry,'sand',3);
+  else if(b===6||b===11)spawnP(rx,ry,'snow',3);
+  else if(b===5)spawnP(rx,ry,'smoke',2);
+  else if(b===10||b===4)spawnP(rx,ry,'leaf',2);
+  else if(b<2)spawnP(S.px+(Math.random()-.5)*5,S.py+(Math.random()-.5)*5,'splash',2);
+  for(const f of fires)if(Math.hypot(f.x+.5-S.px,f.y+.5-S.py)<9&&Math.random()<.5)spawnP(f.x+.5,f.y+.5,'flame',1);
+  for(const key in S.st){const st=S.st[key];
+    if(st.t==='block'&&st.kind==='magmaBlock'&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<8&&Math.random()<.7)spawnP(st.x+.5,st.y+.5,'flame',2);}
+  for(const e of slimes)if(isBoss(e)&&e.aggro&&Math.random()<.8)spawnP(e.x,e.y,BOSS_DEFS[e.kind].particle,2);
+}
+
+/* ---------- four bosses ---------- */
+const BOSS_DEFS={
+  boss:{name:'孤高蛮王',icon:'👑',hp:175,dmg:26,speed:1.12,particle:'dust',biomes:[5,6,11],bar:'linear-gradient(90deg,#c0392b,#e74c3c,#f39c12)',drops:[['magicStone',2],['barbHeart',1],['earthCore',1],['bookEarth',1],['enchEarth',1],['diamond',3],['gold',3]],dropText:'🔮魔法石×2 ❤️大地之心 🪨大地核心 📙土法术书 ✨土附魔书 💎×3 🟡×3',warn:'⚠️ 高山传来咆哮——孤高蛮王出现了!'},
+  bossFlame:{name:'烈焰虫母',icon:'🔥',hp:150,dmg:20,speed:1.35,particle:'flame',biomes:[7,10],bar:'linear-gradient(90deg,#e85d10,#ff8a3c,#ffd65c)',drops:[['flameCore',1],['bookFire',1],['enchFire',1],['gold',3],['coal',4]],dropText:'🔥烈焰核心 📕火法术书 ✨火焰附魔书 🟡×3 ⚫×4',warn:'⚠️ 沙漠地面隆起——烈焰虫母钻出来了!'},
+  bossFrost:{name:'极寒巫妖',icon:'❄️',hp:145,dmg:18,speed:1.25,particle:'frost',biomes:[6,11],bar:'linear-gradient(90deg,#2f7fc9,#59d6f2,#e8fbff)',drops:[['frostCore',1],['bookFrost',1],['enchFrost',1],['diamond',2],['iceBlock',4]],dropText:'❄️极寒核心 📘冰法术书 ✨冰附魔书 💎×2 🧊×4',warn:'⚠️ 寒风刺骨——极寒巫妖降临雪地!'},
+  bossOmen:{name:'厄兆法皇',icon:'🔮',hp:165,dmg:19,speed:1.15,particle:'poison',biomes:[9],bar:'linear-gradient(90deg,#4a2d7a,#8a5ac9,#8fe36a)',drops:[['omenCore',1],['bookPoison',1],['enchPoison',1],['magicStone',1],['mushroom',4]],dropText:'☠️毒核心 📗毒法术书 ✨毒附魔书 🔮魔法石 🍄×4',warn:'⚠️ 沼泽毒雾翻涌——厄兆法皇现身!'}
+};
+let bossCds={boss:0,bossFlame:0,bossFrost:0,bossOmen:0};
+function isBoss(e){return !!e&&!!BOSS_DEFS[e.kind];}
+function spawnBoss(kind,x,y,announce){
+  if(slimes.some(e=>e.kind===kind))return null;
+  const d=BOSS_DEFS[kind];if(!d)return null;
+  let bx=x,by=y,found=false;
+  outer:
+  for(let r=0;r<=4;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+    const tx=Math.floor(x)+i,ty=Math.floor(y)+j;
+    if(getB(tx,ty)>=2&&!blockedTile(tx,ty)){bx=tx+.5;by=ty+.5;found=true;break outer;}
+  }
+  if(!found)return null;
+  const e={x:bx,y:by,hx:bx,hy:by,hp:d.hp,maxHp:d.hp,cd:0,ph:Math.random()*6,kind,aggro:false,
+    skillCd:2.2,summonCd:5,burrowT:0,leapT:0,leapX:bx,leapY:by,enraged:false,castT:0,skillAlt:false,returning:false};
+  slimes.push(e);
+  spawnP(bx,by,d.particle,30);shakeT=Math.max(shakeT,.25);
+  if(announce!==false){toast(d.warn);floatText(bx,by-1.2,d.icon+' '+d.name,d.particle==='frost'?'#aef3ff':'#ffd9a0');SFX.die();vibrate(70);}
+  return e;
+}
+function summonBoss(kind){
+  const d=BOSS_DEFS[kind];
+  if(slimes.some(e=>e.kind===kind)){toast(d.name+'已经在了,先击败它');return false;}
+  let biomeOk=false,nearDiamond=false;
+  for(let y=Math.floor(S.py)-7;y<=S.py+7;y++)for(let x=Math.floor(S.px)-7;x<=S.px+7;x++){
+    if(d.biomes.includes(getB(x,y)))biomeOk=true;
+    if(objAt(x,y)===7)nearDiamond=true;
+  }
+  if(kind==='boss'&&nearDiamond)biomeOk=true;
+  if(!biomeOk){toast('召唤'+d.name+'要在'+d.biomes.map(b=>BIOME_NAMES[b]).join('/')+(kind==='boss'?'/钻石矿旁':'')+'附近');return false;}
+  for(let n=0;n<24;n++){
+    const a=Math.random()*6.2832,dist=6.5+Math.random()*2.5;
+    const x=S.px+Math.cos(a)*dist,y=S.py+Math.sin(a)*dist;
+    if(getB(Math.floor(x),Math.floor(y))<2||blockedTile(Math.floor(x),Math.floor(y)))continue;
+    if(spawnBoss(kind,x,y)){const e=slimes.find(q=>q.kind===kind);if(e)e.aggro=true;return true;}
+  }
+  toast('附近没有空地召唤'+d.name+',换个开阔处');return false;
+}
+function useTotem(item){
+  const kind={totemFlame:'bossFlame',totemBarb:'boss',totemFrost:'bossFrost',totemOmen:'bossOmen'}[item];
+  if(!kind)return;
+  if((S.inv[item]||0)<1){toast('没有这个图腾,先在制作面板里做');return;}
+  if(summonBoss(kind)){S.inv[item]--;invSig='';closeInvMenu();updateHud();save();}
+}
+function usePotion(k){
+  if((S.inv[k]||0)<1){toast('没有这瓶药水,先在制作面板里做');return;}
+  if(k==='potionHp'&&S.hp>=100){toast('生命已满,不用喝');return;}
+  S.inv[k]--;
+  if(k==='potionHp'){S.hp=Math.min(100,S.hp+55);floatText(S.px,S.py-.9,'🧪 +55 生命','#ffb3c1');spawnP(S.px,S.py,'star',14);}
+  else if(k==='potionSpeed'){S.buffSpeed=60;floatText(S.px,S.py-.9,'🧪 速度+45% 60秒','#aef3ff');spawnP(S.px,S.py,'splash',14);}
+  else{S.buffNight=90;floatText(S.px,S.py-.9,'🧪 夜视 90秒','#e6c8ff');spawnP(S.px,S.py,'star',14);}
+  SFX.eat();invSig='';updateHud();save();
+}
+function explodeBomb(x,y,dmg){
+  spawnP(x,y,'flame',26);spawnP(x,y,'dust',18);spawnP(x,y,'star',10);
+  shakeT=Math.max(shakeT,.35);SFX.explosion();vibrate(45);
+  floatText(x,y-.7,'💥','#ffb35c');
+  for(const e of [...slimes]){
+    const d=Math.hypot(e.x-x,e.y-y);
+    if(d<2.8)damageMonster(e,Math.max(4,Math.round(dmg*(1-d/3.4))));
+  }
+  for(let i=deer.length-1;i>=0;i--){const e=deer[i];
+    if(Math.hypot(e.x-x,e.y-y)<2.8){e.hp-=dmg;if(e.hp<=0){S.inv.meat+=1;deer.splice(i,1);}}}
+  const pd=Math.hypot(S.px-x,S.py-y);
+  if(pd<2.2)hurtPlayer(Math.round(14*(1-pd/2.2))+2);
+  for(let yy=Math.floor(y)-1;yy<=y+1;yy++)for(let xx=Math.floor(x)-1;xx<=x+1;xx++){
+    const st=stAt(xx,yy);if(!st||st.t==='treasure'||st.ruin)continue;
+    if(Math.hypot(xx+.5-x,yy+.5-y)>1.7)continue;
+    if(st.t==='block'&&(st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;}
+    else delete S.st[xx+','+yy];
+  }
+  rebuildFires();updateHud();save();
+}
+function bossShoot(e,ang,speed,kind,dmg,life){
+  arrows.push({x:e.x+Math.cos(ang)*.7,y:e.y+Math.sin(ang)*.7,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,t:life||1.8,kind,dmg,boss:true});
+}
+function bossSummon(e,kind,n,hp){
+  let made=0;
+  for(let i=0;i<n*3&&made<n&&slimes.length<20;i++){
+    const a=Math.random()*6.2832,dist=1.8+Math.random()*1.6;
+    const x=e.x+Math.cos(a)*dist,y=e.y+Math.sin(a)*dist;
+    const waterKind=kind==='vine'||kind==='ghost';
+    if(waterKind?getB(Math.floor(x),Math.floor(y))>=2:(getB(Math.floor(x),Math.floor(y))<2||blockedTile(Math.floor(x),Math.floor(y))))continue;
+    slimes.push({x,y,hx:e.hx,hy:e.hy,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind,aggro:true});
+    spawnP(x,y,BOSS_DEFS[e.kind].particle,8);made++;
+  }
+  return made;
+}
+function updateBoss(e,dt,d,dx,dy){
+  const def=BOSS_DEFS[e.kind];
+  e.skillCd-=dt;e.summonCd-=dt;e.castT=Math.max(0,(e.castT||0)-dt);
+  if(e.kind==='boss'&&!e.enraged&&e.hp<e.maxHp*.35){
+    e.enraged=true;toast('👑 蛮王狂暴了!速度和伤害大增');floatText(e.x,e.y-1.2,'🔥 狂暴!','#ff9a7a');
+    spawnP(e.x,e.y,'flame',26);SFX.die();
+  }
+  if(e.burrowT>0){
+    e.burrowT-=dt;
+    if(Math.random()<dt*16)spawnP(e.x,e.y,'dust',3);
+    if(e.burrowT<=0){
+      spawnP(e.x,e.y,'flame',30);spawnP(e.x,e.y,'dust',22);shakeT=Math.max(shakeT,.3);SFX.explosion();
+      floatText(e.x,e.y-1,'🔥 虫母破土突袭!','#ffb060');
+      if(Math.hypot(S.px-e.x,S.py-e.y)<2.3){hurtPlayer(22);S.burnT=2;}
+    }
+    return [dx/d*4.3,dy/d*4.3];
+  }
+  if(e.leapT>0){
+    e.leapT-=dt;
+    const lx=e.leapX-e.x,ly=e.leapY-e.y,ld=Math.hypot(lx,ly)||1;
+    if(e.leapT<=0||ld<.4){
+      e.leapT=0;spawnP(e.x,e.y,'dust',30);shakeT=Math.max(shakeT,.4);SFX.explosion();vibrate(50);
+      floatText(e.x,e.y-1,'👑 跳劈震地!','#ffd9a0');
+      if(Math.hypot(S.px-e.x,S.py-e.y)<2.5&&S.pz<.7)hurtPlayer(e.enraged?30:23);
+    }
+    return [lx/ld*7.5,ly/ld*7.5];
+  }
+  if(!e.aggro||e.skillCd>0||d>17)return null;
+  const ang=Math.atan2(dy,dx);
+  e.skillAlt=!e.skillAlt;e.castT=.55;
+  if(e.kind==='bossFlame'){
+    if(d>4.2&&e.skillAlt){e.burrowT=1.35;e.skillCd=5.5;floatText(e.x,e.y-1.1,'🐛 钻地突袭…','#ffb060');spawnP(e.x,e.y,'dust',20);SFX.rockBreak();}
+    else if(e.summonCd<=0){e.summonCd=11;e.skillCd=3.4;const n=bossSummon(e,'firebug',3,7);floatText(e.x,e.y-1.1,'🔥 召唤火虫 ×'+n,'#ffb060');SFX.fire();}
+    else if(e.skillAlt){e.skillCd=4.2;floatText(e.x,e.y-1.1,'🔥 火焰弹幕!','#ffb060');
+      for(let i=0;i<10;i++)bossShoot(e,i/10*6.2832,7.5,'bossFire',12,1.7);SFX.fire();}
+    else{e.skillCd=3.2;floatText(e.x,e.y-1.1,'🔥 喷火!','#ffb060');
+      for(let i=-2;i<=2;i++)bossShoot(e,ang+i*.22,9.5,'bossFire',13,1.5);SFX.fire();}
+  }else if(e.kind==='boss'){
+    if(d>=3&&d<=9&&e.skillAlt){e.leapT=.62;e.leapX=S.px;e.leapY=S.py;e.skillCd=e.enraged?3.4:4.6;
+      floatText(e.x,e.y-1.2,'👑 跳劈!','#ffd9a0');SFX.swing();}
+    else if(d>4.5){e.skillCd=3.6;floatText(e.x,e.y-1.2,'🪨 投石!','#ffd9a0');
+      bossShoot(e,ang,10.5,'rock',16,1.6);SFX.rockBreak();}
+    else{e.skillCd=3.8;floatText(e.x,e.y-1.2,'👑 震地!','#ffd9a0');
+      addHazard(e.x,e.y,2.7,.75,'fire',e.enraged?28:21);spawnP(e.x,e.y,'dust',18);}
+  }else if(e.kind==='bossFrost'){
+    if(d<3.6&&e.skillAlt){
+      spawnP(e.x,e.y,'frost',24);
+      const ta=ang+2.4;let tx=S.px+Math.cos(ta)*5,ty=S.py+Math.sin(ta)*5;
+      if(getB(Math.floor(tx),Math.floor(ty))>=2&&!blockedTile(Math.floor(tx),Math.floor(ty))){e.x=tx;e.y=ty;}
+      spawnP(e.x,e.y,'frost',24);e.skillCd=4.4;
+      floatText(e.x,e.y-1.1,'❄️ 瞬移!','#aef3ff');SFX.berry();
+      addHazard(S.px,S.py,1.7,.8,'ice',14);
+    }
+    else if(e.summonCd<=0){e.summonCd=13;e.skillCd=3.6;const n=bossSummon(e,'skeleton',2,6);
+      floatText(e.x,e.y-1.1,'💀 召唤骷髅 ×'+n,'#aef3ff');SFX.die();}
+    else if(e.skillAlt){e.skillCd=4;floatText(e.x,e.y-1.1,'❄️ 冰锥阵!','#aef3ff');
+      addHazard(S.px,S.py,1.8,.85,'ice',17);
+      addHazard(S.px+(Math.random()-.5)*4,S.py+(Math.random()-.5)*4,1.6,1.05,'ice',15);
+      addHazard(e.x+(Math.random()-.5)*5,e.y+(Math.random()-.5)*5,1.6,1.2,'ice',15);}
+    else{e.skillCd=3.1;floatText(e.x,e.y-1.1,'❄️ 冰冻射线!','#aef3ff');
+      for(let i=-1;i<=1;i++)bossShoot(e,ang+i*.18,10,'ice',12,1.6);SFX.berry();}
+  }else if(e.kind==='bossOmen'){
+    if(e.summonCd<=0){e.summonCd=12;e.skillCd=3.8;
+      const n=bossSummon(e,'zombie',2,10)+bossSummon(e,'swampling',1,9)+bossSummon(e,'vine',1,14);
+      floatText(e.x,e.y-1.1,'🔮 召唤水藤/亡灵 ×'+n,'#c8a8ff');SFX.die();}
+    else if(e.skillAlt){e.skillCd=4.6;floatText(e.x,e.y-1.1,'🔮 厄兆法阵!','#c8a8ff');
+      addHazard(S.px,S.py,3.3,1.15,'curse',24);spawnP(S.px,S.py,'star',18);}
+    else if(d<10&&Math.random()<.5){e.skillCd=4;S.curseT=Math.max(S.curseT||0,6);
+      floatText(S.px,S.py-.9,'☠️ 被厄兆诅咒!持续掉血','#c8a8ff');
+      floatText(e.x,e.y-1.1,'☠️ 诅咒!','#c8a8ff');spawnP(S.px,S.py,'poison',16);SFX.die();}
+    else{e.skillCd=3.3;floatText(e.x,e.y-1.1,'☠️ 毒雾弹!','#b8f0a8');
+      for(let i=-1;i<=1;i++)bossShoot(e,ang+i*.25,8.5,'poison',12,1.8);
+      addHazard((e.x+S.px)/2,(e.y+S.py)/2,2,.9,'poison',13);}
+  }
+  return null;
+}
+
+/* ---------- new nature & creature drawing ---------- */
+function drawReed(sx,sy,x,y,t){
+  const cx=sx+TS*.5,gy=sy+TS*.8,sw=Math.sin(t*1.8+x*1.3+y)*TS*.05;
+  shadowAt(cx,gy,TS*.3);
+  for(let i=-2;i<=2;i++){
+    const bx=cx+i*TS*.13,hh=TS*(.62+((i+2)%3)*.14);
+    ctx.strokeStyle=i%2?'#4a8a4c':'#5da85c';ctx.lineWidth=TS*.05;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(bx,gy);ctx.quadraticCurveTo(bx+sw*.5,gy-hh*.6,bx+sw,gy-hh);ctx.stroke();
+    ell(bx+sw,gy-hh,TS*.045,TS*.11,'#7a5230');
+    ell(bx+sw-TS*.07,gy-hh*.55,TS*.09,TS*.03,'#6ab85c');
+  }
+  ell(cx,gy+TS*.03,TS*.34,TS*.08,'rgba(90,140,90,.35)');
+}
+function drawMushroomObj(sx,sy,x,y,t){
+  const cx=sx+TS*.5,gy=sy+TS*.8;
+  shadowAt(cx,gy,TS*.3);
+  for(const [ox,sc] of [[-0.2,.75],[0.05,1.1],[0.28,.6]]){
+    const bx=cx+ox*TS,hh=TS*.34*sc;
+    poly([[bx-TS*.07*sc,gy],[bx-TS*.05*sc,gy-hh],[bx+TS*.05*sc,gy-hh],[bx+TS*.07*sc,gy]],'#e8d8c0');
+    ctx.fillStyle=sc>1?'#c93a2e':'#d95a4a';ctx.beginPath();
+    ctx.ellipse(bx,gy-hh,TS*.2*sc,TS*.13*sc,0,Math.PI,0);ctx.fill();
+    circ(bx-TS*.07*sc,gy-hh-TS*.05*sc,TS*.03,'#fff');circ(bx+TS*.06*sc,gy-hh-TS*.02*sc,TS*.024,'#fff');
+  }
+  circ(cx-TS*.3,gy-TS*.16+Math.sin(t*2+x)*2,TS*.03,'rgba(200,255,180,.8)');
+}
+function drawPalm(sx,sy,x,y,t){
+  const sh=shakes[x+','+y],off=sh?Math.sin(sh*60)*2:0,cx=sx+TS*.5+off,gy=sy+TS*.82;
+  const lean=TS*.22,topX=cx+lean,topY=sy-TS*.55,sw=Math.sin(t*1.4+x)*TS*.04;
+  shadowAt(cx+TS*.12,gy,TS*.42);
+  ctx.strokeStyle='#8a6238';ctx.lineWidth=TS*.13;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(cx,gy);ctx.quadraticCurveTo(cx+lean*.3,sy+TS*.2,topX,topY);ctx.stroke();
+  ctx.strokeStyle='rgba(90,55,25,.6)';ctx.lineWidth=2;
+  for(let i=1;i<5;i++){const f=i/5;seg(cx+lean*f*f-TS*.06,gy-(gy-topY)*f,cx+lean*f*f+TS*.06,gy-(gy-topY)*f,2,'rgba(90,55,25,.55)');}
+  for(let i=0;i<7;i++){
+    const a=i/7*6.2832+.4,ex=topX+Math.cos(a)*TS*.62+sw,ey=topY+Math.sin(a)*TS*.2+TS*.24;
+    ctx.strokeStyle=i%2?'#2f8a4c':'#3fa85c';ctx.lineWidth=TS*.07;
+    ctx.beginPath();ctx.moveTo(topX,topY);
+    ctx.quadraticCurveTo(topX+Math.cos(a)*TS*.4,topY-TS*.24,ex,ey);ctx.stroke();
+  }
+  circ(topX-TS*.09,topY+TS*.09,TS*.075,'#7a5230');circ(topX+TS*.08,topY+TS*.11,TS*.07,'#8a6238');
+  circ(topX,topY+TS*.16,TS*.065,'#6e4725');
+}
+function drawCrystal(sx,sy,x,y,t){
+  const sh=shakes[x+','+y],off=sh?Math.sin(sh*60)*2:0,cx=sx+TS*.5+off,gy=sy+TS*.8;
+  shadowAt(cx,gy,TS*.36);
+  const shards=[[-0.24,.5,-0.12],[0,.85,0],[0.24,.62,0.14],[-0.08,.4,-0.2],[0.13,.45,0.22]];
+  for(const [ox,hh,lean] of shards){
+    const bx=cx+ox*TS,tx=bx+lean*TS,ty=gy-hh*TS;
+    poly([[bx-TS*.11,gy],[tx,ty],[bx,gy]],'#7fcbe8');
+    poly([[bx,gy],[tx,ty],[bx+TS*.11,gy]],'#bfe9f7');
+    seg(tx,ty,bx,gy,1.6,'rgba(255,255,255,.75)');
+  }
+  const tw=.5+.5*Math.sin(t*4+x*2+y);
+  seg(cx-TS*.14,gy-TS*.72,cx+TS*.14,gy-TS*.72,1.8,'rgba(255,255,255,'+(.3+.6*tw)+')');
+  seg(cx,gy-TS*.86,cx,gy-TS*.58,1.8,'rgba(255,255,255,'+(.3+.6*tw)+')');
+}
+function drawFirebug(sx,sy,e,t){
+  const bob=Math.abs(Math.sin(t*9+e.ph))*TS*.05;
+  shadowAt(sx,sy+TS*.26,TS*.34);
+  ell(sx,sy+TS*.05-bob,TS*.32,TS*.24,'#5c2010');
+  ell(sx,sy-bob,TS*.26,TS*.19,'#8a3418');
+  seg(sx,sy-TS*.17-bob,sx,sy+TS*.2-bob,2.5,'rgba(0,0,0,.45)');
+  for(let i=0;i<3;i++){const ly=sy-TS*.05+i*TS*.11-bob,sw=Math.sin(t*14+e.ph+i)*TS*.05;
+    seg(sx-TS*.24,ly,sx-TS*.44,ly+TS*.1+sw,TS*.05,'#3a1608');
+    seg(sx+TS*.24,ly,sx+TS*.44,ly+TS*.1-sw,TS*.05,'#3a1608');}
+  circ(sx,sy-TS*.24-bob,TS*.16,'#6e2812');
+  circ(sx-TS*.06,sy-TS*.26-bob,TS*.035,'#ffd65c');circ(sx+TS*.06,sy-TS*.26-bob,TS*.035,'#ffd65c');
+  const f=Math.sin(t*16+e.ph)*TS*.04;
+  poly([[sx-TS*.09,sy-TS*.34-bob],[sx,sy-TS*.62-bob+f],[sx+TS*.09,sy-TS*.34-bob]],'#ff8a3c');
+  poly([[sx-TS*.045,sy-TS*.34-bob],[sx,sy-TS*.5-bob+f],[sx+TS*.045,sy-TS*.34-bob]],'#ffe9a8');
+  circ(sx-TS*.13,sy+TS*.02-bob,TS*.045,'#ffb35c');circ(sx+TS*.14,sy-TS*.06-bob,TS*.04,'#ff8a3c');
+}
+function drawFrostling(sx,sy,e,t){
+  const bob=Math.sin(t*3+e.ph)*TS*.07;
+  shadowAt(sx,sy+TS*.3,TS*.3);
+  ell(sx,sy-TS*.05+bob,TS*.3,TS*.36,'rgba(190,235,250,.9)');
+  poly([[sx-TS*.3,sy+TS*.12+bob],[sx-TS*.14,sy+TS*.34+bob],[sx,sy+TS*.14+bob],[sx+TS*.15,sy+TS*.36+bob],[sx+TS*.3,sy+TS*.12+bob]],'rgba(150,215,240,.85)');
+  circ(sx-TS*.1,sy-TS*.14+bob,TS*.045,'#123a55');circ(sx+TS*.1,sy-TS*.14+bob,TS*.045,'#123a55');
+  ell(sx,sy+TS*.02+bob,TS*.06,TS*.04,'#2f7fc9');
+  for(let i=-1;i<=1;i++)poly([[sx+i*TS*.16-TS*.06,sy-TS*.34+bob],[sx+i*TS*.16,sy-TS*.58+bob-Math.abs(i)*-TS*.08],[sx+i*TS*.16+TS*.06,sy-TS*.34+bob]],'#bfe9f7');
+  seg(sx-TS*.26,sy+bob,sx-TS*.44,sy+TS*.12+bob+Math.sin(t*5+e.ph)*TS*.04,TS*.07,'rgba(150,215,240,.9)');
+  seg(sx+TS*.26,sy+bob,sx+TS*.44,sy+TS*.12+bob-Math.sin(t*5+e.ph)*TS*.04,TS*.07,'rgba(150,215,240,.9)');
+}
+function drawSwampling(sx,sy,e,t){
+  const bn=Math.abs(Math.sin(t*5+e.ph)),sq=1-bn*.18;
+  shadowAt(sx,sy+TS*.27,TS*.38);
+  const cy=sy+TS*.08-bn*TS*.07;
+  ell(sx,cy,TS*.37*sq,TS*.3*sq,'#4a5c33');
+  ell(sx,cy+TS*.09,TS*.31*sq,TS*.2*sq,'#3a4a29');
+  ell(sx-TS*.12,cy-TS*.15*sq,TS*.14,TS*.08,'rgba(170,220,130,.5)');
+  circ(sx-TS*.11,cy-TS*.02,TS*.05,'#ffe98a');circ(sx+TS*.11,cy-TS*.02,TS*.05,'#ffe98a');
+  circ(sx-TS*.11,cy-TS*.02,TS*.022,'#1c2a10');circ(sx+TS*.11,cy-TS*.02,TS*.022,'#1c2a10');
+  ell(sx,cy+TS*.1,TS*.09,TS*.045,'#24331a');
+  for(let i=0;i<4;i++){const bx=sx-TS*.24+i*TS*.16;
+    ctx.strokeStyle='#5da85c';ctx.lineWidth=2.5;ctx.beginPath();
+    ctx.moveTo(bx,cy-TS*.22*sq);ctx.quadraticCurveTo(bx+Math.sin(t*3+i)*3,cy-TS*.4,bx+Math.sin(t*3+i)*6,cy-TS*.5);ctx.stroke();}
+  circ(sx+TS*.24,cy+TS*.12,TS*.05,'rgba(160,255,180,.55)');
+}
+function drawBossFlame(sx,sy,e,t){
+  if(e.burrowT>0){
+    ell(sx,sy+TS*.26,TS*.85,TS*.3,'#c9a05e');
+    ell(sx,sy+TS*.18,TS*.6,TS*.22,'#d8b878');
+    for(let i=0;i<5;i++)circ(sx-TS*.5+i*TS*.25,sy+TS*.1-Math.abs(Math.sin(t*10+i))*TS*.12,TS*.07,'#b89050');
+    ctx.font=Math.round(TS*.4)+'px '+FONT;ctx.textAlign='center';ctx.fillText('💨',sx,sy-TS*.25);
+    return;
+  }
+  const S2=TS*1.75,bob=Math.abs(Math.sin(t*4+e.ph))*TS*.05,cast=e.castT>0;
+  shadowAt(sx,sy+TS*.36,S2*.5);
+  for(let i=4;i>=1;i--){
+    const bx=sx-i*S2*.24,by=sy+S2*.14+Math.sin(t*5+e.ph-i)*TS*.06,r=S2*(.34-i*.035);
+    ell(bx,by,r,r*.78,i%2?'#7a2d16':'#96401c');
+    ell(bx-r*.25,by-r*.3,r*.55,r*.32,'rgba(255,160,80,.4)');
+    seg(bx-r*.5,by,bx+r*.4,by+r*.25,2.5,'rgba(255,200,90,.75)');
+  }
+  for(let i=0;i<3;i++){const lx=sx-S2*.5+i*S2*.34,sw=Math.sin(t*9+e.ph+i*2)*TS*.07;
+    seg(lx,sy+S2*.28,lx-S2*.14,sy+S2*.48+sw,TS*.13,'#4a1c0c');
+    seg(lx+S2*.12,sy+S2*.28,lx+S2*.24,sy+S2*.48-sw,TS*.13,'#5c2410');}
+  const hx=sx+S2*.28,hy=sy-S2*.18-bob;
+  ell(hx,hy,S2*.4,S2*.36,'#a84a20');
+  ell(hx-S2*.12,hy-S2*.14,S2*.24,S2*.16,'#c95f2c');
+  ell(hx+S2*.16,hy+S2*.14,S2*.24,S2*.17,'#7a2d16');
+  for(let i=0;i<5;i++){const tx=hx+S2*.02+i*S2*.09;
+    poly([[tx,hy+S2*.2],[tx+S2*.035,hy+S2*.34],[tx+S2*.07,hy+S2*.2]],'#f4ead8');}
+  poly([[hx+S2*.3,hy+S2*.02],[hx+S2*.58,hy-S2*.14],[hx+S2*.42,hy+S2*.16]],'#3a1608');
+  poly([[hx+S2*.3,hy+S2*.22],[hx+S2*.58,hy+S2*.4],[hx+S2*.4,hy+S2*.1]],'#4a1c0c');
+  circ(hx+S2*.1,hy-S2*.08,S2*.055,'#ffd65c');circ(hx+S2*.1,hy-S2*.08,S2*.026,'#5c1005');
+  circ(hx-S2*.16,hy-S2*.04,S2*.045,'#ffd65c');circ(hx-S2*.16,hy-S2*.04,S2*.02,'#5c1005');
+  const f=Math.sin(t*15)*TS*.07+(cast?TS*.14:0);
+  poly([[hx-S2*.24,hy-S2*.3],[hx-S2*.05,hy-S2*.78-f],[hx+S2*.1,hy-S2*.34]],'#e85d10');
+  poly([[hx-S2*.1,hy-S2*.34],[hx+S2*.06,hy-S2*.92-f],[hx+S2*.24,hy-S2*.32]],'#ff8a3c');
+  poly([[hx,hy-S2*.36],[hx+S2*.1,hy-S2*.7-f],[hx+S2*.2,hy-S2*.34]],'#ffe9a8');
+  if(cast){circ(hx+S2*.5,hy+S2*.1,S2*.16,'rgba(255,150,60,.45)');circ(hx+S2*.5,hy+S2*.1,S2*.09,'#ffc93c');}
+}
+function drawBossFrost(sx,sy,e,t){
+  const S2=TS*1.8,bob=Math.sin(t*2.4+e.ph)*TS*.1,cast=e.castT>0;
+  shadowAt(sx,sy+TS*.38,S2*.42);
+  ctx.strokeStyle='rgba(140,220,250,'+(.4+.25*Math.sin(t*4))+')';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.ellipse(sx,sy+S2*.3,S2*.52,S2*.18,0,0,6.283);ctx.stroke();
+  const shY=sy-S2*.34+bob,headY=sy-S2*.6+bob;
+  poly([[sx-S2*.3,shY],[sx,sy+S2*.42+bob],[sx-S2*.42,sy+S2*.42+bob]],'#274a6e');
+  poly([[sx+S2*.3,shY],[sx,sy+S2*.42+bob],[sx+S2*.42,sy+S2*.42+bob]],'#35648f');
+  poly([[sx-S2*.16,shY],[sx+S2*.16,shY],[sx,sy+S2*.36+bob]],'#7fcbe8');
+  for(let i=0;i<5;i++)circ(sx+(i%2?S2*.14:-S2*.14),shY+S2*(.16+i*.13),S2*.025,'#e8fbff');
+  seg(sx-S2*.28,shY+S2*.06,sx-S2*.52,shY+S2*.34+Math.sin(t*3+e.ph)*TS*.05,TS*.16,'#35648f');
+  circ(sx-S2*.54,shY+S2*.36+Math.sin(t*3+e.ph)*TS*.05,S2*.07,'#e8f4f8');
+  const hx=sx+S2*.52,hy=shY+S2*.22;
+  seg(sx+S2*.28,shY+S2*.06,hx,hy,TS*.16,'#42749f');circ(hx,hy,S2*.07,'#e8f4f8');
+  seg(hx,hy+S2*.5,hx,headY-S2*.34,TS*.09,'#5d7d99');
+  const pulse=cast?1.35:1;
+  circ(hx,headY-S2*.44,S2*.17*pulse,'rgba(140,220,250,.4)');
+  poly([[hx,headY-S2*.62*pulse],[hx+S2*.11*pulse,headY-S2*.44],[hx,headY-S2*.26],[hx-S2*.11*pulse,headY-S2*.44]],'#bfe9f7');
+  circ(sx,headY,S2*.23,'#f2f7fa');
+  ell(sx+S2*.06,headY+S2*.11,S2*.14,S2*.09,'#d3e2ec');
+  circ(sx-S2*.09,headY,S2*.06,'#0d2c44');circ(sx+S2*.09,headY,S2*.06,'#0d2c44');
+  circ(sx-S2*.09,headY,S2*.026,'#59d6f2');circ(sx+S2*.09,headY,S2*.026,'#59d6f2');
+  poly([[sx,headY+S2*.05],[sx-S2*.04,headY+S2*.13],[sx+S2*.04,headY+S2*.13]],'#0d2c44');
+  for(let i=0;i<4;i++)seg(sx-S2*.08+i*S2*.055,headY+S2*.17,sx-S2*.08+i*S2*.055,headY+S2*.25,2,'#8aa8bc');
+  for(let i=-2;i<=2;i++){
+    const bx=sx+i*S2*.13,hh=S2*(.34-Math.abs(i)*.055);
+    poly([[bx-S2*.065,headY-S2*.17],[bx,headY-S2*.17-hh],[bx+S2*.065,headY-S2*.17]],i%2?'#bfe9f7':'#8fcbe8');
+  }
+  seg(sx-S2*.26,headY-S2*.16,sx+S2*.26,headY-S2*.16,TS*.09,'#59b6e8');
+}
+function drawBossOmen(sx,sy,e,t){
+  const S2=TS*1.85,bob=Math.sin(t*2.2+e.ph)*TS*.06,cast=e.castT>0;
+  shadowAt(sx,sy+TS*.38,S2*.46);
+  ctx.strokeStyle='rgba(170,120,255,'+(.45+.3*Math.sin(t*5))+')';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.ellipse(sx,sy+S2*.34,S2*.56,S2*.2,0,0,6.283);ctx.stroke();
+  for(let i=0;i<6;i++){const a=t*1.4+i/6*6.2832;
+    circ(sx+Math.cos(a)*S2*.56,sy+S2*.34+Math.sin(a)*S2*.2,S2*.035,'#c8a8ff');}
+  for(let i=0;i<5;i++){
+    const bx=sx-S2*.36+i*S2*.18,sw=Math.sin(t*3.4+e.ph+i*1.4)*S2*.09;
+    ctx.strokeStyle=i%2?'#2f6b3a':'#3f8a4c';ctx.lineWidth=TS*.11;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(bx,sy+S2*.36+bob);
+    ctx.quadraticCurveTo(bx+sw,sy+S2*.55,bx+sw*1.7,sy+S2*.66);ctx.stroke();
+  }
+  const shY=sy-S2*.34+bob,headY=sy-S2*.62+bob;
+  poly([[sx-S2*.32,shY],[sx,sy+S2*.4+bob],[sx-S2*.44,sy+S2*.4+bob]],'#352457');
+  poly([[sx+S2*.32,shY],[sx,sy+S2*.4+bob],[sx+S2*.44,sy+S2*.4+bob]],'#47306e');
+  poly([[sx-S2*.15,shY],[sx+S2*.15,shY],[sx,sy+S2*.34+bob]],'#2f6b3a');
+  circ(sx,shY+S2*.24,S2*.07,'#8fe36a');circ(sx,shY+S2*.24,S2*.035,'#eaffd8');
+  seg(sx-S2*.3,shY+S2*.06,sx-S2*.56,shY+S2*.3+Math.sin(t*3+e.ph)*TS*.05,TS*.17,'#47306e');
+  circ(sx-S2*.58,shY+S2*.32+Math.sin(t*3+e.ph)*TS*.05,S2*.075,'#c8e8b8');
+  const hx=sx+S2*.54,hy=shY+S2*.14;
+  seg(sx+S2*.3,shY+S2*.06,hx,hy,TS*.17,'#553a80');circ(hx,hy,S2*.075,'#c8e8b8');
+  const pulse=cast?1.4:1+Math.sin(t*4)*.12;
+  circ(hx,hy-S2*.24,S2*.19*pulse,'rgba(150,230,110,.32)');
+  circ(hx,hy-S2*.24,S2*.12*pulse,'#6ac94c');circ(hx-S2*.04,hy-S2*.29,S2*.04,'#eaffd8');
+  ell(sx,headY,S2*.21,S2*.26,'#e8e4da');
+  ell(sx+S2*.05,headY+S2*.1,S2*.13,S2*.12,'#cfc9ba');
+  circ(sx-S2*.085,headY-S2*.02,S2*.045,'#1c1030');circ(sx+S2*.085,headY-S2*.02,S2*.045,'#1c1030');
+  circ(sx-S2*.085,headY-S2*.02,S2*.02,'#8fe36a');circ(sx+S2*.085,headY-S2*.02,S2*.02,'#8fe36a');
+  seg(sx-S2*.07,headY+S2*.14,sx+S2*.07,headY+S2*.14,2.5,'#4a3a5c');
+  for(let i=0;i<3;i++)seg(sx-S2*.045+i*S2*.045,headY+S2*.11,sx-S2*.045+i*S2*.045,headY+S2*.18,1.8,'#4a3a5c');
+  ctx.strokeStyle='#5d4a33';ctx.lineWidth=TS*.07;ctx.lineCap='round';
+  for(const dir of[-1,1]){
+    ctx.beginPath();ctx.moveTo(sx+dir*S2*.14,headY-S2*.2);
+    ctx.quadraticCurveTo(sx+dir*S2*.42,headY-S2*.44,sx+dir*S2*.5,headY-S2*.72);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sx+dir*S2*.32,headY-S2*.38);ctx.lineTo(sx+dir*S2*.52,headY-S2*.44);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sx+dir*S2*.44,headY-S2*.56);ctx.lineTo(sx+dir*S2*.62,headY-S2*.56);ctx.stroke();
+  }
+  circ(sx,headY-S2*.3,S2*.055,'#c792ff');
 }
 
 /* ---------- drawing: detailed 3D models & textures ---------- */
@@ -2663,7 +3545,7 @@ function faceLine(cx,ty,h,iw,ih,frac,side,col,w){
   if(side<0)seg(cx-iw,y,cx,y+ih,w||1,col);else seg(cx,y+ih,cx+iw,y,w||1,col);
 }
 function drawTree(sx,sy,x,y,b){
-  const r=hash(x,y,seed+5),sh=shakes[x+','+y],off=sh?Math.sin(sh*60)*2:0,cx=sx+TS*.5+off,gy=sy+TS*.78;
+  const r=hash(x,y,seed+5),sh=shakes[x+','+y],off=(sh?Math.sin(sh*60)*2:0)+Math.sin(performance.now()/700+x*1.3+y)*1.6,cx=sx+TS*.5+off,gy=sy+TS*.78;
   shadowAt(cx+TS*.1,gy,TS*.42);
   // trunk with bark shading + roots
   poly([[cx-TS*.1,gy],[cx-TS*.055,sy+TS*.34],[cx+TS*.02,sy+TS*.34],[cx+TS*.03,gy]],'#5d3d20');
@@ -2722,7 +3604,7 @@ function drawBush(sx,sy,x,y){
   }
 }
 const PETAL=['#f4e04d','#f28aa8','#ffffff','#b79cf0','#ff9b54'];
-function drawFlower(sx,sy,x,y){
+function drawFlower(sx,sy,x,y){const t=performance.now()/1000,sway=Math.sin(t*2.4+x*1.7+y)*TS*.035;sx+=sway;
   const c=PETAL[Math.floor(hash(x,y,seed+6)*PETAL.length)];
   for(let i=0;i<3;i++){
     const ox=hash(x,y,seed+7+i*3)*TS*.6+TS*.2,oy=hash(x,y,seed+8+i*3)*TS*.34+TS*.42;
@@ -2906,20 +3788,98 @@ function blockDetail(kind,tx,ty){return function(cx,ty2,h,iw,ih){
       const p=facePt(cx,ty,h,iw,ih,side,u,v);
       circ(p[0],p[1],TS*.028,kind==='dirt'?'rgba(0,0,0,.28)':'rgba(160,125,70,.55)');
     }
-  }else if(kind==='glass'){
+  }else if(kind==='glass'||kind==='iceBlock'){
     const p=lerp(A,D,.3),q=lerp(B,C,.3);seg(p[0],p[1],q[0],q[1],3,'rgba(255,255,255,.55)');
     faceQuad(cx,ty,h,iw,ih,-1,.12,.4,.1,.8,'rgba(255,255,255,.32)');
     faceQuad(cx,ty,h,iw,ih,1,.55,.82,.1,.75,'rgba(255,255,255,.26)');
+    if(kind==='iceBlock'){
+      const c1=facePt(cx,ty,h,iw,ih,1,.2,.15),c2=facePt(cx,ty,h,iw,ih,1,.55,.55),c3=facePt(cx,ty,h,iw,ih,1,.42,.9);
+      ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1.6;ctx.beginPath();
+      ctx.moveTo(c1[0],c1[1]);ctx.lineTo(c2[0],c2[1]);ctx.lineTo(c3[0],c3[1]);ctx.stroke();
+      const q2=topPt(.3,.65);seg(q2[0]-TS*.16,q2[1],q2[0]+TS*.16,q2[1]-TS*.04,2,'rgba(255,255,255,.85)');
+    }
+  }else if(['redBrick','clayBrick','mossBrick','sandstone','stoneSlab'].includes(kind)){
+    const line=kind==='sandstone'?'rgba(150,120,70,.65)':kind==='mossBrick'?'rgba(60,80,55,.7)':'rgba(90,40,28,.6)';
+    for(const f of[1/3,2/3]){
+      let p=lerp(A,D,f),q=lerp(B,C,f);seg(p[0],p[1],q[0],q[1],1.5,line);
+      p=lerp(A,B,f);q=lerp(D,C,f);seg(p[0],p[1],q[0],q[1],1.5,line);
+    }
+    for(let i=1;i<4;i++){faceLine(cx,ty,h,iw,ih,i/4,-1,line,2);faceLine(cx,ty,h,iw,ih,i/4,1,line,2);}
+    for(let r=0;r<4;r++)for(const side of[-1,1]){
+      const u=(r%2?.28:.62),a=facePt(cx,ty,h,iw,ih,side,u,r/4),b2=facePt(cx,ty,h,iw,ih,side,u,(r+1)/4);
+      seg(a[0],a[1],b2[0],b2[1],2,line);
+    }
+    if(kind==='mossBrick')for(let i=0;i<5;i++){
+      const side=i%2?1:-1,pp=facePt(cx,ty,h,iw,ih,side,.15+hash(tx,ty,seed+401+i)*.7,.15+hash(tx,ty,seed+411+i)*.7);
+      ell(pp[0],pp[1],TS*.09,TS*.05,'rgba(90,160,80,.65)');
+    }
+    if(kind==='sandstone'){const pp=topPt(.5,.5);circ(pp[0],pp[1],TS*.05,'rgba(150,120,70,.7)');}
+  }else if(kind==='logBlock'){
+    for(const f of[.28,.5,.72]){
+      ctx.strokeStyle='rgba(140,100,55,.75)';ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.ellipse(cx,ty,iw*f,ih*f,0,0,6.283);ctx.stroke();
+    }
+    circ(cx,ty,TS*.035,'#8a6238');
+    for(const u of[.22,.5,.78])for(const side of[-1,1]){
+      const a=facePt(cx,ty,h,iw,ih,side,u,.05),b2=facePt(cx,ty,h,iw,ih,side,u+.05,.95);
+      seg(a[0],a[1],b2[0],b2[1],2.2,'rgba(60,38,18,.65)');
+    }
+  }else if(kind==='snowBlock'){
+    for(let i=0;i<6;i++){const pp=topPt(.15+hash(tx,ty,seed+421+i)*.7,.15+hash(tx,ty,seed+431+i)*.7);
+      circ(pp[0],pp[1],TS*.028,'rgba(170,200,230,.8)');}
+    faceLine(cx,ty,h,iw,ih,.35,-1,'rgba(170,200,230,.55)',2);
+    faceLine(cx,ty,h,iw,ih,.6,1,'rgba(170,200,230,.5)',2);
+  }else if(kind==='obsidian'){
+    for(let i=0;i<7;i++){
+      const side=i%2?1:-1,pp=facePt(cx,ty,h,iw,ih,side,.12+hash(tx,ty,seed+441+i)*.76,.12+hash(tx,ty,seed+451+i)*.76);
+      poly([[pp[0],pp[1]-TS*.05],[pp[0]+TS*.035,pp[1]],[pp[0],pp[1]+TS*.05],[pp[0]-TS*.035,pp[1]]],'rgba(170,120,255,.75)');
+    }
+    const pp=topPt(.4,.55);circ(pp[0],pp[1],TS*.04,'rgba(220,190,255,.9)');
+  }else if(kind==='woolRed'||kind==='woolBlue'||kind==='carpetRed'){
+    for(let i=1;i<4;i++){faceLine(cx,ty,h,iw,ih,i/4,-1,'rgba(255,255,255,.28)',2);faceLine(cx,ty,h,iw,ih,i/4,1,'rgba(255,255,255,.24)',2);}
+    for(const f of[.25,.5,.75]){
+      let p=lerp(A,D,f),q=lerp(B,C,f);seg(p[0],p[1],q[0],q[1],1.6,'rgba(255,255,255,.3)');
+      p=lerp(A,B,f);q=lerp(D,C,f);seg(p[0],p[1],q[0],q[1],1.6,'rgba(0,0,0,.16)');
+    }
+    if(kind==='carpetRed'){
+      const p1=topPt(.14,.14),p2=topPt(.86,.14),p3=topPt(.86,.86),p4=topPt(.14,.86);
+      ctx.strokeStyle='#f2c94c';ctx.lineWidth=2.4;ctx.beginPath();
+      ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.lineTo(p3[0],p3[1]);ctx.lineTo(p4[0],p4[1]);ctx.closePath();ctx.stroke();
+      const c0=topPt(.5,.5);poly([[c0[0],c0[1]-TS*.1],[c0[0]+TS*.16,c0[1]],[c0[0],c0[1]+TS*.1],[c0[0]-TS*.16,c0[1]]],'rgba(242,201,76,.85)');
+    }
+  }else if(kind==='magmaBlock'){
+    const tNow=performance.now()/1000,glowK=.65+.35*Math.sin(tNow*5+tx*2+ty);
+    for(let i=0;i<6;i++){
+      const side=i%2?1:-1,u=.1+hash(tx,ty,seed+461+i)*.8,v=.12+hash(tx,ty,seed+471+i)*.7;
+      const a=facePt(cx,ty,h,iw,ih,side,u,v),b2=facePt(cx,ty,h,iw,ih,side,Math.min(.95,u+.22),Math.min(.96,v+.24));
+      seg(a[0],a[1],b2[0],b2[1],3,'rgba(255,'+Math.round(120+80*glowK)+',40,'+(.55+.4*glowK)+')');
+    }
+    const pp=topPt(.35,.5),qq=topPt(.68,.62);
+    seg(pp[0],pp[1],qq[0],qq[1],3.4,'rgba(255,170,60,'+(.6+.4*glowK)+')');
+    circ(cx,ty,TS*.06,'rgba(255,220,130,'+glowK+')');
+  }else if(kind==='mushroomBlock'){
+    for(let i=0;i<6;i++){const pp=topPt(.15+hash(tx,ty,seed+481+i)*.7,.15+hash(tx,ty,seed+491+i)*.7);
+      circ(pp[0],pp[1],TS*.045,'rgba(255,246,230,.92)');}
+    for(let i=0;i<4;i++){
+      const side=i%2?1:-1,pp=facePt(cx,ty,h,iw,ih,side,.2+hash(tx,ty,seed+501+i)*.6,.25+hash(tx,ty,seed+511+i)*.5);
+      ell(pp[0],pp[1],TS*.07,TS*.045,'rgba(201,90,74,.75)');
+    }
   }
 };}
 function drawBlock(sx,sy,st,HS){
   const def=BLOCKS[st.kind],lv=st.lv||1,cx=sx+TS*.5,baseY=sy+TS*.72;
-  groundShadow(cx,baseY);
-  const solid=st.kind!=='glass';
-  const top=solid?def.top:'rgba(205,238,248,.8)';
-  const left=solid?shade(def.front,.78):'rgba(150,205,225,.5)';
-  const right=solid?shade(def.front,.95):'rgba(175,222,238,.6)';
-  for(let i=0;i<lv;i++)isoCube(cx,baseY-i*HS,HS,top,left,right,blockDetail(st.kind,st.x||0,st.y||0));
+  if(st.kind!=='carpetRed')groundShadow(cx,baseY);
+  const translucent=st.kind==='glass'||st.kind==='iceBlock';
+  const top=translucent?(st.kind==='iceBlock'?'rgba(205,240,252,.92)':'rgba(205,238,248,.8)'):def.top;
+  const left=translucent?'rgba(150,205,225,.62)':shade(def.front,.78);
+  const right=translucent?'rgba(175,222,238,.72)':shade(def.front,.95);
+  const unit=st.kind==='carpetRed'?HS*.14:st.kind==='stoneSlab'?HS*.5:HS;
+  if(st.kind==='magmaBlock'){
+    const g=ctx.createRadialGradient(cx,baseY-HS*.5,2,cx,baseY-HS*.5,TS*1.05);
+    g.addColorStop(0,'rgba(255,130,50,.4)');g.addColorStop(1,'rgba(255,130,50,0)');
+    ctx.fillStyle=g;ctx.fillRect(cx-TS*1.05,baseY-HS*.5-TS*1.05,TS*2.1,TS*2.1);
+  }
+  for(let i=0;i<lv;i++)isoCube(cx,baseY-i*unit,unit,top,left,right,blockDetail(st.kind,st.x||0,st.y||0));
 }
 function drawStation(sx,sy,st,t,HS){
   const cx=sx+TS*.5,baseY=sy+TS*.72,iw=TS*.82,ih=TS*.41;
@@ -3122,6 +4082,18 @@ function drawStation(sx,sy,st,t,HS){
       seg(p1[0],p1[1],p1[0],p1[1]-HS*.82,TS*.055,i%2?'#96683a':'#a87c46');
       if(i>0)seg(p2[0],p2[1],p2[0],p2[1]-HS*.82,TS*.055,i%2?'#a87c46':'#b98a52');
     }
+  }else if(st.t==='ladder'){
+    const hh=HS*2.1;
+    for(const side of[-1,1]){
+      const a=facePt(cx,baseY-hh,hh,iw,ih,side,.3,0),b2=facePt(cx,baseY-hh,hh,iw,ih,side,.3,1);
+      const c2=facePt(cx,baseY-hh,hh,iw,ih,side,.72,0),d2=facePt(cx,baseY-hh,hh,iw,ih,side,.72,1);
+      seg(a[0],a[1],b2[0],b2[1],TS*.075,'#7a5230');
+      seg(c2[0],c2[1],d2[0],d2[1],TS*.075,'#96683a');
+      for(let i=1;i<6;i++){
+        const p1=facePt(cx,baseY-hh,hh,iw,ih,side,.3,i/6),p2=facePt(cx,baseY-hh,hh,iw,ih,side,.72,i/6);
+        seg(p1[0],p1[1],p2[0],p2[1],TS*.055,'#b98a52');
+      }
+    }
   }else if(st.t==='rwall'){
     const hh=HS*(st.broken?1.25:1.9);
     isoCube(cx,baseY,hh,'#9aa0a6','#6a7076','#7d838b',function(c2,ty,h,iw2,ih2){
@@ -3170,8 +4142,29 @@ function drawHeldTool(x,y,ang,kind,tier){
   }else if(kind==='gun'){
     ctx.fillStyle='#2c3036';ctx.fillRect(0,-TS*.05,TS*.48,TS*.1);
     ctx.fillRect(TS*.02,TS*.03,TS*.09,TS*.16);
-  }else if(kind==='staff'){
-    circ(TS*.08,0,TS*.11,'#c792ff');circ(TS*.08,0,TS*.055,'#f0dcff');
+  }else if(kind==='staff'||kind.startsWith('staff')){
+    const ec={staff:'#c792ff',staffFire:'#ff8a3c',staffEarth:'#c9a05e',staffFrost:'#59d6f2',staffPoison:'#8fe36a'}[kind]||'#c792ff';
+    circ(TS*.08,0,TS*.13,ec);circ(TS*.08,0,TS*.06,'#ffffff');
+  }else if(kind==='whip'){
+    ctx.strokeStyle=tier>=4?'#ff7a3c':'#6e4725';ctx.lineWidth=TS*.055;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(TS*.5,-TS*.34,TS*.95,-TS*.05);
+    ctx.quadraticCurveTo(TS*1.15,TS*.1,TS*1.3,-TS*.12);ctx.stroke();
+    if(tier>=4)circ(TS*1.3,-TS*.12,TS*.06,'#ffc93c');
+  }else if(kind==='hammer'){
+    const hc=tier>=5?'#bfe9f7':tier>=4?'#c8ccd2':'#8f969e';
+    ctx.fillStyle=hc;ctx.fillRect(TS*.28,-TS*.2,TS*.34,TS*.4);
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.fillRect(TS*.28,-TS*.2,TS*.34,TS*.1);
+    seg(TS*.45,-TS*.2,TS*.45,TS*.2,2,'rgba(0,0,0,.3)');
+  }else if(kind==='boomerang'){
+    ctx.strokeStyle=tier>=4?'#8a5ac9':'#b98a52';ctx.lineWidth=TS*.11;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(TS*.25,0,TS*.3,-1.15,1.15);ctx.stroke();
+    circ(TS*.25+Math.cos(-1.15)*TS*.3,Math.sin(-1.15)*TS*.3,TS*.05,'#f2c94c');
+    circ(TS*.25+Math.cos(1.15)*TS*.3,Math.sin(1.15)*TS*.3,TS*.05,'#f2c94c');
+  }else if(kind==='bomb'){
+    circ(TS*.22,0,TS*.19,'#2c3036');circ(TS*.15,-TS*.07,TS*.06,'rgba(255,255,255,.5)');
+    seg(TS*.3,-TS*.16,TS*.44,-TS*.3,2.5,'#8a6844');
+    circ(TS*.46,-TS*.32,TS*.045,'#ffd65c');
   }else if(kind==='axe'){
     poly([[-TS*.02,-TS*.2],[TS*.2,-TS*.13],[TS*.2,TS*.13],[-TS*.02,TS*.2]],col);
   }else{ // pick
@@ -3183,8 +4176,21 @@ function drawHeldTool(x,y,ang,kind,tier){
 function drawPlayer(sx,sy,t,shadowY){
   const hurt=S.hurt>0&&Math.floor(t*30)%2===0;
   const moving=(typeof K!=='undefined'&&(K.KeyW||K.KeyA||K.KeyS||K.KeyD))||Math.hypot(joy.x,joy.y)>.15;
-  const walk=moving?Math.sin(t*11):0,bob=moving?Math.abs(Math.sin(t*11))*TS*.035:Math.sin(t*2.2)*TS*.012;
-  const sq=crouching?.62:1; // crouch squash
+  const pBiome=getB(Math.floor(S.px),Math.floor(S.py));
+  const swimming=!S.onBoat&&pBiome===1&&S.pz<=0;
+  const walk=moving?Math.sin(t*(swimming?7:11)):0;
+  let bob=moving?Math.abs(Math.sin(t*11))*TS*.035:Math.sin(t*2.2)*TS*.012;
+  if(swimming)bob+=Math.sin(t*3.2)*TS*.05;
+  if(S.onBoat)bob+=Math.sin(t*2.2)*TS*.03;
+  const landSq=landT>0?1-Math.sin(Math.min(1,landT/.28)*Math.PI)*.22:1;
+  const sq=(crouching?.62:1)*landSq;
+  const hurtLean=S.hurt>0?-S.fx*TS*.07:0;
+  sx+=hurtLean;
+  if(swimming){
+    ctx.strokeStyle='rgba(190,240,255,.75)';ctx.lineWidth=2.2;
+    for(let i=0;i<2;i++){const rr=TS*(.42+i*.2)+Math.sin(t*4+i)*TS*.04;
+      ctx.beginPath();ctx.ellipse(sx,sy+TS*.24,rr,rr*.34,0,0,6.283);ctx.stroke();}
+  }
   shadowAt(sx,(shadowY===undefined?sy:shadowY)+TS*.3,TS*.34*(crouching?1.15:1));
   const hipY=sy+TS*.1-bob,shY=sy-TS*.3*sq-bob,headY=sy-TS*.52*sq-bob;
   const face=S.fx>=0?1:-1,front=S.fy>=-.35;
@@ -3195,14 +4201,32 @@ function drawPlayer(sx,sy,t,shadowY){
   const pants='#3a4258',pantsD='#2b3245',boot='#4a3520';
   // legs with walk swing + boots
   const l1=walk*TS*.13,l2=-walk*TS*.13,lift1=Math.max(0,walk)*TS*.05,lift2=Math.max(0,-walk)*TS*.05;
-  seg(sx-TS*.09,hipY,sx-TS*.1+l1,sy+TS*.3-lift1,TS*.13,pantsD);
-  seg(sx+TS*.09,hipY,sx+TS*.1+l2,sy+TS*.3-lift2,TS*.13,pants);
-  ell(sx-TS*.1+l1+face*TS*.03,sy+TS*.32-lift1,TS*.09,TS*.045,boot);
-  ell(sx+TS*.1+l2+face*TS*.03,sy+TS*.32-lift2,TS*.09,TS*.045,boot);
+  if(swimming){
+    seg(sx-TS*.09,hipY,sx-TS*.16+walk*TS*.1,sy+TS*.22,TS*.12,pantsD);
+    seg(sx+TS*.09,hipY,sx+TS*.16-walk*TS*.1,sy+TS*.22,TS*.12,pants);
+  }else if(S.onBoat){
+    seg(sx-TS*.09,hipY,sx-TS*.2,sy+TS*.16,TS*.13,pantsD);
+    seg(sx+TS*.09,hipY,sx+TS*.2,sy+TS*.16,TS*.13,pants);
+  }else{
+    seg(sx-TS*.09,hipY,sx-TS*.1+l1,sy+TS*.3-lift1,TS*.13,pantsD);
+    seg(sx+TS*.09,hipY,sx+TS*.1+l2,sy+TS*.3-lift2,TS*.13,pants);
+    ell(sx-TS*.1+l1+face*TS*.03,sy+TS*.32-lift1,TS*.09,TS*.045,boot);
+    ell(sx+TS*.1+l2+face*TS*.03,sy+TS*.32-lift2,TS*.09,TS*.045,boot);
+  }
   // back arm
-  const swingK=S.swing>0?1-S.swing/.18:0;
-  seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.3,hipY+TS*.02-walk*TS*.05,TS*.11,shirtD);
-  circ(sx-face*TS*.3,hipY+TS*.04-walk*TS*.05,TS*.06,skinD);
+  const swingK=S.swing>0?1-S.swing/Math.max(.05,swingDur):0;
+  if(swimming){
+    const st2=Math.sin(t*7);
+    seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.44,shY+TS*.1+st2*TS*.16,TS*.11,shirtD);
+    circ(sx-face*TS*.46,shY+TS*.1+st2*TS*.16,TS*.06,skinD);
+  }else if(S.onBoat&&S.boat&&S.boat.type==='wood'){
+    const row=moving?Math.sin(t*5)*TS*.12:0;
+    seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.42,hipY+row,TS*.11,shirtD);
+    circ(sx-face*TS*.44,hipY+row,TS*.06,skinD);
+  }else{
+    seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.3,hipY+TS*.02-walk*TS*.05,TS*.11,shirtD);
+    circ(sx-face*TS*.3,hipY+TS*.04-walk*TS*.05,TS*.06,skinD);
+  }
   // torso: tapered shirt with shading, belt, collar
   poly([[sx-TS*.21,shY],[sx,shY-TS*.03],[sx,hipY+TS*.04],[sx-TS*.17,hipY+TS*.04]],shirtD);
   poly([[sx,shY-TS*.03],[sx+TS*.21,shY],[sx+TS*.17,hipY+TS*.04],[sx,hipY+TS*.04]],shirt);
@@ -3243,14 +4267,69 @@ function drawPlayer(sx,sy,t,shadowY){
     ell(sx+TS*.13+ex,headY+TS*.09,TS*.04,TS*.025,'rgba(240,130,110,.45)');
   }
   // front arm + held tool, swing arc
-  const toolKind=S.weapon==='spear'?'spear':S.weapon==='bow'?'bow':S.weapon==='gun'?'gun':S.weapon==='staff'?'staff':S.tools.sword>=Math.max(S.tools.axe,S.tools.pick)&&S.tools.sword>0?'sword':S.tools.axe>=S.tools.pick?'axe':'pick';
-  const tier=S.weapon==='melee'?Math.max(S.tools.axe,S.tools.pick,S.tools.sword):(S.weapons[S.weapon]||1)+2;
+  const toolKind=['spear','bow','gun','staff','whip','hammer','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison'].includes(S.weapon)?S.weapon:
+    S.tools.sword>=Math.max(S.tools.axe,S.tools.pick)&&S.tools.sword>0?'sword':S.tools.axe>=S.tools.pick?'axe':'pick';
+  const tier=S.weapon==='melee'?Math.max(S.tools.axe,S.tools.pick,S.tools.sword):S.weapon==='bomb'?3:(S.weapons[S.weapon]||1)+2;
   let handX=sx+face*TS*.3,handY=hipY-walk*TS*.05;
-  if(S.swing>0){
-    const a=Math.atan2(S.fy,S.fx)+(swingK-.5)*1.7;
-    handX=sx+Math.cos(a)*TS*.34;handY=shY+TS*.18+Math.sin(a)*TS*.3;
-    ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=TS*.06;ctx.lineCap='round';
-    ctx.beginPath();ctx.arc(sx,shY+TS*.18,TS*.62,a-.7,a);ctx.stroke();
+  const blocking=combatState&&rightAct;
+  if(blocking){
+    handX=sx+S.fx*TS*.34;handY=shY+TS*.24+S.fy*TS*.12;
+    ctx.strokeStyle='rgba(140,225,255,.9)';ctx.lineWidth=TS*.09;ctx.lineCap='round';
+    const ba=Math.atan2(S.fy,S.fx);
+    ctx.beginPath();ctx.arc(sx,shY+TS*.2,TS*.52,ba-.85,ba+.85);ctx.stroke();
+    ctx.strokeStyle='rgba(220,250,255,.55)';ctx.lineWidth=TS*.04;
+    ctx.beginPath();ctx.arc(sx,shY+TS*.2,TS*.62,ba-.7,ba+.7);ctx.stroke();
+    drawHeldTool(handX,handY,ba,toolKind,tier);
+  }else if(swimming&&S.swing<=0){
+    const st2=Math.sin(t*7);
+    handX=sx+face*TS*.46;handY=shY+TS*.08-st2*TS*.17;
+  }else if(S.onBoat&&S.swing<=0){
+    if(S.boat&&S.boat.type==='wood'){
+      const row=moving?Math.sin(t*5)*TS*.12:0;
+      handX=sx+face*TS*.44;handY=hipY-row;
+      seg(handX,handY,handX+face*TS*.3,handY+TS*.22,TS*.05,'#7a5230');
+    }else{handX=sx+face*TS*.34;handY=hipY-TS*.12;}
+  }else if(S.swing>0){
+    const baseA=Math.atan2(S.fy,S.fx),kind=atkKind||S.weapon;
+    let a=baseA+(swingK-.5)*1.7;
+    if(kind==='hammer'){ // overhead smash
+      const lift=Math.sin(Math.min(1,swingK*1.15)*Math.PI);
+      a=baseA-.9+swingK*1.5;
+      handX=sx+Math.cos(baseA)*TS*.3;handY=shY-TS*.28*lift+swingK*TS*.42;
+      ctx.strokeStyle='rgba(255,220,170,.45)';ctx.lineWidth=TS*.07;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(sx,shY+TS*.1,TS*.66,a-.8,a);ctx.stroke();
+    }else if(kind==='whip'){ // wide sweep
+      a=baseA+(swingK-.5)*2.6;
+      handX=sx+Math.cos(a)*TS*.36;handY=shY+TS*.16+Math.sin(a)*TS*.3;
+      ctx.strokeStyle=(S.weapons.whip>=2)?'rgba(255,150,70,.75)':'rgba(255,255,255,.45)';
+      ctx.lineWidth=TS*.045;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(sx,shY+TS*.16,TS*1.05,a-.9,a);ctx.stroke();
+    }else if(kind==='bow'){ // draw string then release
+      a=baseA;
+      handX=sx+Math.cos(a)*TS*.4;handY=shY+TS*.18+Math.sin(a)*TS*.3;
+      const pull=swingK<.6?swingK/.6:1-(swingK-.6)/.4;
+      seg(handX,handY,handX-Math.cos(a)*TS*.3*pull,handY-Math.sin(a)*TS*.3*pull,2,'rgba(255,255,255,.85)');
+    }else if(kind==='gun'){ // recoil
+      a=baseA;
+      const rec=Math.sin(Math.min(1,swingK*1.6)*Math.PI)*TS*.14;
+      handX=sx+Math.cos(a)*(TS*.42-rec);handY=shY+TS*.14+Math.sin(a)*TS*.3-rec*.4;
+      if(swingK<.35)circ(handX+Math.cos(a)*TS*.72,handY+Math.sin(a)*TS*.72,TS*.09,'rgba(255,220,120,.9)');
+    }else if(kind.startsWith('staff')){ // raise staff, orb glow
+      a=-Math.PI/2+(swingK-.5)*.7;
+      handX=sx+face*TS*.3;handY=shY-TS*.24*Math.sin(swingK*Math.PI);
+      circ(handX+Math.cos(a)*TS*.62,handY+Math.sin(a)*TS*.62,TS*(.12+swingK*.12),'rgba(230,200,255,.5)');
+    }else if(kind==='spear'){ // thrust
+      a=baseA;
+      const ext=Math.sin(swingK*Math.PI)*TS*.3;
+      handX=sx+Math.cos(a)*(TS*.3+ext);handY=shY+TS*.18+Math.sin(a)*(TS*.26+ext*.7);
+    }else if(kind==='boomerang'||kind==='bomb'){ // throw
+      a=baseA-1.2+swingK*2.2;
+      handX=sx+Math.cos(a)*TS*.38;handY=shY+TS*.12+Math.sin(a)*TS*.32;
+    }else{ // sword / tools arc
+      handX=sx+Math.cos(a)*TS*.34;handY=shY+TS*.18+Math.sin(a)*TS*.3;
+      ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=TS*.06;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(sx,shY+TS*.18,TS*.62,a-.7,a);ctx.stroke();
+    }
     drawHeldTool(handX,handY,a,toolKind,tier);
   }else if(tier>0){
     drawHeldTool(handX,handY,face>0?.7:Math.PI-.7,toolKind,tier);
@@ -3532,7 +4611,8 @@ function glow(x,y,r,a){
   lctx.fillStyle=g;lctx.fillRect(x-r,y-r,r*2,r*2);
 }
 function render(t){
-  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const shX=shakeT>0?(Math.random()-.5)*shakeT*26:0,shY2=shakeT>0?(Math.random()-.5)*shakeT*18:0;
+  ctx.setTransform(DPR,0,0,DPR,shX*DPR,shY2*DPR);
   ctx.fillStyle='#0d1912';ctx.fillRect(0,0,W,H);
   const HS=TS*.42,IW=TS*.82,IH=TS*.41;
   const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
@@ -3581,16 +4661,61 @@ function render(t){
           ctx.fillStyle='rgba(255,255,255,.13)';
           ctx.fillRect(cx-TS*.2+Math.sin(t*1.5+x*1.7+y)*TS*.08,cy,TS*.4,2);
         }
-      }else if((b===3||b===4)&&hash(x,y,seed+13)<.25){
-        ctx.fillStyle='rgba(30,70,25,.4)';
-        ctx.fillRect(cx-2,cy-TS*.1,2,TS*.12);ctx.fillRect(cx+3,cy-TS*.07,2,TS*.09);
+      }else if((b===3||b===4||b===10)&&hash(x,y,seed+13)<.42){
+        const sway=Math.sin(t*2.2+x*1.4+y*2.1)*TS*.045;
+        ctx.strokeStyle=b===10?'rgba(35,110,55,.65)':'rgba(30,70,25,.55)';ctx.lineWidth=2;ctx.lineCap='round';
+        for(let gi=-1;gi<=1;gi++){
+          ctx.beginPath();ctx.moveTo(cx+gi*4,cy+TS*.04);
+          ctx.quadraticCurveTo(cx+gi*4+sway*.5,cy-TS*.06,cx+gi*4+sway,cy-TS*.13);ctx.stroke();
+        }
+      }else if(b===9){
+        if(hash(x,y,seed+71)<.5){ // mud puddle + bubbles
+          ell(cx,cy,TS*.34,TS*.15,'rgba(52,72,44,.65)');
+          ell(cx-TS*.08,cy-TS*.02,TS*.18,TS*.07,'rgba(120,170,110,.4)');
+          if(hash(x,y,seed+73)<.4)circ(cx+Math.sin(t*2+x)*TS*.1,cy,TS*.03,'rgba(200,255,200,.75)');
+        }
+        if(hash(x,y,seed+75)<.22){ // poison fog wisp
+          const fx2=cx+Math.sin(t*.7+x*2)*TS*.2;
+          ell(fx2,cy-TS*.16,TS*.4,TS*.13,'rgba(150,230,140,.16)');
+          ell(fx2+TS*.16,cy-TS*.24,TS*.28,TS*.1,'rgba(170,240,160,.13)');
+        }
+      }else if(b===11){
+        ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.6;
+        if(hash(x,y,seed+81)<.55){
+          ctx.beginPath();ctx.moveTo(cx-TS*.3,cy+TS*.05);ctx.lineTo(cx-TS*.05,cy-TS*.04);ctx.lineTo(cx+TS*.24,cy+TS*.03);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(cx-TS*.05,cy-TS*.04);ctx.lineTo(cx+TS*.04,cy+TS*.13);ctx.stroke();
+        }
+        if(hash(x,y,seed+83)<.3)ell(cx,cy-TS*.02,TS*.3,TS*.1,'rgba(255,255,255,.4)');
       }else if(b===8){
         ctx.strokeStyle='rgba(60,40,22,.55)';ctx.lineWidth=2;ctx.beginPath();
         ctx.moveTo(cx-TS*.25,cy);ctx.lineTo(cx,cy+TS*.12);ctx.lineTo(cx-TS*.1,cy+TS*.2);
         ctx.moveTo(cx+TS*.3,cy-TS*.05);ctx.lineTo(cx+TS*.15,cy+TS*.1);ctx.stroke();
       }
+      if(b<2&&hash(x,y,seed+17)<.3){ // water ripples
+        const rr=TS*(.2+.16*((t*.35+hash(x,y,seed+19))%1));
+        ctx.strokeStyle='rgba(220,250,255,.4)';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.ellipse(cx,cy,rr,rr*.42,0,0,6.283);ctx.stroke();
+      }
+      if(h>=5&&hash(x,y,seed+91)<.3){ // mountain cloud wisps drifting
+        const drift=((t*9+x*37)%(TS*2.4))-TS*1.2;
+        ell(cx+drift,cy-TS*.55,TS*.55,TS*.16,'rgba(245,248,252,.34)');
+        ell(cx+drift+TS*.34,cy-TS*.66,TS*.38,TS*.13,'rgba(255,255,255,.3)');
+      }
+      if(h-hs>=3&&hash(x,y,seed+93)<.4){ // waterfall down the cliff face
+        const d=(h-hs)*HS,flow=(t*46+x*13)%18;
+        ctx.strokeStyle='rgba(150,220,250,.75)';ctx.lineWidth=TS*.09;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(cx-IW*.45,cy+IH*.55);ctx.lineTo(cx-IW*.45,cy+IH*.55+d);ctx.stroke();
+        ctx.strokeStyle='rgba(235,252,255,.85)';ctx.lineWidth=2;
+        for(let fi=0;fi<3;fi++){
+          const fy=cy+IH*.55+((flow+fi*6)%Math.max(10,d));
+          seg(cx-IW*.45,fy,cx-IW*.45,Math.min(cy+IH*.55+d,fy+7),2,'rgba(235,252,255,.85)');
+        }
+        ell(cx-IW*.45,cy+IH*.55+d+TS*.06,TS*.24,TS*.09,'rgba(220,250,255,.55)');
+      }
     }
   }
+  drawTracks(isoX,isoY);
+  drawHazards(isoX,isoY,t);
   /* target tile + mobile ghost preview */
   if(running&&S.dead<=0){
     const useTap=isTouch&&touchTarget&&(performance.now()-touchTarget.t<4000);
@@ -3602,7 +4727,7 @@ function render(t){
       ctx.save();ctx.globalAlpha=.45;
       if(BLOCKS[selBlock])drawBlock(cx-TS/2,cy-TS*.72,{t:'block',kind:selBlock,lv:st0&&st0.t==='block'?(st0.lv||1)+1:1,x:tx,y:ty},HS);
       else{
-        const ghostT={craftTable:'table',furnace:'furnace',bed:'bed',blastFurnace:'blast',enchantTable:'ench',bookshelf:'shelf',chest:'chest',door:'door',roofWood:'roofWood',roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence'}[selBlock];
+        const ghostT={craftTable:'table',furnace:'furnace',bed:'bed',blastFurnace:'blast',enchantTable:'ench',bookshelf:'shelf',chest:'chest',door:'door',roofWood:'roofWood',roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence',ladder:'ladder'}[selBlock];
         if(ghostT)drawStation(cx-TS/2,cy-TS*.72,{t:ghostT,x:tx,y:ty,storage:{}},t,HS);
         else{ctx.fillStyle=ok?'rgba(90,230,120,.8)':'rgba(240,80,60,.8)';diamond(cx,cy,IW,IH);ctx.fill();}
       }
@@ -3655,6 +4780,12 @@ function render(t){
       if(e.e.kind==='zombie')drawZombie(gx,gy,e.e,t);
       else if(e.e.kind==='skeleton')drawSkeleton(gx,gy,e.e,t);
       else if(e.e.kind==='boss')drawBoss(gx,gy,e.e,t);
+      else if(e.e.kind==='bossFlame')drawBossFlame(gx,gy,e.e,t);
+      else if(e.e.kind==='bossFrost')drawBossFrost(gx,gy,e.e,t);
+      else if(e.e.kind==='bossOmen')drawBossOmen(gx,gy,e.e,t);
+      else if(e.e.kind==='firebug')drawFirebug(gx,gy,e.e,t);
+      else if(e.e.kind==='frostling')drawFrostling(gx,gy,e.e,t);
+      else if(e.e.kind==='swampling')drawSwampling(gx,gy,e.e,t);
       else if(e.e.kind==='spider')drawSpider(gx,gy,e.e,t);
       else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.e.kind==='vine')drawVine(gx,gy,e.e,t);
@@ -3672,6 +4803,10 @@ function render(t){
       else if(e.o===5)drawDead(sx,sy);
       else if(e.o===6)drawIron(sx,sy,e.x,e.y,b);
       else if(e.o===7)drawDiamond(sx,sy,e.x,e.y,b);
+      else if(e.o===8)drawReed(sx,sy,e.x,e.y,t);
+      else if(e.o===9)drawMushroomObj(sx,sy,e.x,e.y,t);
+      else if(e.o===10)drawPalm(sx,sy,e.x,e.y,t);
+      else if(e.o===12)drawCrystal(sx,sy,e.x,e.y,t);
     }else{
       const st=e.s,sx=isoX(st.x+.5,st.y+.5)-TS/2,sy=isoY(st.x+.5,st.y+.5,getH(st.x,st.y))-TS*.72;
       if(e.k==='fire')drawFire(sx,sy,t);
@@ -3702,11 +4837,38 @@ function render(t){
     }else if(a.kind==='gun'){
       ctx.strokeStyle='#ffe27a';ctx.lineWidth=2.5;
       ctx.beginPath();ctx.moveTo(gx-vx*1.8,gy-vy*1.8);ctx.lineTo(gx,gy);ctx.stroke();
+    }else if(a.kind==='boomerang'){
+      ctx.save();ctx.translate(gx,gy);ctx.rotate(t*22);
+      ctx.strokeStyle='#b98a52';ctx.lineWidth=TS*.1;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(0,0,TS*.24,-1.15,1.15);ctx.stroke();
+      circ(Math.cos(-1.15)*TS*.24,Math.sin(-1.15)*TS*.24,TS*.045,'#f2c94c');
+      circ(Math.cos(1.15)*TS*.24,Math.sin(1.15)*TS*.24,TS*.045,'#f2c94c');
+      ctx.restore();
+    }else if(a.kind==='bomb'){
+      const bz=gy-(a.z||0)*TS*.55;
+      ell(gx,gy+TS*.12,TS*.14,TS*.06,'rgba(0,0,0,.3)');
+      circ(gx,bz,TS*.17,'#2c3036');circ(gx-TS*.06,bz-TS*.06,TS*.05,'rgba(255,255,255,.55)');
+      seg(gx+TS*.08,bz-TS*.14,gx+TS*.2,bz-TS*.28,2.5,'#8a6844');
+      circ(gx+TS*.22,bz-TS*.3,TS*.05+Math.abs(Math.sin(t*20))*TS*.03,'#ffd65c');
+    }else if(a.kind==='bossFire'||a.elem==='fire'){
+      ctx.fillStyle='rgba(255,120,40,.35)';ctx.beginPath();ctx.arc(gx-vx*1.8,gy-vy*1.8,TS*.19,0,6.283);ctx.fill();
+      circ(gx,gy,TS*.14,'#ff8a3c');circ(gx,gy,TS*.065,'#ffe9a8');
+    }else if(a.kind==='ice'||a.elem==='frost'){
+      poly([[gx,gy-TS*.2],[gx+TS*.09,gy],[gx,gy+TS*.2],[gx-TS*.09,gy]],'#bfe9f7');
+      circ(gx,gy,TS*.04,'#ffffff');
+    }else if(a.kind==='poison'||a.elem==='poison'){
+      circ(gx,gy,TS*.15,'rgba(110,220,90,.55)');circ(gx,gy,TS*.09,'#6ac94c');circ(gx-TS*.03,gy-TS*.04,TS*.035,'#eaffd8');
+    }else if(a.kind==='rock'||a.elem==='earth'||a.spell==='earth'){
+      circ(gx,gy,TS*.16,'#8a7a66');circ(gx-TS*.05,gy-TS*.05,TS*.07,'#b8a888');
+      seg(gx-TS*.1,gy+TS*.06,gx+TS*.08,gy-TS*.08,2,'rgba(60,45,30,.6)');
+    }else if(a.elem){
+      circ(gx,gy,TS*.12,'#e6c8ff');
     }else{
       ctx.strokeStyle='#e8dcc0';ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(gx-vx,gy-vy);ctx.lineTo(gx+vx,gy+vy);ctx.stroke();
     }
   }
+  drawParticles(isoX,isoY,t);
   /* floating text */
   ctx.font='700 '+Math.round(TS*.38)+'px '+FONT;ctx.textAlign='center';ctx.lineJoin='round';
   for(const f of floats){
@@ -3720,9 +4882,9 @@ function render(t){
   const di=dayInfo();
   if(di.dark>.03){
     lctx.setTransform(DPR,0,0,DPR,0,0);lctx.globalCompositeOperation='source-over';lctx.clearRect(0,0,W,H);
-    lctx.fillStyle='rgba(6,10,30,'+(di.dark*.8)+')';lctx.fillRect(0,0,W,H);
+    lctx.fillStyle='rgba(6,10,30,'+(di.dark*(S.buffNight>0?.28:.8))+')';lctx.fillRect(0,0,W,H);
     lctx.globalCompositeOperation='destination-out';
-    glow(isoX(S.px,S.py),isoY(S.px,S.py,0),TS*3.4,.55);
+    glow(isoX(S.px,S.py),isoY(S.px,S.py,0),TS*(S.buffNight>0?11:3.4),S.buffNight>0?.8:.55);
     for(const f of fires){
       const fx=isoX(f.x+.5,f.y+.5),fy=isoY(f.x+.5,f.y+.5,0);
       if(fx<-TS*8||fx>W+TS*8||fy<-TS*8||fy>H+TS*8)continue;
@@ -3754,6 +4916,240 @@ function renderMini(){
   mctx.fillStyle='#2f62c9';mctx.fillRect(27,27,1,1);
 }
 
+/* ---------- big map, explored fog & boss hunt tracking ---------- */
+let mapOpen=false,mapCx=0,mapCy=0,mapScale=5,mapFog=true,exploreT=0;
+const bossTargets={};
+function markExplored(dt){
+  exploreT-=dt;if(exploreT>0)return;exploreT=.45;
+  if(!S.explored)S.explored={};
+  const c0x=Math.floor((S.px-19)/4),c1x=Math.floor((S.px+19)/4);
+  const c0y=Math.floor((S.py-19)/4),c1y=Math.floor((S.py+19)/4);
+  for(let cy=c0y;cy<=c1y;cy++)for(let cx=c0x;cx<=c1x;cx++){
+    if(Math.hypot(cx*4+2-S.px,cy*4+2-S.py)<20)S.explored[cx+','+cy]=1;
+  }
+  const keys=Object.keys(S.explored);
+  if(keys.length>7000)for(let i=0;i<1200;i++)delete S.explored[keys[i]];
+}
+function isExplored(x,y){
+  return !!(S.explored&&S.explored[Math.floor(x/4)+','+Math.floor(y/4)]);
+}
+function bossTarget(kind){
+  const alive=slimes.find(e=>e.kind===kind);
+  if(alive)return {x:alive.x,y:alive.y,alive:true};
+  const now=performance.now()/1000,cache=bossTargets[kind];
+  if(cache&&now-cache.t<30&&Math.hypot(cache.px-S.px,cache.py-S.py)<28)return cache;
+  const def=BOSS_DEFS[kind];
+  let found=null;
+  for(let dist=9;dist<=280&&!found;dist+=7){
+    const steps=Math.max(14,Math.floor(dist/2.6));
+    for(let i=0;i<steps;i++){
+      const a=i/steps*6.2832;
+      const x=Math.round(S.px+Math.cos(a)*dist),y=Math.round(S.py+Math.sin(a)*dist);
+      if(kind==='boss'&&objAt(x,y)===7){found={x:x+.5,y:y+.5};break;}
+      if(def.biomes.includes(getB(x,y))){
+        // refine: prefer a tile deeper inside the biome
+        let bx=x,by=y,bs=-1;
+        for(let j=-3;j<=3;j++)for(let ii=-3;ii<=3;ii++){
+          if(!def.biomes.includes(getB(x+ii,y+j)))continue;
+          let sc=0;
+          for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]])if(def.biomes.includes(getB(x+ii+dx,y+j+dy)))sc++;
+          if(sc>bs){bs=sc;bx=x+ii;by=y+j;}
+        }
+        found={x:bx+.5,y:by+.5};break;
+      }
+    }
+  }
+  const res=found?{x:found.x,y:found.y,alive:false,t:now,px:S.px,py:S.py}:null;
+  if(res)bossTargets[kind]=res;
+  return res;
+}
+const BOSS_TRACK_COL={boss:'#f39c12',bossFlame:'#ff8a3c',bossFrost:'#59d6f2',bossOmen:'#b48cff'};
+function updateBossTrack(){
+  const box=$('bossTrack');if(!box)return;
+  if(!S.huntMap||!running||mapOpen||S.dead>0){box.hidden=true;return;}
+  box.hidden=false;
+  for(const kind of Object.keys(BOSS_DEFS)){
+    let el=box.querySelector('[data-boss="'+kind+'"]');
+    if(!el){
+      el=document.createElement('div');el.dataset.boss=kind;el.className='bossArrow';
+      el.style.borderColor=BOSS_TRACK_COL[kind];box.appendChild(el);
+    }
+    const tg=bossTarget(kind);
+    if(!tg){el.style.display='none';continue;}
+    const dx=tg.x-S.px,dy=tg.y-S.py,dist=Math.hypot(dx,dy);
+    if(tg.alive&&dist<15){el.style.display='none';continue;}
+    el.style.display='flex';
+    let nx=dx-dy,ny=(dx+dy)*.5;
+    const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+    const mx=Math.max(40,W/2-58),my=Math.max(40,H/2-96);
+    const k=Math.min(Math.abs(nx)>.01?mx/Math.abs(nx):1e9,Math.abs(ny)>.01?my/Math.abs(ny):1e9);
+    let px=W/2+nx*k,py=H/2+ny*k;
+    if(px>W-190&&py<170)py=170; /* 避开小地图 */
+    if(px<275&&py<460&&W>700)py=460; /* 避开左上HUD */
+    const ang=Math.atan2(ny,nx)*180/Math.PI;
+    el.style.left=px+'px';el.style.top=py+'px';
+    el.innerHTML='<span style="display:inline-block;transform:rotate('+ang+'deg)">➤</span><span>'+BOSS_DEFS[kind].icon+Math.round(dist)+'格</span>';
+    el.title=BOSS_DEFS[kind].name+(tg.alive?'(已出现!)':'(刷新区域)');
+  }
+}
+function drawBigMap(){
+  const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
+  const wrap=$('bigMap');
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  if(cv2.width!==Math.round(w*dpr)||cv2.height!==Math.round(h*dpr)){
+    cv2.width=Math.round(w*dpr);cv2.height=Math.round(h*dpr);
+  }
+  const c=cv2.getContext('2d');
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle='#0c130d';c.fillRect(0,0,w,h);
+  const sc=mapScale,step=sc<3?2:1;
+  const x0=Math.floor(mapCx-w/2/sc)-2,x1=Math.ceil(mapCx+w/2/sc)+2;
+  const y0=Math.floor(mapCy-h/2/sc)-2,y1=Math.ceil(mapCy+h/2/sc)+2;
+  const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
+  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+    const px=toX(x),py=toY(y);
+    if(mapFog&&!isExplored(x,y)){
+      c.fillStyle=((x>>2)+(y>>2))%2?'#131a13':'#10160f';
+      c.fillRect(px,py,step*sc+1,step*sc+1);
+      continue;
+    }
+    const b=getB(x,y),col=BASE[b],hf=.82+getH(x,y)*.05;
+    c.fillStyle='rgb('+Math.min(255,col[0]*hf|0)+','+Math.min(255,col[1]*hf|0)+','+Math.min(255,col[2]*hf|0)+')';
+    c.fillRect(px,py,step*sc+1,step*sc+1);
+    if(sc>=4){
+      const o=objAt(x,y);
+      if(o===1||o===10){c.fillStyle='rgba(24,80,36,.85)';c.fillRect(px+sc*.3,py+sc*.3,Math.max(2,sc*.4),Math.max(2,sc*.4));}
+      else if(o===7){c.fillStyle='#59d6f2';c.fillRect(px+sc*.25,py+sc*.25,Math.max(2,sc*.5),Math.max(2,sc*.5));}
+    }
+  }
+  // player structures
+  for(const key in S.st){
+    const st=S.st[key];
+    if(st.t==='gone'||st.x<x0||st.x>x1||st.y<y0||st.y>y1)continue;
+    if(mapFog&&!isExplored(st.x,st.y))continue;
+    const px=toX(st.x+.5),py=toY(st.y+.5);
+    c.fillStyle=st.t==='fire'||st.t==='lamp'||st.t==='torch'?'#ffb35c':
+      st.t==='treasure'?'#ffd65c':st.t==='ench'||st.t==='shelf'?'#c792ff':
+      st.t==='chest'?'#c98d5a':st.t==='bed'?'#ffffff':
+      st.t==='wall'?'#b07f47':st.t==='stoneWall'||st.t==='rwall'?'#aeb5bc':'rgba(240,240,230,.75)';
+    const r=st.t==='treasure'?Math.max(4,sc*.8):Math.max(2,sc*.45);
+    c.beginPath();c.arc(px,py,r,0,6.283);c.fill();
+    if(st.t==='treasure'&&sc>=3){c.font=Math.max(11,sc*2.2)+'px sans-serif';c.textAlign='center';c.fillText('🎁',px,py-r);}
+  }
+  // houses
+  try{
+    for(const hs of (houseCache.list||[])){
+      if(!hs.tiles||!hs.tiles.length)continue;
+      let hx=0,hy=0;for(const t of hs.tiles){hx+=t.x;hy+=t.y;}
+      hx/=hs.tiles.length;hy/=hs.tiles.length;
+      if(hx<x0||hx>x1||hy<y0||hy>y1)continue;
+      if(mapFog&&!isExplored(hx,hy))continue;
+      c.font='16px sans-serif';c.textAlign='center';
+      c.fillText('🏠',toX(hx),toY(hy));
+      c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(hs.label||'房子',toX(hx),toY(hy)+14);
+    }
+  }catch(_){}
+  // ruins + treasure
+  const rx0=Math.floor(x0/64),rx1=Math.floor(x1/64),ry0=Math.floor(y0/64),ry1=Math.floor(y1/64);
+  for(let ry=ry0;ry<=ry1;ry++)for(let rx=rx0;rx<=rx1;rx++){
+    const info=ruinInfo(rx,ry);if(!info)continue;
+    if(info.cx<x0||info.cx>x1||info.cy<y0||info.cy>y1)continue;
+    if(mapFog&&!isExplored(info.cx,info.cy))continue;
+    c.font='16px sans-serif';c.textAlign='center';
+    c.fillText('🏚️',toX(info.cx),toY(info.cy));
+    const tx=info.x0+(info.w>>1),ty=info.y0+info.d-3;
+    const tst=stAt(tx,ty);
+    if(tst&&tst.t==='treasure'&&!tst.opened)c.fillText('🎁',toX(tx+.5),toY(ty+.5)-8);
+  }
+  // NPCs & fires
+  for(const n of npcs){c.font='14px sans-serif';c.textAlign='center';c.fillText(n.kind==='mage'?'🧙':'🧺',toX(n.x),toY(n.y));}
+  // bosses
+  for(const kind of Object.keys(BOSS_DEFS)){
+    const def=BOSS_DEFS[kind];
+    let tg=null;
+    const alive=slimes.find(e=>e.kind===kind);
+    if(alive&&(S.huntMap||!mapFog||isExplored(alive.x,alive.y)||Math.hypot(alive.x-S.px,alive.y-S.py)<32))
+      tg={x:alive.x,y:alive.y,alive:true};
+    else if(S.huntMap)tg=bossTarget(kind);
+    if(!tg)continue;
+    const px=toX(tg.x),py=toY(tg.y);
+    if(px<-40||px>w+40||py<-40||py>h+40)continue;
+    c.strokeStyle=BOSS_TRACK_COL[kind];c.lineWidth=2.5;
+    c.setLineDash(tg.alive?[]:[5,4]);
+    c.beginPath();c.arc(px,py,15+Math.sin(performance.now()/300)*2.5,0,6.283);c.stroke();
+    c.setLineDash([]);
+    c.font='19px sans-serif';c.textAlign='center';
+    c.fillText(def.icon,px,py+6);
+    c.fillStyle='#fff';c.font='700 11px sans-serif';
+    c.fillText(def.name+(tg.alive?'!':'?')+' '+Math.round(Math.hypot(tg.x-S.px,tg.y-S.py))+'格',px,py+30);
+  }
+  // player
+  const px=toX(S.px),py=toY(S.py);
+  const ang=Math.atan2((S.fx+S.fy)*.5,S.fx-S.fy);
+  c.save();c.translate(px,py);c.rotate(ang);
+  c.fillStyle='#ffffff';c.strokeStyle='#2f62c9';c.lineWidth=2;
+  c.beginPath();c.moveTo(11,0);c.lineTo(-7,-7);c.lineTo(-3,0);c.lineTo(-7,7);c.closePath();c.fill();c.stroke();
+  c.restore();
+  c.fillStyle='#fff';c.font='700 11px sans-serif';c.textAlign='center';
+  c.fillText('你 '+Math.floor(S.px)+','+Math.floor(S.py),px,py+24);
+  const infoEl=$('bigMapInfo');
+  if(infoEl)infoEl.textContent=(mapFog?'🌫️ 迷雾开(走过才显示)':'🗺️ 迷雾关')+' · 缩放 '+sc.toFixed(1)+' · '+(S.huntMap?'🗺️ 讨伐地图:虚线圈=Boss刷新区域':'普通地图(买讨伐地图可追踪Boss)');
+}
+function openBigMap(){
+  if(!running)return;
+  mapOpen=true;mapCx=S.px;mapCy=S.py;
+  $('bigMap').hidden=false;
+  drawBigMap();SFX.ui();
+}
+function closeBigMap(){
+  mapOpen=false;
+  const el=$('bigMap');if(el)el.hidden=true;
+}
+function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
+(function initMap(){
+  const cv2=$('bigMapCv');if(!cv2)return;
+  const pointers=new Map();
+  let lastPinch=0;
+  cv2.addEventListener('pointerdown',e=>{
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{cv2.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  cv2.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    const prev=pointers.get(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2){
+      const pts=[...pointers.values()];
+      const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      if(lastPinch>0&&d>0)mapScale=Math.max(1.6,Math.min(16,mapScale*d/lastPinch));
+      lastPinch=d;
+    }else{
+      mapCx-=(e.clientX-prev.x)/mapScale;
+      mapCy-=(e.clientY-prev.y)/mapScale;
+    }
+    drawBigMap();
+  });
+  const endP=e=>{pointers.delete(e.pointerId);if(pointers.size<2)lastPinch=0;};
+  cv2.addEventListener('pointerup',endP);
+  cv2.addEventListener('pointercancel',endP);
+  cv2.addEventListener('wheel',e=>{
+    e.preventDefault();
+    mapScale=Math.max(1.6,Math.min(16,mapScale*(e.deltaY<0?1.18:.85)));
+    drawBigMap();
+  },{passive:false});
+  $('bigMapClose').addEventListener('click',closeBigMap);
+  $('bigMapFog').addEventListener('click',()=>{mapFog=!mapFog;$('bigMapFog').textContent=mapFog?'🌫️ 迷雾:开':'🗺️ 迷雾:关';drawBigMap();});
+  $('bigMapZoomIn').addEventListener('click',()=>{mapScale=Math.min(16,mapScale*1.3);drawBigMap();});
+  $('bigMapZoomOut').addEventListener('click',()=>{mapScale=Math.max(1.6,mapScale/1.3);drawBigMap();});
+  $('bigMapCenter').addEventListener('click',()=>{mapCx=S.px;mapCy=S.py;drawBigMap();});
+  const miniEl=$('mini');
+  if(miniEl){
+    miniEl.title='点开大地图 (N)';
+    miniEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();toggleBigMap();});
+  }
+})();
+
 /* ---------- main loop ---------- */
 let last=performance.now(),deathWatch=0;
 function frame(now){
@@ -3767,7 +5163,8 @@ function frame(now){
     if(deathWatch>3.6){deathWatch=0;try{respawn();}catch(e){S.dead=0;S.hp=100;S.food=100;S.px=S.sx;S.py=S.sy;clearInventory();updateHud();save();}}
   }else deathWatch=0;
   try{
-    if(running&&((!invOpen&&!chestOpen)||S.dead>0))update(dt);
+    if(running&&((!invOpen&&!chestOpen&&!mapOpen)||S.dead>0))update(dt);
+    if(mapOpen)drawBigMap();
     render(now/1000);
     miniT-=dt;if(miniT<=0){miniT=.3;renderMini();}
   }catch(e){/* one bad frame must never freeze the game */}
@@ -3794,14 +5191,14 @@ newBtn.addEventListener('click',()=>{
   newWorld();resetArm();start();toast('一张新的地图生成了');
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
+window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(mapOpen)closeBigMap();else if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
 });
 window.addEventListener('pagehide',()=>{if(S.px!==undefined)save();});
 
-window.__wilds={S,get npcs(){return npcs;},get slimes(){return slimes;},get arrows(){return arrows;},get houseCache(){return houseCache;},findHouses,analyzeHouseAt,castSpell,cycleSpell,openTrade,spawnNpc,tryNpcVisit,updateNpcs};
+window.__wilds={S,get npcs(){return npcs;},get slimes(){return slimes;},get arrows(){return arrows;},get particles(){return particles;},get hazards(){return hazards;},get houseCache(){return houseCache;},findHouses,analyzeHouseAt,castSpell,cycleSpell,openTrade,spawnNpc,tryNpcVisit,updateNpcs,spawnBoss,summonBoss,bossTarget,openBigMap,closeBigMap,drawBigMap,updateBossTrack,biomeAt,getB,objAt,act,usePotion,applyElemHit,damageMonster,RECIPES,BLOCKS,PLACE_DEFS,WEAPON_DEFS,BOSS_DEFS,spawnP};
 /* ---------- boot ---------- */
 if('ontouchstart' in window||(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){
   isTouch=true;app.classList.add('touch');
