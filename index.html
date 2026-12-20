@@ -90,6 +90,20 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .invHint{font-size:12px;color:var(--muted);margin-top:10px}
 @media (max-width:520px){.invBody{grid-template-columns:96px 1fr}.invSlot{min-height:44px;font-size:17px}}
 .touch .slot kbd{display:none}
+/* book-style inventory / crafting */
+.invCard{width:min(720px,100%);background:linear-gradient(90deg,#e8d5a8 0%,#f6ead0 46%,#d9c28e 50%,#f6ead0 54%,#e8d5a8 100%);color:#3a2a18;border:3px solid #6b4a26;border-radius:6px 14px 14px 6px;box-shadow:inset 0 0 40px rgba(120,85,30,.35),0 18px 50px rgba(0,0,0,.55);font-family:Georgia,'Songti SC','SimSun',serif}
+.invHead{border-bottom:2px solid #b08d4f;padding-bottom:8px;font-size:18px;letter-spacing:.2em}
+.invHead button{background:#e8d5a8;color:#3a2a18;border:1px solid #b08d4f}
+.invChar{background:rgba(255,250,235,.55);border:1px solid #c4a566;color:#5a4226}
+.invSlot{background:rgba(255,250,235,.6);border:1px solid #c4a566;color:#3a2a18}
+.invSlot small{color:#7a5f36}
+.invSlot b{color:#3a2a18;text-shadow:none}
+.invTitle{border-bottom:1px dashed #b08d4f;padding-bottom:4px;letter-spacing:.15em}
+.invHint{color:#7a5f36;font-style:italic}
+#craft{background:linear-gradient(180deg,#f6ead0,#ecd9ae);color:#3a2a18;border:3px solid #6b4a26;border-radius:6px 14px 14px 6px;box-shadow:inset 0 0 30px rgba(120,85,30,.3),0 14px 40px rgba(0,0,0,.5);font-family:Georgia,'Songti SC','SimSun',serif;width:min(520px,calc(100% - 24px))}
+.rec{background:rgba(255,250,235,.65);border:1px solid #c4a566;color:#3a2a18;font-family:inherit}
+.rec small{color:#7a5f36}
+.rec:hover:not(:disabled){border-color:#8a6428;background:#fff6dd}
 #stickBase{display:none;position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);pointer-events:none}
 #stickKnob{position:absolute;left:32px;top:32px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.42)}
 #intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,12,9,.58);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px;box-sizing:border-box;overflow:auto}
@@ -162,7 +176,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 
   <div id="invMenu" hidden>
     <div class="invCard">
-      <div class="invHead"><span>背包</span><button id="invClose" type="button" aria-label="关闭背包">✕</button></div>
+      <div class="invHead"><span>📖 荒野之书 · 背包</span><button id="invClose" type="button" aria-label="关闭背包">✕</button></div>
       <div class="invBody">
         <div class="invChar" id="invChar"></div>
         <div>
@@ -171,14 +185,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
           <div id="invCraft"></div>
         </div>
       </div>
-      <div class="invHint">按 E 或 Esc 关闭 · 底部是快捷栏:1–6 建造/吃东西,C 制作,X 破坏模式,空格跳跃</div>
+      <div class="invHint" id="invHint">点物品看简介 · 点方块/建筑选中放置 · 点食物吃掉 · E 或 Esc 合上书</div>
     </div>
   </div>
 
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(全按键版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(钢钻石无尽版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
         <dt>鼠标左键 / B</dt><dd>朝鼠标方向放置选中的方块/建筑</dd>
@@ -196,7 +210,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西</dd>
       </dl>
-      <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
+      <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
       <div class="audio">
         <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
         <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
@@ -276,14 +290,14 @@ function biomeAt(x,y){
   if(m<.40&&e<.62)return 7;
   return m>.55?4:3;
 }
-/* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush,6 iron ore */
+/* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush,6 iron ore,7 diamond ore (very rare) */
 function objFor(b,x,y){
   const r=hash(x,y,seed+3);
   switch(b){
     case 4:return r<.28?1:r<.30?3:r<.33?2:r<.37?4:0;
     case 3:return r<.03?1:r<.04?2:r<.06?3:r<.15?4:0;
-    case 5:return r<.16?2:r<.23?6:0;
-    case 6:return r<.05?2:r<.10?6:0;
+    case 5:return r<.16?2:r<.23?6:r<.236?7:0;
+    case 6:return r<.05?2:r<.10?6:r<.104?7:0;
     case 7:return r<.03?2:r<.07?5:0;
   }
   return 0;
@@ -334,13 +348,13 @@ function objAt(x,y){
 function blockedTile(x,y,ignoreWalls){
   if(getB(x,y)===0)return true;
   const o=objAt(x,y);
-  if(ignoreWalls==='jump'&&(o===2||o===6))return false;
-  if(o===1||o===2||o===6)return true;
+  if(ignoreWalls==='jump'&&(o===2||o===6||o===7))return false;
+  if(o===1||o===2||o===6||o===7)return true;
   const st=S.st[x+','+y];
   if(ignoreWalls==='block'&&st&&st.t==='block')return false;
   if(ignoreWalls==='jump'&&st&&(st.t==='block'))return false;
   if(ignoreWalls===true&&st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='block'))return false;
-  return !!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='tnt'||st.t==='block'||st.t==='table'||st.t==='furnace'||st.t==='bed'));
+  return !!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='tnt'||st.t==='block'||st.t==='table'||st.t==='furnace'||st.t==='bed'||st.t==='blast'));
 }
 function collide(px,py,r,ignoreWalls){
   const x0=Math.floor(px-r),x1=Math.floor(px+r),y0=Math.floor(py-r),y1=Math.floor(py+r);
@@ -377,7 +391,7 @@ function nearestFire(x,y,r){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -454,9 +468,9 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
-const TOOL_TIERS=['未制作','石制','铁制','金制'];
+const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
 function updateHud(){
   const hp=Math.max(0,Math.round(S.hp)),fd=Math.max(0,Math.round(S.food));
@@ -491,7 +505,7 @@ function hurtPlayer(n,quiet){
 }
 function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
-  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0});
+  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0});
   S.tools={axe:0,pick:0,sword:0};
 }
 function validRespawnTile(x,y){
@@ -499,7 +513,7 @@ function validRespawnTile(x,y){
   if(b!==3&&b!==4)return false;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     const bb=getB(x+dx,y+dy),o=objAt(x+dx,y+dy);
-    if(bb<2||o===1||o===2||o===6)return false;
+    if(bb<2||o===1||o===2||o===6||o===7)return false;
     const st=S.st[(x+dx)+','+(y+dy)];
     if(st&&st.t!=='fire')return false;
     if(Math.abs(getH(x+dx,y+dy)-getH(x,y))>1)return false;
@@ -569,12 +583,13 @@ function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
 }
-const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️'};
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭'};
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace')]);
+  const sig=JSON.stringify([S.inv,S.tools,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast')]);
   if(sig===invSig)return;
   invSig=sig;
   $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / 100<br>饱食 '+Math.round(S.food)+' / 100<br>'+
@@ -582,10 +597,11 @@ function renderInvMenu(){
   const gridEl=$('invGrid');gridEl.innerHTML='';
   for(const [k,n] of INV_NAMES){
     const d=document.createElement('div');
-    d.className='invSlot';d.title=n;
+    d.className='invSlot';d.title=n+' — '+(INV_DESC[k]||'');
     if(PLACE_DEFS[k]&&k===selBlock)d.style.borderColor='var(--accent)';
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
+      const hint=$('invHint');if(hint)hint.textContent=n+':'+(INV_DESC[k]||'');
       if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
       else if(k==='apple'||k==='berry'||k==='meat'){
         if(S.inv[k]<1){toast('没有'+n);return;}
@@ -604,7 +620,7 @@ function renderInvMenu(){
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
     btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r);
-    btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
+    btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':r.req==='blast'?'需要高炉附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
     btn.addEventListener('click',()=>craftTool(r));
     box.appendChild(btn);
   }
@@ -622,7 +638,7 @@ function destroyAct(){
   const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword);
   const st=S.st[k];
   if(st){
-    const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='table'||st.t==='bed'?20:10;
+    const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='blast'?60:st.t==='table'||st.t==='bed'?20:10;
     st.hp=(st.hp===undefined?maxHp:st.hp)-(10+bestTool*10);
     shakes[k]=.22;SFX.wall();
     if(st.hp>0){floatText(tx+.5,ty,'耐久 '+Math.max(0,st.hp),'#ffd0c8');return;}
@@ -634,7 +650,7 @@ function destroyAct(){
       updateHud();save();return;
     }
     delete S.st[k];rebuildFires();
-    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床']}[st.t];
+    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉']}[st.t];
     if(refund){S.inv[refund[0]]+=refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
     updateHud();save();return;
@@ -642,13 +658,14 @@ function destroyAct(){
   const o=objAt(tx,ty);
   if(o){
     if(o===6&&S.tools.pick<1){toast('铁矿需要石镐才能破坏');return;}
-    const max=o===1?3:o===2?4:o===6?5:1;
-    const dmg=o===1?1+S.tools.axe:(o===2||o===6)?1+S.tools.pick:1;
+    if(o===7&&S.tools.pick<2){toast('钻石矿需要铁镐以上才能破坏');return;}
+    const max=o===1?3:o===2?4:o===6?5:o===7?8:1;
+    const dmg=o===1?1+S.tools.axe:(o===2||o===6||o===7)?1+S.tools.pick:1;
     const left=(hits[k]===undefined?max:hits[k])-dmg;
     hits[k]=left;shakes[k]=.22;
     if(left>0){(o===1?SFX.chop:SFX.rock)();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
     delete hits[k];S.dep[k]=S.time+1e9;
-    const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁']}[o];
+    const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁'],7:['diamond',1,'钻石']}[o];
     if(drop){S.inv[drop[0]]+=drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'破坏了','#ffd9a0');
     (o===1?SFX.treeFall:SFX.rockBreak)();
@@ -683,7 +700,7 @@ function act(){
   const x0=Math.floor(S.px-2),x1=Math.floor(S.px+2),y0=Math.floor(S.py-2),y1=Math.floor(S.py+2);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const o=objAt(x,y);
-    if(!(o>=1&&o<=3||o===6))continue;
+    if(!(o>=1&&o<=3||o===6||o===7))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
     if(d<bd){bd=d;best={k:'obj',x,y,o};}
   }
@@ -710,7 +727,8 @@ function act(){
     return;
   }
   if(best.o===6&&S.tools.pick<1){toast('铁矿需要石镐,按 C 打开制作界面');return;}
-  const max=best.o===1?3:best.o===6?5:4;
+  if(best.o===7&&S.tools.pick<2){toast('💎 钻石矿!需要铁镐以上才能开采');return;}
+  const max=best.o===1?3:best.o===6?5:best.o===7?8:4;
   const toolDmg=best.o===1?1+S.tools.axe:1+S.tools.pick;
   const left=(hits[k]===undefined?max:hits[k])-toolDmg;
   hits[k]=left;shakes[k]=.22;
@@ -721,6 +739,9 @@ function act(){
     const n=2+(Math.random()<.5?1:0)+(S.tools.axe>=2&&Math.random()<.5?1:0);
     S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
     if(Math.random()<.3){S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 苹果','#ffb3b3');}
+  }else if(best.o===7){
+    S.inv.diamond+=1;S.dep[k]=S.time+3600;floatText(best.x+.5,best.y,'+1 💎 钻石!','#aef3ff');
+    if(Math.random()<.2){S.inv.diamond+=1;floatText(best.x+.5,best.y-.6,'+1 💎 钻石!','#aef3ff');}
   }else if(best.o===6){
     const n=1+(Math.random()<.5?1:0)+(S.tools.pick>=2&&Math.random()<.5?1:0);
     S.inv.rawIron+=n;S.dep[k]=S.time+420;floatText(best.x+.5,best.y,'+'+n+' 粗铁(熔炉烧成铁)','#ffc38a');
@@ -784,6 +805,7 @@ function placeSelected(){
   else if(selBlock==='craftTable')placeStation('table');
   else if(selBlock==='furnace')placeStation('furnace');
   else if(selBlock==='bed')placeStation('bed');
+  else if(selBlock==='blastFurnace')placeStation('blast');
 }
 function placeBlock(){
   if(S.dead>0||!running||invOpen)return;
@@ -803,13 +825,13 @@ function placeBlock(){
 }
 function placeStation(type){
   if(S.dead>0||!running)return;
-  const names={table:'制作台',furnace:'熔炉',bed:'床'};
-  const item={table:'craftTable',furnace:'furnace',bed:'bed'}[type];
+  const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉'};
+  const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+',先在制作面板里做一个');return;}
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return;}
-  S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:20};
+  S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:20};
   S.inv[item]--;
   SFX.wall();
   toast(type==='bed'?'床放好了,按 R 睡觉并设为重生点':names[type]+'放好了,站在旁边使用');
@@ -886,7 +908,7 @@ function explodeTnt(st){
   for(let y=st.y-2;y<=st.y+2;y++)for(let x=st.x-2;x<=st.x+2;x++){
     if(Math.hypot(x+.5-cx,y+.5-cy)>=2.2)continue;
     const o=objAt(x,y);
-    if(o===1||o===2||o===3||o===6)S.dep[x+','+y]=S.time+180;
+    if(o===1||o===2||o===3||o===6||o===7)S.dep[x+','+y]=S.time+180;
   }
   rebuildFires();updateHud();save();
 }
@@ -936,12 +958,24 @@ const RECIPES=[
   {id:'bed',give:['bed',1],name:'床',cost:{plank:3,grassBlock:2},desc:'睡觉回血+重生点',req:'table'},
   {id:'smeltIron',give:['iron',1],name:'烧铁锭',cost:{rawIron:1,coal:1},desc:'粗铁+煤炭',req:'furnace'},
   {id:'smeltGlass',give:['glass',2],name:'烧玻璃 ×2',cost:{sand:2,coal:1},desc:'沙子+煤炭',req:'furnace'},
-  {id:'smeltBrick',give:['stoneBrick',2],name:'烧石砖 ×2',cost:{stone:2,coal:1},desc:'石头+煤炭',req:'furnace'}
+  {id:'smeltBrick',give:['stoneBrick',2],name:'烧石砖 ×2',cost:{stone:2,coal:1},desc:'石头+煤炭',req:'furnace'},
+  {id:'blastFurnace',give:['blastFurnace',1],name:'🏭 高炉',cost:{stoneBrick:6,iron:4,coal:4},desc:'炼钢/合成无尽锭',req:'table'},
+  {id:'smeltSteel',give:['steel',1],name:'炼钢',cost:{iron:4,coal:4},desc:'大量铁+煤炭高温炼制',req:'blast'},
+  {id:'steelAxe',tool:'axe',tier:4,name:'钢斧',cost:{stick:2,steel:3},desc:'砍树飞快',req:'blast'},
+  {id:'steelPick',tool:'pick',tier:4,name:'钢镐',cost:{stick:2,steel:3},desc:'挖矿飞快',req:'blast'},
+  {id:'steelSword',tool:'sword',tier:4,name:'钢剑',cost:{stick:2,steel:4},desc:'攻击伤害 5',req:'blast'},
+  {id:'diamondAxe',tool:'axe',tier:5,name:'💎 钻石斧',cost:{stick:2,diamond:3},desc:'砍树如切豆腐',req:'table'},
+  {id:'diamondPick',tool:'pick',tier:5,name:'💎 钻石镐',cost:{stick:2,diamond:3},desc:'挖矿如切豆腐',req:'table'},
+  {id:'diamondSword',tool:'sword',tier:5,name:'💎 钻石剑',cost:{stick:2,diamond:4},desc:'攻击伤害 6',req:'table'},
+  {id:'smeltInf',give:['infIngot',1],name:'♾️ 合成无尽锭',cost:{diamond:1,steel:2,gold:2,coal:4},desc:'钻石+钢+金高炉合成',req:'blast'},
+  {id:'infAxe',tool:'axe',tier:6,name:'♾️ 无尽斧',cost:{stick:2,infIngot:3},desc:'一斧一棵树',req:'blast'},
+  {id:'infPick',tool:'pick',tier:6,name:'♾️ 无尽镐',cost:{stick:2,infIngot:3},desc:'一镐一块矿',req:'blast'},
+  {id:'infSword',tool:'sword',tier:6,name:'♾️ 无尽剑',cost:{stick:2,infIngot:4},desc:'攻击伤害 7',req:'blast'}
 ];
-const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块'};
+const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭'};
 const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'}};
 const BLOCK_KINDS=Object.keys(BLOCKS);
-const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'}};
+const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'},blastFurnace:{name:'高炉'}};
 const PLACE_KINDS=Object.keys(PLACE_DEFS);
 let craftOpen=false,craftSig='';
 function costText(cost){return Object.entries(cost).map(([k,n])=>COST_NAMES[k]+n).join(' ');}
@@ -954,7 +988,7 @@ function recipeLocked(r){return r.req&&!nearStation(r.req);}
 function renderCraftPanel(){
   const panel=$('craft');
   if(!panel||!craftOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,nearStation('table'),nearStation('furnace')]);
+  const sig=JSON.stringify([S.inv,S.tools,nearStation('table'),nearStation('furnace'),nearStation('blast')]);
   if(sig===craftSig)return;
   craftSig=sig;
   panel.innerHTML='<div style="grid-column:1/-1;font-weight:700;font-size:13px">制作工具 <span style="color:var(--muted);font-weight:400">再点一次“制作”或按 C 关闭</span></div>';
@@ -963,7 +997,7 @@ function renderCraftPanel(){
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
     btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r);
-    btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
+    btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':r.req==='blast'?'需要高炉附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
     btn.addEventListener('click',()=>craftTool(r));
     panel.appendChild(btn);
   }
@@ -971,7 +1005,7 @@ function renderCraftPanel(){
 function craftTool(r){
   if(S.dead>0||!running)return;
   if(r.tool&&S.tools[r.tool]>=r.tier){toast('已经有'+r.name+'了');return;}
-  if(recipeLocked(r)){toast(r.req==='table'?'需要站在制作台旁边才能做':'需要站在熔炉旁边才能烧');return;}
+  if(recipeLocked(r)){toast('需要站在'+(r.req==='table'?'制作台':r.req==='blast'?'高炉':'熔炉')+'旁边才能做');return;}
   if(!canAfford(r.cost)){toast('材料不够:'+costText(r.cost));return;}
   for(const [k,n] of Object.entries(r.cost))S.inv[k]-=n;
   if(r.give)S.inv[r.give[0]]=(S.inv[r.give[0]]||0)+r.give[1];
@@ -1525,6 +1559,17 @@ function drawIron(sx,sy,x,y,b){
     ctx.beginPath();ctx.arc(sx+ox,sy+oy,TS*.055,0,6.283);ctx.fill();
   }
 }
+function drawDiamond(sx,sy,x,y,b){
+  drawRock(sx,sy,x,y,b);
+  ctx.fillStyle='#7fe7ff';
+  for(let i=0;i<4;i++){
+    const ox=TS*(.32+hash(x,y,i+90)*.36),oy=TS*(.36+hash(x,y,i+100)*.3);
+    ctx.save();ctx.translate(sx+ox,sy+oy);ctx.rotate(.78);
+    ctx.fillRect(-TS*.045,-TS*.045,TS*.09,TS*.09);ctx.restore();
+  }
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  ctx.beginPath();ctx.arc(sx+TS*.5,sy+TS*.42,TS*.035,0,6.283);ctx.fill();
+}
 function drawBlock(sx,sy,st,HS){
   const def=BLOCKS[st.kind],lv=st.lv||1;
   for(let i=0;i<lv;i++){
@@ -1554,6 +1599,16 @@ function drawStation(sx,sy,st,t,HS){
     ctx.fillStyle='rgba(255,140,40,'+fl+')';
     ctx.beginPath();ctx.arc(sx+TS*.5,top+HS*.72,TS*.11*fl+2,0,6.283);ctx.fill();
     ctx.strokeStyle='rgba(0,0,0,.4)';ctx.strokeRect(sx+2.5,top+.5,TS-5,HS+TS*.24-1);
+  }else if(st.t==='blast'){
+    ctx.fillStyle='#4a4f57';ctx.fillRect(sx+1,top-TS*.12,TS-2,HS+TS*.3);
+    ctx.fillStyle='#787f89';ctx.fillRect(sx+1,top-TS*.2,TS-2,TS*.1);
+    ctx.fillStyle='#1c1e22';ctx.fillRect(sx+TS*.28,top+HS*.3,TS*.44,HS*.6);
+    const fl=.6+.4*Math.sin(t*13+st.x*2);
+    ctx.fillStyle='rgba(110,200,255,'+fl+')';
+    ctx.beginPath();ctx.arc(sx+TS*.5,top+HS*.68,TS*.12*fl+2,0,6.283);ctx.fill();
+    ctx.fillStyle='rgba(255,150,50,.9)';
+    ctx.beginPath();ctx.arc(sx+TS*.5,top+HS*.78,TS*.07*fl+1,0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.45)';ctx.strokeRect(sx+1.5,top-TS*.2,TS-3,HS+TS*.38);
   }else if(st.t==='bed'){
     ctx.fillStyle='#7a4e28';ctx.fillRect(sx+1,sy-TS*.34,TS-2,TS*.34);
     ctx.fillStyle='#c93a2e';ctx.fillRect(sx+1,sy-TS*.44,TS-2,TS*.2);
@@ -1664,7 +1719,7 @@ function render(t){
     else if(e.k==='stoneWall')drawStoneWall(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS);
     else if(e.k==='tnt')drawTnt(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,t,e.s.fuse);
     else if(e.k==='block')drawBlock(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,e.s,HS);
-    else if(e.k==='table'||e.k==='furnace'||e.k==='bed')drawStation(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,e.s,t,HS);
+    else if(e.k==='table'||e.k==='furnace'||e.k==='bed'||e.k==='blast')drawStation(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,e.s,t,HS);
   }
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){
@@ -1677,6 +1732,7 @@ function render(t){
       else if(o===4)drawFlower(sx,sy,x,y);
       else if(o===5)drawDead(sx,sy);
       else if(o===6)drawIron(sx,sy,x,y,b);
+      else if(o===7)drawDiamond(sx,sy,x,y,b);
     }
     while(ei<ents.length&&ents[ei].y<=y+1){drawEnt(ents[ei]);ei++;}
   }
@@ -1731,9 +1787,16 @@ function renderMini(){
 }
 
 /* ---------- main loop ---------- */
-let last=performance.now();
+let last=performance.now(),deathWatch=0;
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  // Death watchdog: whatever state the UI is in, a dead player always
+  // restarts within a few seconds.
+  if(S.hp<=0&&$('intro').hidden){
+    deathWatch+=dt;
+    if(S.dead<=0)S.dead=3;
+    if(deathWatch>3.6){deathWatch=0;try{respawn();}catch(e){S.dead=0;S.hp=100;S.food=100;S.px=S.sx;S.py=S.sy;clearInventory();updateHud();save();}}
+  }else deathWatch=0;
   if(running&&(!invOpen||S.dead>0))update(dt);
   render(now/1000);
   miniT-=dt;if(miniT<=0){miniT=.3;renderMini();}
@@ -1753,7 +1816,7 @@ function openMenu(){
   startBtn.textContent='继续冒险';newBtn.hidden=false;resetArm();
   intro.hidden=false;
 }
-function start(){audioInit();audioMenu(false);SFX.ui();intro.hidden=true;running=true;last=performance.now();updateHud();}
+function start(){audioInit();audioMenu(false);SFX.ui();intro.hidden=true;running=true;last=performance.now();if(S.hp<=0)respawn(false);updateHud();}
 startBtn.addEventListener('click',start);
 newBtn.addEventListener('click',()=>{
   if(!armed){armed=true;newBtn.textContent='再点一次,丢弃当前存档';clearTimeout(armTimer);armTimer=setTimeout(resetArm,4000);return;}
