@@ -213,7 +213,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(附魔军械版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(火把照明版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -231,7 +231,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
       <div class="audio">
         <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
         <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
@@ -412,14 +412,19 @@ function moveEnt(e,mx,my,r){
   if(!collide(e.x+mx,e.y,r))e.x+=mx;
   if(!collide(e.x,e.y+my,r))e.y+=my;
 }
-function rebuildFires(){fires=Object.values(S.st).filter(s=>s.t==='fire');}
-function nearestFire(x,y,r){
+function rebuildFires(){fires=Object.values(S.st).filter(s=>s.t==='fire'||s.t==='torch');}
+function nearestFire(x,y,r,onlyCamp){
   let best=null,bd=r;
-  for(const f of fires){const d=Math.hypot(f.x+.5-x,f.y+.5-y);if(d<bd){bd=d;best={x:f.x+.5,y:f.y+.5,d};}}
+  for(const f of fires){
+    if(onlyCamp&&f.t!=='fire')continue;
+    const rr=f.t==='torch'?r*.55:r;
+    const d=Math.hypot(f.x+.5-x,f.y+.5-y);
+    if(d<rr&&d<bd){bd=d;best={x:f.x+.5,y:f.y+.5,d};}
+  }
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0},tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0},tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -496,7 +501,7 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
@@ -542,7 +547,7 @@ function hurtPlayer(n,quiet){
 }
 function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
-  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0});
+  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,torch:0});
   S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0};S.ench={weapon:null,armor:null};
 }
 function validRespawnTile(x,y){
@@ -623,9 +628,9 @@ function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
 }
-const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚'};
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
-const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'放下后站在旁边附魔,周围摆书架提升等级',bookshelf:'摆在附魔台周围提升附魔等级'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'放下后站在旁边附魔,周围摆书架提升等级',bookshelf:'摆在附魔台周围提升附魔等级',torch:'木棍+煤炭制作,选中后放置,照明驱怪'};
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
@@ -707,7 +712,7 @@ function destroyAct(){
       updateHud();save();return;
     }
     delete S.st[k];rebuildFires();
-    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架']}[st.t];
+    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把']}[st.t];
     if(refund){S.inv[refund[0]]+=refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
     updateHud();save();return;
@@ -953,6 +958,7 @@ function placeSelected(){
   else if(selBlock==='furnace')placeStation('furnace');
   else if(selBlock==='bed')placeStation('bed');
   else if(selBlock==='blastFurnace')placeStation('blast');
+  else if(selBlock==='torch')placeStation('torch');
   else if(selBlock==='enchantTable')placeStation('ench');
   else if(selBlock==='bookshelf')placeStation('shelf');
 }
@@ -974,16 +980,17 @@ function placeBlock(){
 }
 function placeStation(type){
   if(S.dead>0||!running)return;
-  const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉',ench:'附魔台',shelf:'书架'};
-  const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf'}[type];
+  const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉',ench:'附魔台',shelf:'书架',torch:'火把'};
+  const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf',torch:'torch'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+',先在制作面板里做一个');return;}
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return;}
-  S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:20};
+  S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:type==='torch'?5:20};
   S.inv[item]--;
-  SFX.wall();
-  toast(type==='bed'?'床放好了,按 R 睡觉并设为重生点':names[type]+'放好了,站在旁边使用');
+  rebuildFires();
+  if(type==='torch')SFX.fire();else SFX.wall();
+  toast(type==='bed'?'床放好了,按 R 睡觉并设为重生点':type==='torch'?'火把插好了,夜里照明驱怪':names[type]+'放好了,站在旁边使用');
   updateHud();save();
 }
 function sleepInBed(){
@@ -1103,6 +1110,7 @@ const RECIPES=[
   {id:'stoneBrick',give:['stoneBrick',2],name:'石砖 ×2',cost:{stone:4},desc:'结实的方块',req:'table'},
   {id:'glass',give:['glass',2],name:'玻璃 ×2',cost:{sand:4},desc:'透明方块',req:'table'},
   {id:'bandage',give:['bandage',1],name:'🩹 绷带',cost:{string:2},desc:'按 Q 使用回30血'},
+  {id:'torch',give:['torch',2],name:'🕯️ 火把 ×2',cost:{stick:1,coal:1},desc:'选中后放置,照明驱怪'},
   {id:'craftTable',give:['craftTable',1],name:'制作台',cost:{plank:4},desc:'放下后解锁高级配方'},
   {id:'furnace',give:['furnace',1],name:'熔炉',cost:{stone:8},desc:'烧粗铁/沙子',req:'table'},
   {id:'bed',give:['bed',1],name:'床',cost:{plank:3,grassBlock:2},desc:'睡觉回血+重生点',req:'table'},
@@ -1149,7 +1157,7 @@ const RECIPES=[
 const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉'};
 const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'}};
 const BLOCK_KINDS=Object.keys(BLOCKS);
-const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'},blastFurnace:{name:'高炉'},enchantTable:{name:'附魔台'},bookshelf:{name:'书架'}};
+const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'},blastFurnace:{name:'高炉'},enchantTable:{name:'附魔台'},bookshelf:{name:'书架'},torch:{name:'火把'}};
 const PLACE_KINDS=Object.keys(PLACE_DEFS);
 let craftOpen=false,craftSig='';
 function costText(cost){return Object.entries(cost).map(([k,n])=>COST_NAMES[k]+n).join(' ');}
@@ -1656,7 +1664,7 @@ function update(dt){
   S.food=Math.max(0,S.food-dt*.35*(sprint?1.6:1));
   if(S.food<=0)hurtPlayer(dt*1.2,true);
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
-  if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
+  if(nearestFire(S.px,S.py,3.5,true)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
   if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;destroyAct();}
   else if(K.KeyJ||K.KeyF||leftAct||btnAct)act();
@@ -1881,6 +1889,28 @@ function drawDead(sx,sy){ // cactus / dry shrub, ribbed column with arms
   seg(cx+TS*.27,sy+TS*.55,cx+TS*.1,sy+TS*.55,TS*.12,col);
   column(cx,sy+TS*.14,gy,TS*.13);
   circ(cx,sy+TS*.13,TS*.05,'#f28aa8');circ(cx,sy+TS*.13,TS*.02,'#f4e04d');
+}
+function drawTorch(sx,sy,t){
+  const cx=sx+TS*.5,cy=sy+TS*.78;
+  const g=ctx.createRadialGradient(cx,cy-TS*.4,2,cx,cy-TS*.4,TS*.85);
+  g.addColorStop(0,'rgba(255,170,60,.35)');g.addColorStop(1,'rgba(255,170,60,0)');
+  ctx.fillStyle=g;ctx.fillRect(cx-TS*.85,cy-TS*1.25,TS*1.7,TS*1.7);
+  shadowAt(cx,cy+TS*.04,TS*.16);
+  seg(cx,cy,cx,cy-TS*.42,TS*.09,'#6e4725');
+  seg(cx-TS*.05,cy-TS*.3,cx+TS*.05,cy-TS*.34,TS*.05,'#5b3a1d');
+  ell(cx,cy-TS*.44,TS*.09,TS*.07,'#3a2c20');
+  const f=Math.sin(t*15+cx)*.05+Math.sin(t*23)*.03;
+  function tflame(w,hgt,col,lean){
+    ctx.fillStyle=col;ctx.beginPath();
+    ctx.moveTo(cx-w,cy-TS*.46);
+    ctx.quadraticCurveTo(cx-w*1.05,cy-TS*.46-hgt*.5,cx+lean,cy-TS*.46-hgt);
+    ctx.quadraticCurveTo(cx+w*1.05,cy-TS*.46-hgt*.5,cx+w,cy-TS*.46);
+    ctx.closePath();ctx.fill();
+  }
+  tflame(TS*.13,TS*(.34+f),'#e85d10',TS*f*.8);
+  tflame(TS*.09,TS*(.26+f*.8),'#ff8a1f',TS*f);
+  tflame(TS*.05,TS*(.17+f*.6),'#ffc93c',TS*f*1.2);
+  tflame(TS*.025,TS*(.1+f*.4),'#fff3b0',TS*f*1.4);
 }
 function drawFire(sx,sy,t){
   const cx=sx+TS*.5,cy=sy+TS*.66;
@@ -2475,6 +2505,7 @@ function render(t){
     }else{
       const st=e.s,sx=isoX(st.x+.5,st.y+.5)-TS/2,sy=isoY(st.x+.5,st.y+.5,getH(st.x,st.y))-TS*.72;
       if(e.k==='fire')drawFire(sx,sy,t);
+      else if(e.k==='torch')drawTorch(sx,sy,t);
       else if(e.k==='wall')drawWall(sx,sy);
       else if(e.k==='stoneWall')drawStoneWall(sx,sy);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
@@ -2518,7 +2549,7 @@ function render(t){
     for(const f of fires){
       const fx=isoX(f.x+.5,f.y+.5),fy=isoY(f.x+.5,f.y+.5,0);
       if(fx<-TS*8||fx>W+TS*8||fy<-TS*8||fy>H+TS*8)continue;
-      glow(fx,fy,TS*(6+Math.sin(t*9+f.x)*.25),1);
+      glow(fx,fy,TS*((f.t==='torch'?3.4:6)+Math.sin(t*9+f.x)*.25),1);
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(lightCv,0,0);ctx.setTransform(DPR,0,0,DPR,0,0);
   }
