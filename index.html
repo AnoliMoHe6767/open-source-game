@@ -204,7 +204,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(智能锁定版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左右分工版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -659,14 +659,13 @@ function toggleInvMenu(){
 }
 function destroyAct(){
   let tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
-  // Smart targeting: if a tree/rock/ore/structure is near the aim tile,
-  // hit that instead of digging the ground beside it.
+  // Right button only handles placed blocks/structures (and ground blocks).
+  // Trees, rocks, ores and fruit are left-button collecting only.
   {
     const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
     let bestD=1.35,bx=null,by=null;
     for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
-      const o=objAt(x,y);
-      if(!S.st[x+','+y]&&!(o===1||o===2||o===3||o===6||o===7))continue;
+      if(!S.st[x+','+y])continue;
       const d=Math.hypot(x+.5-ax,y+.5-ay);
       if(d<bestD){bestD=d;bx=x;by=y;}
     }
@@ -675,6 +674,7 @@ function destroyAct(){
   const k=tx+','+ty;
   const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword);
   const st=S.st[k];
+  if(!st){const o0=objAt(tx,ty);if(o0===1||o0===2||o0===3||o0===6||o0===7)return;}
   if(st){
     const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='blast'?60:st.t==='table'||st.t==='bed'?20:10;
     st.hp=(st.hp===undefined?maxHp:st.hp)-(10+bestTool*10);
