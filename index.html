@@ -204,11 +204,11 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(脱战与战斗状态版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左键攻击右键切换版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
-        <dt>鼠标左键 / B</dt><dd>朝鼠标方向放置选中的方块/建筑;被蛮王追击进入战斗状态时,左键攻击、右键格挡</dd>
-        <dt>鼠标右键 / X</dt><dd>右键按住破坏;X 开关破坏模式(再按 J/F 破坏)</dd>
+        <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
+        <dt>鼠标右键</dt><dd>放置或破坏,由底部「放置/破坏」按钮切换(X 也可切换);被蛮王追击进入战斗状态时右键改为格挡</dd>
         <dt>J / F</dt><dd>砍树、凿石、摘浆果、攻击(按住连续)</dd>
         <dt>1–0 / - = \</dt><dd>选要放的东西:1木板 2草方块 3泥土 4沙子 5石砖 6玻璃 7营火 8木墙 9石墙 0TNT -制作台 =熔炉 \床</dd>
         <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
@@ -513,6 +513,7 @@ function updateHud(){
   renderInvMenu();
   if(actionOpen)renderActionMenu();
   const md=$('menuDestroy');if(md){md.classList.toggle('active',destroyMode);md.setAttribute('aria-pressed',destroyMode?'true':'false');}
+  const mpl=$('menuPlace');if(mpl)mpl.classList.toggle('active',!destroyMode);
 }
 
 /* ---------- actions ---------- */
@@ -595,12 +596,13 @@ function respawn(showToast=true){
   save();
   if(showToast)toast('你已重生:物资清零,生命和饱食回满'+(Object.values(S.st).some(st=>st.t==='bed')?',在床边醒来':',出生在同一张地图的随机位置'));
 }
-function toggleDestroyMode(){
+function setMouseMode(destroy){
   if(!running||S.dead>0)return;
-  destroyMode=!destroyMode;
-  toast(destroyMode?'破坏模式已开启:面对要拆的方块,按 J/点击破坏':'破坏模式已关闭');
+  destroyMode=destroy;
+  toast(destroy?'右键:破坏(按住拆方块)':'右键:放置'+PLACE_DEFS[selBlock].name);
   SFX.ui();updateHud();
 }
+function toggleDestroyMode(){setMouseMode(!destroyMode);}
 function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
@@ -715,7 +717,6 @@ function destroyAct(){
 function act(){
   if(S.dead>0||S.cd>0)return;
   S.cd=.32;S.swing=.18;
-  if(!combatState&&(destroyMode||rightAct)){destroyAct();return;}
   let best=null,bd=1.9;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
   for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}
@@ -1298,12 +1299,10 @@ cv.addEventListener('pointerdown',e=>{
     const r=app.getBoundingClientRect();
     const dx=e.clientX-r.left-W/2,dy=e.clientY-r.top-H/2,d=Math.hypot(dx,dy);
     if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
-    if(combatState){
-      if(e.button===2)rightAct=true;
-      else if(e.button===0){leftAct=true;act();}
-    }else{
-      if(e.button===2){rightAct=true;act();}
-      else if(e.button===0)placeSelected();
+    if(e.button===0){leftAct=true;act();}
+    else if(e.button===2){
+      rightAct=true;
+      if(!combatState&&!destroyMode)placeSelected();
     }
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
   }
@@ -1336,14 +1335,14 @@ cv.addEventListener('wheel',e=>{
   selectPlace(PLACE_KINDS[(i+(e.deltaY>0?1:-1)+PLACE_KINDS.length)%PLACE_KINDS.length]);
 },{passive:false});
 const actBtn=$('actBtn');
-actBtn.addEventListener('pointerdown',e=>{btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
+actBtn.addEventListener('pointerdown',e=>{if(!destroyMode&&!combatState){placeSelected();return;}btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;});
 actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
 $('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
 $('invClose').addEventListener('click',closeInvMenu);
-$('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();placeSelected();});
-$('menuDestroy').addEventListener('pointerdown',e=>{e.preventDefault();toggleDestroyMode();});
+$('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();setMouseMode(false);});
+$('menuDestroy').addEventListener('pointerdown',e=>{e.preventDefault();setMouseMode(true);});
 $('menuCraft').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleCraftPanel();});
 $('menuBag').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleInvMenu();});
 document.querySelectorAll('.slot').forEach(b=>{
@@ -1454,7 +1453,8 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if(K.KeyJ||K.KeyF||leftAct||btnAct||(rightAct&&!combatState))act();
+  if((rightAct||btnAct)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;destroyAct();}
+  else if(K.KeyJ||K.KeyF||leftAct||btnAct)act();
 
   for(const key in S.st){
     const st=S.st[key];
