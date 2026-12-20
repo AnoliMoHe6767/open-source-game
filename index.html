@@ -304,14 +304,21 @@ function biomeAt(x,y){
 /* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush,6 iron ore,7 diamond ore (very rare) */
 function objFor(b,x,y){
   const r=hash(x,y,seed+3);
+  let o=0;
   switch(b){
-    case 4:return r<.28?1:r<.30?3:r<.33?2:r<.37?4:0;
-    case 3:return r<.03?1:r<.04?2:r<.06?3:r<.15?4:0;
-    case 5:return r<.16?2:r<.23?6:r<.236?7:0;
-    case 6:return r<.05?2:r<.10?6:r<.104?7:0;
-    case 7:return r<.03?2:r<.07?5:0;
+    case 4:o=r<.28?1:r<.30?3:r<.315?2:r<.355?4:0;break;
+    case 3:o=r<.03?1:r<.035?2:r<.055?3:r<.145?4:0;break;
+    case 5:o=r<.07?2:r<.105?6:r<.1085?7:0;break;
+    case 6:o=r<.025?2:r<.05?6:r<.0525?7:0;break;
+    case 7:o=r<.012?2:r<.052?5:0;break;
   }
-  return 0;
+  // Rocks and ores are sparse and spread out: a tile only keeps its
+  // rock/ore if its hash is the smallest among its 4 neighbours,
+  // so they never clump together.
+  if(o===2||o===6||o===7){
+    if(hash(x+1,y,seed+3)<r||hash(x-1,y,seed+3)<r||hash(x,y+1,seed+3)<r||hash(x,y-1,seed+3)<r)return 0;
+  }
+  return o;
 }
 /* One height level = one block (一格). Jump apex is ~1.7 blocks,
    so the player can jump onto a 1-block step but not a 2-block cliff. */
