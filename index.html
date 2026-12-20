@@ -178,7 +178,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(制作台熔炉床版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(整格放置修复版)</p>
       <dl class="keys" id="keysPC">
         <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
         <dt>空格</dt><dd>跳跃,可以跳上高一格的地形、跳过木墙</dd>
@@ -377,7 +377,7 @@ function nearestFire(x,y,r){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -484,7 +484,7 @@ function updateHud(){
 
 /* ---------- actions ---------- */
 function hurtPlayer(n,quiet){
-  if(S.dead>0)return;
+  if(S.dead>0||S.hp<=0||(S.safeT||0)>0)return;
   S.hp-=n;S.hurt=quiet?Math.max(S.hurt,.08):.4;
   if(S.hp<=0)die();
   else if(!quiet)SFX.hurt();
@@ -531,8 +531,9 @@ function randomRespawnPoint(){
 function die(){
   if(S.dead>0)return;
   SFX.die();
-  S.hp=0;S.dead=3;S.pz=0;S.vz=0;
+  S.hp=0;S.dead=3;S.pz=0;S.vz=0;S.safeT=0;
   closeCraftPanel();closeInvMenu();closeActionMenu();destroyMode=false;
+  for(const k in K)K[k]=false;pointerAct=false;btnAct=false;joy.x=joy.y=0;
   clearInventory();
   slimes=[];
   updateHud();
@@ -542,9 +543,16 @@ function respawn(showToast=true){
   S.dead=0;
   closeInvMenu();closeCraftPanel();closeActionMenu();
   const bed=Object.values(S.st).find(st=>st.t==='bed');
-  const sp=bed?{x:bed.x+.5,y:bed.y+1.5}:randomRespawnPoint();
+  let sp=null;
+  if(bed){
+    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[2,0],[0,-2],[-2,0]]){
+      const x=bed.x+dx,y=bed.y+dy;
+      if(getB(x,y)>=2&&!objAt(x,y)&&!S.st[x+','+y]&&Math.abs(getH(x,y)-getH(bed.x,bed.y))<=1){sp={x:x+.5,y:y+.5};break;}
+    }
+  }
+  if(!sp)sp=randomRespawnPoint();
   S.px=sp.x;S.py=sp.y;if(!bed){S.sx=sp.x;S.sy=sp.y;}
-  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;prevGroundH=null;
+  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
   clearInventory();
   slimes=[];
   updateHud();
@@ -723,10 +731,28 @@ function act(){
     if(Math.random()<.25){S.inv.coal+=1;floatText(best.x+.5,best.y-.6,'+1 煤炭','#cfcfcf');}
   }
 }
+function tileOverlapsEntity(tx,ty,ex,ey,r){
+  const cx=Math.max(tx,Math.min(ex,tx+1)),cy=Math.max(ty,Math.min(ey,ty+1));
+  return Math.hypot(ex-cx,ey-cy)<r;
+}
+function cellFreeForPlace(tx,ty,allowStack){
+  // A block/structure may only occupy one complete, empty grid cell,
+  // and never a cell the player (or a creature) is standing in.
+  if(getB(tx,ty)<2)return '水里不能放置';
+  if(tileOverlapsEntity(tx,ty,S.px,S.py,.34))return '离得太近了,先退一步再放';
+  for(const e of slimes)if(tileOverlapsEntity(tx,ty,e.x,e.y,.32))return '有史莱姆挡着';
+  for(const e of deer)if(tileOverlapsEntity(tx,ty,e.x,e.y,.34))return '有鹿挡着';
+  const st=S.st[tx+','+ty];
+  if(st&&!(allowStack&&st.t==='block'))return '这个格子已经有东西了';
+  if(!allowStack&&objAt(tx,ty))return '这个格子有树/石头/草丛,先清掉再放';
+  const curH=groundHAt(Math.floor(S.px),Math.floor(S.py));
+  if(Math.abs(groundHAt(tx,ty)-curH)>2)return '高低差太大,够不着这个格子';
+  return null;
+}
 function place(type){
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
-  if(blockedTile(tx,ty)||S.st[k]){toast('这里放不下');return false;}
-  if(type!=='fire'&&Math.hypot(tx+.5-S.px,ty+.5-S.py)<.85){toast('离得太近了,先退一步');return false;}
+  const err=cellFreeForPlace(tx,ty,false);
+  if(err){toast(err);return false;}
   const hp=type==='wall'?30:type==='stoneWall'?80:undefined;
   S.st[k]={t:type,x:tx,y:ty,hp,fuse:type==='tnt'?3:undefined};rebuildFires();return true;
 }
@@ -741,11 +767,12 @@ function placeBlock(){
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   if((S.inv[selBlock]||0)<1){toast('没有'+BLOCKS[selBlock].name+',破坏地面或制作获得,按 V 切换');return;}
   const st=S.st[k];
+  const err=cellFreeForPlace(tx,ty,!!(st&&st.t==='block'));
+  if(err){toast(err);return;}
   if(st&&st.t==='block'){
     if((st.lv||1)>=3){toast('最多叠 3 格高');return;}
     st.lv=(st.lv||1)+1;st.hp=BLOCKS[st.kind].hp;
   }else{
-    if(blockedTile(tx,ty)||st||getB(tx,ty)<2){toast('这里放不下');return;}
     S.st[k]={t:'block',kind:selBlock,lv:1,x:tx,y:ty,hp:BLOCKS[selBlock].hp};
   }
   S.inv[selBlock]--;
@@ -757,7 +784,8 @@ function placeStation(type){
   const item={table:'craftTable',furnace:'furnace',bed:'bed'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+',先在制作面板里做一个');return;}
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
-  if(blockedTile(tx,ty)||S.st[k]||getB(tx,ty)<2){toast('这里放不下');return;}
+  const err=cellFreeForPlace(tx,ty,false);
+  if(err){toast(err);return;}
   S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:20};
   S.inv[item]--;
   SFX.wall();
@@ -1234,7 +1262,8 @@ function update(dt){
   S.time+=dt;S.cd=Math.max(0,S.cd-dt);S.hurt=Math.max(0,S.hurt-dt);S.swing=Math.max(0,S.swing-dt);
   for(const k in shakes){shakes[k]-=dt;if(shakes[k]<=0)delete shakes[k];}
   for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0)floats.splice(i,1);}
-  if(S.dead>0){S.dead-=dt;if(S.dead<=0)respawn();return;}
+  S.safeT=Math.max(0,(S.safeT||0)-dt);
+  if(S.dead>0||!Number.isFinite(S.dead)){S.dead=(Number.isFinite(S.dead)?S.dead:0)-dt;if(S.dead<=0)respawn();return;}
 
   let ix=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
   let iy=(K.KeyS||K.ArrowDown?1:0)-(K.KeyW||K.ArrowUp?1:0)+joy.y;
@@ -1250,6 +1279,19 @@ function update(dt){
   if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
   const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
+  if(S.pz<=0&&playerCollide(S.px,S.py)){
+    // Rescue: never leave the player embedded in a block/wall/stone.
+    outer:
+    for(let r=1;r<=4;r++){
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        const nx=Math.floor(S.px)+dx+.5,ny=Math.floor(S.py)+dy+.5;
+        const keepX=S.px,keepY=S.py;S.px=nx;S.py=ny;
+        const ok=!playerCollide(nx,ny)&&getB(Math.floor(nx),Math.floor(ny))>=2;
+        if(ok){prevGroundH=null;break outer;}
+        S.px=keepX;S.py=keepY;
+      }
+    }
+  }
   const groundH=groundHAt(Math.floor(S.px),Math.floor(S.py));
   if(prevGroundH===null)prevGroundH=groundH;
   if(S.pz<=0&&prevGroundH-groundH>=2){S.pz=prevGroundH-groundH;S.vz=0;}
