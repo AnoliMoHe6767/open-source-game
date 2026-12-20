@@ -38,8 +38,19 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #inv span{font-size:12px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08);font-variant-numeric:tabular-nums;white-space:nowrap}
 #side{right:16px;top:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #mini{width:110px;height:110px;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line);background:#000;display:block}
-#helpBtn{pointer-events:auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 15px var(--font);cursor:pointer}
-#helpBtn:hover,.slot:hover:not(:disabled){border-color:var(--accent)}
+#helpBtn,#muteBtn{pointer-events:auto;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 15px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.btns{display:flex;gap:8px}
+#helpBtn:hover,#muteBtn:hover,.slot:hover:not(:disabled){border-color:var(--accent)}
+.audio{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;margin:0 0 18px;font-size:13px;color:var(--muted)}
+.audio input{width:100%;margin:0;accent-color:var(--accent)}
+#toolsLine{font-size:12px;color:var(--muted);line-height:1.4}
+#craft{left:50%;bottom:92px;transform:translateX(-50%);padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto;width:min(380px,calc(100% - 32px));box-sizing:border-box}
+#craft[hidden]{display:none}
+.rec{font:600 12px var(--font);color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 4px;cursor:pointer;line-height:1.35}
+.rec small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.rec:disabled{opacity:.4;cursor:default}
+.rec:hover:not(:disabled){border-color:var(--accent)}
+.rec:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #toast{left:50%;top:26%;transform:translate(-50%,0);padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1}
 #hotbar{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
@@ -48,7 +59,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .slot .n{font-size:13px;font-weight:600;margin-top:4px}
 .slot .c{font-size:11px;color:var(--muted);white-space:nowrap}
 .slot:disabled{opacity:.42;cursor:default}
-.slot:focus-visible,#helpBtn:focus-visible,.btn:focus-visible,#actBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slot:focus-visible,#helpBtn:focus-visible,#muteBtn:focus-visible,.audio input:focus-visible,.btn:focus-visible,#actBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #actBtn{display:none;position:absolute;right:16px;bottom:92px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(242,184,75,.88);color:#2b1c05;font:700 16px var(--font);pointer-events:auto;touch-action:none}
 #actBtn:active{background:#ffd37a}
 .touch #actBtn{display:block}
@@ -84,11 +95,15 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
     <div class="bar"><span>饱食</span><i><b id="foodBar"></b></i><em id="foodNum">100</em></div>
     <div id="clock"></div>
     <div id="inv"></div>
+    <div id="toolsLine"></div>
   </div>
 
   <div id="side" class="hud">
     <canvas id="mini" width="55" height="55"></canvas>
-    <button id="helpBtn" type="button" aria-label="帮助与菜单">?</button>
+    <div class="btns">
+      <button id="muteBtn" type="button" aria-label="静音"></button>
+      <button id="helpBtn" type="button" aria-label="帮助与菜单">?</button>
+    </div>
   </div>
 
   <div id="toast" class="hud panel" role="status"></div>
@@ -96,10 +111,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="hotbar" class="hud">
     <button class="slot" type="button" data-i="1"><kbd>1</kbd><span class="n">营火</span><span class="c">木5 石3</span></button>
     <button class="slot" type="button" data-i="2"><kbd>2</kbd><span class="n">木墙</span><span class="c">木3</span></button>
-    <button class="slot" type="button" data-i="3"><kbd>3</kbd><span class="n">吃浆果</span><span class="c">+14 饱食</span></button>
-    <button class="slot" type="button" data-i="4"><kbd>4</kbd><span class="n">吃鹿肉</span><span class="c">+40 饱食</span></button>
+    <button class="slot" type="button" data-i="3"><kbd>3</kbd><span class="n">石墙</span><span class="c">石4</span></button>
+    <button class="slot" type="button" data-i="4"><kbd>4</kbd><span class="n">TNT</span><span class="c">木3 石5</span></button>
+    <button class="slot" type="button" data-i="5"><kbd>5</kbd><span class="n">吃浆果</span><span class="c">+14 饱食</span></button>
+    <button class="slot" type="button" data-i="6"><kbd>6</kbd><span class="n">吃鹿肉</span><span class="c">+40 饱食</span></button>
+    <button class="slot" id="craftBtn" type="button"><kbd>C</kbd><span class="n">制作</span><span class="c">斧镐剑</span></button>
   </div>
 
+  <div id="craft" class="hud panel" hidden></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button id="actBtn" type="button">行动</button>
 
@@ -110,14 +129,20 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
       <dl class="keys" id="keysPC">
         <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
         <dt>空格 / E / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
-        <dt>1 2 3 4</dt><dd>建造营火、木墙,吃浆果、吃鹿肉</dd>
+        <dt>1 – 6</dt><dd>营火、木墙、石墙、TNT,吃浆果、吃鹿肉</dd>
+        <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
+        <dt>M</dt><dd>开关声音</dd>
       </dl>
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
         <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击</dd>
-        <dt>底部四个按钮</dt><dd>建造营火、木墙,吃浆果、吃鹿肉</dd>
+        <dt>底部按钮</dt><dd>建造、吃东西;最右边的「制作」打开工具面板</dd>
       </dl>
-      <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
+      <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
+      <div class="audio">
+        <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
+        <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
+      </div>
       <div class="row">
         <button class="btn main" id="startBtn" type="button">开始探索</button>
         <button class="btn warn" id="newBtn" type="button" hidden>新建世界</button>
@@ -331,10 +356,15 @@ function updateHud(){
 }
 
 /* ---------- actions ---------- */
-function hurtPlayer(n){
+function hurtPlayer(n,quiet){
   if(S.dead>0)return;
-  S.hp-=n;S.hurt=.4;
+  S.hp-=n;S.hurt=quiet?Math.max(S.hurt,.08):.4;
   if(S.hp<=0)die();
+  else if(!quiet)SFX.hurt();
+}
+function clearInventory(){
+  for(const k in S.inv)S.inv[k]=0;
+  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0});
 }
 function validRespawnTile(x,y){
   const b=getB(x,y);
@@ -343,7 +373,7 @@ function validRespawnTile(x,y){
     const bb=getB(x+dx,y+dy),o=objAt(x+dx,y+dy);
     if(bb<2||o===1||o===2)return false;
     const st=S.st[(x+dx)+','+(y+dy)];
-    if(st&&st.t==='wall')return false;
+    if(st&&st.t!=='fire')return false;
   }
   return true;
 }
@@ -371,8 +401,9 @@ function randomRespawnPoint(){
 }
 function die(){
   if(S.dead>0)return;
+  SFX.die();
   S.hp=0;S.dead=3;
-  S.inv={wood:0,stone:0,berry:0,meat:0};
+  clearInventory();
   slimes=[];
   updateHud();
   save();
@@ -381,7 +412,7 @@ function respawn(showToast=true){
   const sp=randomRespawnPoint();
   S.px=sp.x;S.py=sp.y;S.sx=sp.x;S.sy=sp.y;
   S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;
-  S.inv={wood:0,stone:0,berry:0,meat:0};
+  clearInventory();
   slimes=[];
   updateHud();
   save();
@@ -404,6 +435,8 @@ function act(){
   if(best.k==='slime'||best.k==='deer'){
     const e=best.e,dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
     e.hp-=1;
+    SFX.swing();
+    if(best.k==='deer')(e.hp<=0?SFX.deerDie:SFX.deerHit)();else(e.hp<=0?SFX.slimeDie:SFX.slimeHit)();
     if(!collide(e.x+dx/d*.7,e.y+dy/d*.7,.28)){e.x+=dx/d*.7;e.y+=dy/d*.7;}
     floatText(e.x,e.y-.5,'-1','#ffd0c8');
     if(e.hp<=0){
@@ -415,15 +448,16 @@ function act(){
   const k=best.x+','+best.y;
   if(best.o===3){
     const n=2+(Math.random()<.5?1:0);
-    S.inv.berry+=n;S.dep[k]=S.time+70;
+    S.inv.berry+=n;S.dep[k]=S.time+70;SFX.berry();
     floatText(best.x+.5,best.y,'+'+n+' 浆果','#ffb3c1');
     return;
   }
   const max=best.o===1?3:4;
   const left=(hits[k]===undefined?max:hits[k])-1;
   hits[k]=left;shakes[k]=.22;
-  if(left>0){floatText(best.x+.5,best.y,best.o===1?'咔':'铛','#e9e9e9');return;}
+  if(left>0){(best.o===1?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,best.o===1?'咔':'铛','#e9e9e9');return;}
   delete hits[k];
+  (best.o===1?SFX.treeFall:SFX.rockBreak)();
   if(best.o===1){
     const n=2+(Math.random()<.5?1:0);
     S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
@@ -443,20 +477,212 @@ function craft(i){
   const inv=S.inv;
   if(i===1){
     if(inv.wood<5||inv.stone<3){toast('需要木材 5、石头 3');return;}
-    if(place('fire')){inv.wood-=5;inv.stone-=3;toast('营火点燃了,站在附近会慢慢回血');}
+    if(place('fire')){inv.wood-=5;inv.stone-=3;SFX.fire();toast('营火点燃了,站在附近会慢慢回血');}
   }else if(i===2){
     if(inv.wood<3){toast('需要木材 3');return;}
-    if(place('wall')){inv.wood-=3;}
+    if(place('wall')){inv.wood-=3;SFX.wall();}
   }else if(i===3){
     if(inv.berry<1){toast('没有浆果');return;}
     if(S.food>=98){toast('已经很饱了');return;}
-    inv.berry--;S.food=Math.min(100,S.food+14);S.hp=Math.min(100,S.hp+2);
+    inv.berry--;S.food=Math.min(100,S.food+14);S.hp=Math.min(100,S.hp+2);SFX.eat();
   }else if(i===4){
     if(inv.meat<1){toast('没有鹿肉');return;}
     if(S.food>=98){toast('已经很饱了');return;}
-    inv.meat--;S.food=Math.min(100,S.food+40);S.hp=Math.min(100,S.hp+5);
+    inv.meat--;S.food=Math.min(100,S.food+40);S.hp=Math.min(100,S.hp+5);SFX.eat();
   }
   updateHud();
+}
+
+/* ---------- audio (all synthesized, no files) ---------- */
+const AUDIO_KEY='endless-wilds-audio';
+const AU={ctx:null,master:null,musicBus:null,sfxBus:null,send:null,noise:null,mv:.7,sv:.8,mute:false,menu:true,tension:false};
+let stepT=0,ambT=0;
+try{
+  const a=JSON.parse(localStorage.getItem(AUDIO_KEY)||'null');
+  if(a){
+    if(Number.isFinite(a.mv))AU.mv=Math.min(1,Math.max(0,a.mv));
+    if(Number.isFinite(a.sv))AU.sv=Math.min(1,Math.max(0,a.sv));
+    AU.mute=!!a.mute;
+  }
+}catch(e){}
+function audioSaveSettings(){try{localStorage.setItem(AUDIO_KEY,JSON.stringify({mv:AU.mv,sv:AU.sv,mute:AU.mute}));}catch(e){}}
+function audioApply(){
+  const c=AU.ctx;if(!c)return;
+  const t=c.currentTime;
+  AU.master.gain.setTargetAtTime(AU.mute?0:1,t,.05);
+  AU.musicBus.gain.setTargetAtTime(AU.mv*.5*(AU.menu?.55:1),t,AU.menu?.3:1.2);
+  AU.sfxBus.gain.setTargetAtTime(AU.sv*.9,t,.05);
+}
+function audioMenu(on){AU.menu=on;audioApply();}
+function audioInit(){
+  if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return;
+  try{
+    const c=AU.ctx=new AC();
+    const comp=c.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
+    AU.master=c.createGain();AU.master.connect(comp);comp.connect(c.destination);
+    AU.musicBus=c.createGain();AU.musicBus.gain.value=0;AU.musicBus.connect(AU.master);
+    AU.sfxBus=c.createGain();AU.sfxBus.connect(AU.master);
+    AU.send=c.createGain();AU.send.gain.value=.4;
+    const dl=c.createDelay(1),fb=c.createGain(),lp=c.createBiquadFilter();
+    dl.delayTime.value=.45;fb.gain.value=.4;lp.type='lowpass';lp.frequency.value=2200;
+    AU.send.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(AU.musicBus);
+    const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    AU.noise=buf;
+    audioApply();
+    c.resume();
+    seq.next=c.currentTime+.2;
+    setInterval(musicTick,120);
+  }catch(e){AU.ctx=null;}
+}
+function tone(f,dur,type,vol,delay,o){
+  const c=AU.ctx;if(!c||AU.mute)return;
+  const t=c.currentTime+(delay||0),osc=c.createOscillator(),g=c.createGain();
+  osc.type=type;osc.frequency.setValueAtTime(f,t);
+  if(o&&o.slide)osc.frequency.exponentialRampToValueAtTime(Math.max(20,o.slide),t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  osc.connect(g);g.connect(AU.sfxBus);osc.start(t);osc.stop(t+dur+.05);
+}
+function noise(dur,vol,delay,ftype,f0,q,f1){
+  const c=AU.ctx;if(!c||AU.mute)return;
+  const t=c.currentTime+(delay||0),src=c.createBufferSource(),flt=c.createBiquadFilter(),g=c.createGain();
+  src.buffer=AU.noise;flt.type=ftype;flt.Q.value=q||1;flt.frequency.setValueAtTime(f0,t);
+  if(f1)flt.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  src.connect(flt);flt.connect(g);g.connect(AU.sfxBus);
+  src.start(t,Math.random()*1.5);src.stop(t+dur+.05);
+}
+const SFX={
+  chop(){noise(.12,.5,0,'bandpass',500,1.2,200);tone(110,.1,'triangle',.4,0,{slide:60});},
+  treeFall(){noise(.5,.5,0,'lowpass',900,.7,200);tone(90,.42,'sawtooth',.18,0,{slide:40});tone(70,.3,'triangle',.3,.2,{slide:40});},
+  rock(){tone(1800+Math.random()*300,.09,'square',.1,0,{slide:900});noise(.05,.3,0,'highpass',3000,.7);},
+  rockBreak(){noise(.35,.5,0,'lowpass',1800,.8,300);tone(140,.25,'square',.1,0,{slide:50});},
+  berry(){tone(660,.09,'sine',.3);tone(880,.12,'sine',.3,.08);},
+  swing(){noise(.1,.18,0,'bandpass',1800,.8,600);},
+  slimeHit(){tone(260,.16,'sine',.45,0,{slide:90});tone(180,.12,'triangle',.3,.02,{slide:70});},
+  slimeDie(){tone(400,.3,'sine',.4,0,{slide:60});noise(.15,.2,0,'lowpass',1500,1,300);},
+  deerHit(){tone(300,.1,'triangle',.4,0,{slide:200});noise(.08,.25,0,'bandpass',900,1);},
+  deerDie(){tone(220,.35,'triangle',.4,0,{slide:110});noise(.12,.2,0,'lowpass',700,1);},
+  hurt(){tone(150,.22,'sawtooth',.35,0,{slide:70});noise(.1,.3,0,'lowpass',700,1);},
+  fire(){noise(.8,.5,0,'bandpass',400,.8,1800);tone(220,.5,'triangle',.14,0,{slide:440});},
+  wall(){tone(120,.1,'square',.28,0,{slide:70});noise(.08,.35,0,'lowpass',800,1);},
+  eat(){for(let i=0;i<3;i++)noise(.06,.4,i*.11,'bandpass',1400+Math.random()*600,1.5);},
+  die(){[392,330,262,196].forEach((f,i)=>tone(f,.4,'triangle',.4,i*.22,{slide:f*.97}));},
+  ui(){tone(520,.06,'sine',.25);},
+  step(b){
+    if(b===1)noise(.16,.28,0,'lowpass',1800,.8,500);
+    else if(b===2||b===7)noise(.07,.1,0,'bandpass',2200,.7);
+    else if(b===5)noise(.04,.14,0,'bandpass',3200,3);
+    else if(b===6)noise(.09,.16,0,'bandpass',4000,1.2);
+    else noise(.07,.14,0,'lowpass',800+Math.random()*300,.8);
+  },
+  crackle(v){
+    noise(.025+Math.random()*.03,.08+.3*v,0,'highpass',2500+Math.random()*2000,.7);
+    if(Math.random()<.25)tone(900+Math.random()*700,.02,'square',.03*v+.005);
+  },
+  cricket(){for(let i=0;i<3;i++)tone(4300,.035,'sine',.035,i*.07);},
+  bird(){
+    const base=2200+Math.random()*1200,n=2+Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++)tone(base*(1+i*.06),.09,'sine',.06,i*.11,{slide:base*1.25});
+  },
+  slimeNear(v){tone(120+Math.random()*40,.2,'sine',.05+.15*v,0,{slide:70});}
+};
+function audioAmbient(dt,di){
+  if(!AU.ctx||AU.mute)return;
+  let near=9;
+  for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<near)near=d;}
+  AU.tension=near<8&&di.dark>.3;
+  ambT-=dt;if(ambT>0)return;
+  ambT=.12+Math.random()*.3;
+  const f=nearestFire(S.px,S.py,9);
+  if(f&&Math.random()<.7)SFX.crackle(1-f.d/9);
+  if(di.dark>.5){if(Math.random()<.18)SFX.cricket();}
+  else if(di.light>.6&&Math.random()<.025)SFX.bird();
+  if(near<7&&Math.random()<.1)SFX.slimeNear(1-near/7);
+}
+/* music: generative, bright pentatonic by day, slow and low at night */
+const seq={next:0,step:0,bar:-1,dur:.45,night:false,chord:[48,52,55,59],mi:3};
+const NOTEF=m=>440*Math.pow(2,(m-69)/12);
+const DAYP=[[48,52,55,59],[45,48,52,55],[41,45,48,52],[43,47,50,53]];
+const NIGHTP=[[45,52,55,59],[41,48,52,57],[48,52,55,60],[43,50,55,59]];
+const DAYS=[67,69,72,74,76,79,81,84],NIGHTS=[57,60,62,64,67,69,72,74];
+function padNote(freq,t,len,vol,cut){
+  const c=AU.ctx,g=c.createGain(),f=c.createBiquadFilter();
+  f.type='lowpass';f.frequency.value=cut;
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+len*.35);
+  g.gain.setValueAtTime(vol,t+len*.7);
+  g.gain.exponentialRampToValueAtTime(.0001,t+len*1.15);
+  f.connect(g);g.connect(AU.musicBus);g.connect(AU.send);
+  for(const dt of [-6,6]){
+    const o=c.createOscillator();o.type=dt<0?'sine':'triangle';o.frequency.value=freq;o.detune.value=dt;
+    o.connect(f);o.start(t);o.stop(t+len*1.2);
+  }
+}
+function pluck(freq,t,vol,dur,type){
+  const c=AU.ctx,o=c.createOscillator(),g=c.createGain();
+  o.type=type||'triangle';o.frequency.value=freq;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(AU.musicBus);g.connect(AU.send);o.start(t);o.stop(t+dur+.05);
+}
+function kick(t){
+  const c=AU.ctx,o=c.createOscillator(),g=c.createGain();
+  o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.8,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.28);
+  o.connect(g);g.connect(AU.musicBus);o.start(t);o.stop(t+.3);
+}
+function musicStep(t){
+  const k=seq.step%8;
+  if(k===0){
+    seq.night=dayInfo().dark>.5;
+    seq.bar=(seq.bar+1)%4;
+    seq.dur=60/(seq.night?50:66)/2;
+    seq.chord=(seq.night?NIGHTP:DAYP)[seq.bar];
+    const len=seq.dur*8;
+    for(const m of seq.chord)padNote(NOTEF(seq.night?m:m+12),t,len,seq.night?.06:.07,seq.night?700:1400);
+  }
+  const ch=seq.chord;
+  if(k===0||k===4)pluck(NOTEF(ch[0]-12),t,.26,seq.night?1.6:1.1,'sine');
+  if(!seq.night&&k%2===0&&Math.random()<.75)pluck(NOTEF(ch[(k/2)%4]+24),t,.06,.5,'sine');
+  const sc=seq.night?NIGHTS:DAYS;
+  if(Math.random()<(seq.night?.13:.3)){
+    seq.mi=Math.max(0,Math.min(sc.length-1,seq.mi+Math.floor(Math.random()*5)-2));
+    pluck(NOTEF(sc[seq.mi]),t+(Math.random()<.3?seq.dur*.5:0),seq.night?.09:.11,seq.night?2:1.2,seq.night?'sine':'triangle');
+  }
+  if(AU.tension&&k%2===0)kick(t);
+  seq.step++;
+}
+function musicTick(){
+  const c=AU.ctx;
+  if(!c||c.state!=='running'||AU.mute)return;
+  if(seq.next<c.currentTime)seq.next=c.currentTime+.05;
+  while(seq.next<c.currentTime+.45){musicStep(seq.next);seq.next+=seq.dur;}
+}
+const ICON_ON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const ICON_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+function muteIcon(){
+  const b=$('muteBtn');
+  b.innerHTML=AU.mute?ICON_OFF:ICON_ON;
+  b.setAttribute('aria-label',AU.mute?'打开声音':'静音');
+}
+function toggleMute(){
+  AU.mute=!AU.mute;
+  audioInit();audioApply();audioSaveSettings();muteIcon();
+  toast(AU.mute?'声音已关闭':'声音已打开');
+}
+function audioBoot(){
+  const mb=$('musicVol'),sb=$('sfxVol');
+  mb.value=Math.round(AU.mv*100);sb.value=Math.round(AU.sv*100);
+  mb.addEventListener('input',()=>{AU.mv=mb.value/100;audioApply();audioSaveSettings();});
+  sb.addEventListener('input',()=>{AU.sv=sb.value/100;audioApply();audioSaveSettings();});
+  sb.addEventListener('change',()=>SFX.chop());
+  $('muteBtn').addEventListener('click',toggleMute);
+  const wake=()=>{if(AU.ctx&&AU.ctx.state==='suspended'&&!document.hidden)AU.ctx.resume();};
+  window.addEventListener('pointerdown',wake,{passive:true});
+  window.addEventListener('keydown',wake);
+  muteIcon();
 }
 
 /* ---------- input ---------- */
@@ -464,6 +690,7 @@ const K={};let joy={x:0,y:0},joyId=null,joyO=null,pointerAct=false,btnAct=false,
 window.addEventListener('keydown',e=>{
   if(!running)return;
   K[e.code]=true;
+  if(e.code==='KeyM'&&!e.repeat)toggleMute();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   const m=/^(Digit|Numpad)([1-4])$/.exec(e.code);
   if(m&&!e.repeat)craft(+m[2]);
@@ -544,10 +771,15 @@ function update(dt){
   const sp=4.4*(sprint?1.55:1)*(inShallow?.55:1);
   const p={x:S.px,y:S.py};
   moveEnt(p,ix*sp*dt,iy*sp*dt,.3);
+  const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
+  if(moved){
+    stepT-=dt*(sprint?1.55:1);
+    if(stepT<=0){stepT=.38;SFX.step(getB(Math.floor(S.px),Math.floor(S.py)));}
+  }else stepT=.05;
 
   S.food=Math.max(0,S.food-dt*.35*(sprint?1.6:1));
-  if(S.food<=0){hurtPlayer(dt*1.2);S.hurt=Math.max(S.hurt,.05);}
+  if(S.food<=0)hurtPlayer(dt*1.2,true);
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
@@ -555,6 +787,7 @@ function update(dt){
 
   spawnT-=dt;if(spawnT<=0){spawnT=1.2;trySpawn();}
   const di=dayInfo();
+  audioAmbient(dt,di);
 
   for(let i=slimes.length-1;i>=0;i--){
     const e=slimes[i],dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
@@ -828,13 +1061,14 @@ const intro=$('intro'),startBtn=$('startBtn'),newBtn=$('newBtn');
 let armTimer=0,armed=false;
 function resetArm(){armed=false;newBtn.textContent='新建世界';}
 function openMenu(){
+  SFX.ui();audioMenu(true);AU.tension=false;
   running=false;joy.x=joy.y=0;joyId=null;$('stickBase').style.display='none';
   for(const k in K)K[k]=false;pointerAct=false;btnAct=false;
   save();
   startBtn.textContent='继续冒险';newBtn.hidden=false;resetArm();
   intro.hidden=false;
 }
-function start(){intro.hidden=true;running=true;last=performance.now();updateHud();}
+function start(){audioInit();audioMenu(false);SFX.ui();intro.hidden=true;running=true;last=performance.now();updateHud();}
 startBtn.addEventListener('click',start);
 newBtn.addEventListener('click',()=>{
   if(!armed){armed=true;newBtn.textContent='再点一次,丢弃当前存档';clearTimeout(armTimer);armTimer=setTimeout(resetArm,4000);return;}
@@ -843,7 +1077,10 @@ newBtn.addEventListener('click',()=>{
 });
 $('helpBtn').addEventListener('click',openMenu);
 window.addEventListener('keydown',e=>{if(running&&e.code==='Escape')openMenu();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.px!==undefined)save();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
+  else if(AU.ctx)AU.ctx.resume();
+});
 window.addEventListener('pagehide',()=>{if(S.px!==undefined)save();});
 
 /* ---------- boot ---------- */
@@ -852,6 +1089,7 @@ if('ontouchstart' in window||(window.matchMedia&&matchMedia('(pointer:coarse)').
   $('keysPC').hidden=true;$('keysTouch').hidden=false;
 }
 resize();
+audioBoot();
 hasSave=load();
 if(!hasSave)newWorld();
 else{startBtn.textContent='继续冒险';newBtn.hidden=false;}
