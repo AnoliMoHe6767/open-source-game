@@ -73,6 +73,12 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .touch #actBtn{display:block}
 #jumpBtn{display:none;position:absolute;right:104px;bottom:92px;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(90,160,90,.88);color:#fff;font:700 15px var(--font);pointer-events:auto;touch-action:none}
 .touch #jumpBtn{display:block}
+#blkBtn,#crouchBtn,#eatBtn{display:none;position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);color:#fff;font:700 14px var(--font);pointer-events:auto;touch-action:none;z-index:35}
+#blkBtn{right:16px;bottom:182px;width:68px;height:68px;background:rgba(70,110,180,.88)}
+#crouchBtn{right:104px;bottom:172px;width:56px;height:56px;background:rgba(90,80,120,.88)}
+#eatBtn{right:176px;bottom:92px;width:56px;height:56px;background:rgba(180,110,60,.88)}
+#crouchBtn.on{background:#ffd37a;color:#2b1c05}
+.touch #blkBtn,.touch #crouchBtn,.touch #eatBtn{display:block}
 #invMenu{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,10,7,.55);padding:14px;box-sizing:border-box}
 #invMenu[hidden]{display:none}
 #deathOverlay[hidden]{display:none!important}
@@ -164,8 +170,11 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 
   <div id="craft" class="hud panel" hidden></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
-  <button id="actBtn" type="button">行动</button>
+  <button id="actBtn" type="button">⚔️攻击</button>
   <button id="jumpBtn" type="button">跳</button>
+  <button id="blkBtn" type="button">🧱方块</button>
+  <button id="crouchBtn" type="button">🤫蹲</button>
+  <button id="eatBtn" type="button">🍖吃</button>
 
   <div id="bottomBar">
     <button id="menuPlace" type="button">🧱 放置</button>
@@ -204,7 +213,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(夜行蜘蛛版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(手机交互版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -351,7 +360,7 @@ function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
-let crouching=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
+let crouching=false,touchCrouch=false,btnDestroy=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
 
 function objAt(x,y){
   if(getB(x,y)===8)return 0;
@@ -730,6 +739,15 @@ function destroyAct(){
 }
 function act(){
   if(S.dead>0||S.cd>0)return;
+  if(isTouch){ // aim assist: face nearest monster/resource within 3 tiles
+    let bd=3,bt=null;
+    for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+    if(!bt)for(let y=Math.floor(S.py-3);y<=S.py+3;y++)for(let x=Math.floor(S.px-3);x<=S.px+3;x++){
+      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7))continue;
+      const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bt={x:x+.5,y:y+.5};}
+    }
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
+  }
   S.cd=.32;S.swing=.18;
   let best=null,bd=2.3;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
@@ -1306,6 +1324,12 @@ cv.addEventListener('pointerdown',e=>{
   if(!running)return;
   if(e.pointerType==='touch'){
     isTouch=true;app.classList.add('touch');
+    const rr=app.getBoundingClientRect();
+    if(e.clientX-rr.left>rr.width*.55){ // right side tap: aim facing
+      const dx=e.clientX-rr.left-W/2,dy=e.clientY-rr.top-H/2,d=Math.hypot(dx,dy);
+      if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
+      return;
+    }
     if(joyId!==null)return;
     joyId=e.pointerId;
     const r=app.getBoundingClientRect();
@@ -1353,9 +1377,18 @@ cv.addEventListener('wheel',e=>{
   selectPlace(PLACE_KINDS[(i+(e.deltaY>0?1:-1)+PLACE_KINDS.length)%PLACE_KINDS.length]);
 },{passive:false});
 const actBtn=$('actBtn');
-actBtn.addEventListener('pointerdown',e=>{if(!destroyMode&&!combatState){placeSelected();return;}btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
+actBtn.addEventListener('pointerdown',e=>{e.preventDefault();btnAct=true;act();try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;});
 actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
+const blkBtn=$('blkBtn');
+blkBtn.addEventListener('pointerdown',e=>{e.preventDefault();try{blkBtn.setPointerCapture(e.pointerId);}catch(_){}
+  if(combatState){rightAct=true;blkBtn.textContent='🛡️格挡';}
+  else if(destroyMode){btnDestroy=true;blkBtn.textContent='⛏️破坏';}
+  else{placeSelected();blkBtn.textContent='🧱方块';}});
+const blkUp=()=>{rightAct=false;btnDestroy=false;blkBtn.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';};
+blkBtn.addEventListener('pointerup',blkUp);blkBtn.addEventListener('pointercancel',blkUp);
+$('crouchBtn').addEventListener('pointerdown',e=>{e.preventDefault();touchCrouch=!touchCrouch;$('crouchBtn').classList.toggle('on',touchCrouch);toast(touchCrouch?'🤫 蹲下潜行,怪物很难发现你':'站起来了');});
+$('eatBtn').addEventListener('pointerdown',e=>{e.preventDefault();eatBest();});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
 $('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
 $('invClose').addEventListener('click',closeInvMenu);
@@ -1428,8 +1461,8 @@ function update(dt){
   const m=Math.hypot(ix,iy);
   if(m>1){ix/=m;iy/=m;}
   const mag=Math.min(1,m);
-  crouching=!!(K.ControlLeft||K.ControlRight);
-  const sprint=(K.ShiftLeft||K.ShiftRight)&&mag>.1&&!crouching;
+  crouching=!!(K.ControlLeft||K.ControlRight)||touchCrouch;
+  const sprint=((K.ShiftLeft||K.ShiftRight)&&mag>.1||Math.hypot(joy.x,joy.y)>.92)&&!crouching;
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
   const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
   const sp=4.4*(sprint?1.55:crouching?.45:1)*(inShallow?.55:1);
@@ -1472,7 +1505,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if((rightAct||btnAct)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;destroyAct();}
+  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;destroyAct();}
   else if(K.KeyJ||K.KeyF||leftAct||btnAct)act();
 
   for(const key in S.st){
