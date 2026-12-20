@@ -38,9 +38,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #inv span{font-size:12px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08);font-variant-numeric:tabular-nums;white-space:nowrap}
 #side{right:16px;top:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #mini{width:110px;height:110px;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line);background:#000;display:block}
-#helpBtn,#muteBtn{pointer-events:auto;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 15px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#helpBtn,#muteBtn,#bagBtn{pointer-events:auto;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 15px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .btns{display:flex;gap:8px}
-#helpBtn:hover,#muteBtn:hover,.slot:hover:not(:disabled){border-color:var(--accent)}
+#helpBtn:hover,#muteBtn:hover,#bagBtn:hover,.slot:hover:not(:disabled){border-color:var(--accent)}
 .audio{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;margin:0 0 18px;font-size:13px;color:var(--muted)}
 .audio input{width:100%;margin:0;accent-color:var(--accent)}
 #toolsLine{font-size:12px;color:var(--muted);line-height:1.4}
@@ -64,6 +64,24 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #actBtn{display:none;position:absolute;right:16px;bottom:92px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(242,184,75,.88);color:#2b1c05;font:700 16px var(--font);pointer-events:auto;touch-action:none}
 #actBtn:active{background:#ffd37a}
 .touch #actBtn{display:block}
+#jumpBtn{display:none;position:absolute;right:104px;bottom:92px;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(90,160,90,.88);color:#fff;font:700 15px var(--font);pointer-events:auto;touch-action:none}
+.touch #jumpBtn{display:block}
+#invMenu{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,10,7,.55);padding:14px;box-sizing:border-box}
+#invMenu[hidden]{display:none}
+.invCard{width:min(560px,100%);max-height:100%;overflow:auto;background:#232a24;border:2px solid #4a5548;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);padding:14px;box-sizing:border-box}
+.invHead{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16px;margin-bottom:10px}
+.invHead button{background:rgba(255,255,255,.08);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}
+.invBody{display:grid;grid-template-columns:128px 1fr;gap:12px}
+.invChar{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
+.invChar .face{font-size:44px;line-height:1.2}
+.invGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.invSlot{position:relative;aspect-ratio:1;background:#161c17;border:2px solid #3a443a;border-top-color:#0d100d;border-left-color:#0d100d;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;min-height:52px}
+.invSlot small{font-size:10px;color:var(--muted)}
+.invSlot b{position:absolute;right:4px;bottom:2px;font-size:13px;color:#fff;text-shadow:1px 1px 0 #000}
+.invTitle{font-size:13px;font-weight:700;margin:12px 0 6px}
+#invCraft{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.invHint{font-size:12px;color:var(--muted);margin-top:10px}
+@media (max-width:520px){.invBody{grid-template-columns:96px 1fr}.invSlot{min-height:44px;font-size:17px}}
 .touch .slot kbd{display:none}
 #stickBase{display:none;position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);pointer-events:none}
 #stickKnob{position:absolute;left:32px;top:32px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.42)}
@@ -103,6 +121,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
     <canvas id="mini" width="55" height="55"></canvas>
     <div class="btns">
       <button id="muteBtn" type="button" aria-label="静音"></button>
+      <button id="bagBtn" type="button" aria-label="背包菜单">🎒</button>
       <button id="helpBtn" type="button" aria-label="帮助与菜单">?</button>
     </div>
   </div>
@@ -123,22 +142,40 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="craft" class="hud panel" hidden></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button id="actBtn" type="button">行动</button>
+  <button id="jumpBtn" type="button">跳</button>
+
+  <div id="invMenu" hidden>
+    <div class="invCard">
+      <div class="invHead"><span>背包</span><button id="invClose" type="button" aria-label="关闭背包">✕</button></div>
+      <div class="invBody">
+        <div class="invChar" id="invChar"></div>
+        <div>
+          <div class="invGrid" id="invGrid"></div>
+          <div class="invTitle">制作</div>
+          <div id="invCraft"></div>
+        </div>
+      </div>
+      <div class="invHint">按 E 或 Esc 关闭 · 底部是快捷栏:1–6 建造/吃东西,C 制作,X 破坏模式,空格跳跃</div>
+    </div>
+  </div>
 
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(破坏系统版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(伪3D跳跃版)</p>
       <dl class="keys" id="keysPC">
         <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
-        <dt>空格 / E / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
+        <dt>空格</dt><dd>跳跃,可以跳上高一格的地形、跳过木墙</dd>
+        <dt>J / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
+        <dt>E</dt><dd>打开背包菜单,看物品、工具和制作配方</dd>
         <dt>1 – 6</dt><dd>营火、木墙、石墙、TNT,吃浆果、吃鹿肉</dd>
         <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
-        <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按空格/E/点击即可破坏</dd>
+        <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按 J/点击即可破坏</dd>
         <dt>M</dt><dd>开关声音</dd>
       </dl>
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
-        <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击</dd>
+        <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部按钮</dt><dd>建造、吃东西;「制作」打开工具面板,「破坏」开关破坏模式,再点黄色按钮破坏面前的方块</dd>
       </dl>
       <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
@@ -211,19 +248,32 @@ function objFor(b,x,y){
   }
   return 0;
 }
+function heightFor(b,x,y){
+  const e=fbm(x/48,y/48,seed);
+  if(b===0)return -2;
+  if(b===1)return -1;
+  if(b===2)return 0;
+  if(b===6)return 5;
+  if(b===5)return Math.min(4,3+Math.floor((e-.66)/.05));
+  return e>.56?2:1;
+}
 function chunk(cx,cy){
   const key=(cx+32768)*65536+(cy+32768);
   let c=chunks.get(key);
   if(!c){
     if(chunks.size>800)chunks.clear();
-    c={b:new Uint8Array(256),o:new Uint8Array(256)};
+    c={b:new Uint8Array(256),o:new Uint8Array(256),h:new Int8Array(256)};
     for(let j=0;j<16;j++)for(let i=0;i<16;i++){
       const x=cx*16+i,y=cy*16+j,b=biomeAt(x,y);
-      c.b[j*16+i]=b;c.o[j*16+i]=objFor(b,x,y);
+      c.b[j*16+i]=b;c.o[j*16+i]=objFor(b,x,y);c.h[j*16+i]=heightFor(b,x,y);
     }
     chunks.set(key,c);
   }
   return c;
+}
+function getH(x,y){
+  const h=chunk(x>>4,y>>4).h[((y&15)<<4)|(x&15)];
+  return S.terr&&S.terr[x+','+y]===8?h-1:h;
 }
 function getB(x,y){const t=S.terr&&S.terr[x+','+y];return t!==undefined?t:chunk(x>>4,y>>4).b[((y&15)<<4)|(x&15)];}
 function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
@@ -231,7 +281,7 @@ function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[];
-let running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false;
+let running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null;
 
 function objAt(x,y){
   if(getB(x,y)===8)return 0;
@@ -244,16 +294,25 @@ function objAt(x,y){
   }
   return o;
 }
-function blockedTile(x,y){
+function blockedTile(x,y,ignoreWalls){
   if(getB(x,y)===0)return true;
   const o=objAt(x,y);
   if(o===1||o===2||o===6)return true;
   const st=S.st[x+','+y];
+  if(ignoreWalls&&st&&(st.t==='wall'||st.t==='stoneWall'))return false;
   return !!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='tnt'));
 }
-function collide(px,py,r){
+function collide(px,py,r,ignoreWalls){
   const x0=Math.floor(px-r),x1=Math.floor(px+r),y0=Math.floor(py-r),y1=Math.floor(py+r);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(blockedTile(x,y))return true;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(blockedTile(x,y,ignoreWalls))return true;
+  return false;
+}
+function playerCollide(px,py){
+  if(collide(px,py,.3,S.pz>1.05))return true;
+  const curH=getH(Math.floor(S.px),Math.floor(S.py));
+  const maxH=curH+1+Math.floor(S.pz+.01);
+  const x0=Math.floor(px-.3),x1=Math.floor(px+.3),y0=Math.floor(py-.3),y1=Math.floor(py+.3);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(getH(x,y)>maxH)return true;
   return false;
 }
 function moveEnt(e,mx,my,r){
@@ -267,7 +326,7 @@ function nearestFire(x,y,r){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -366,6 +425,7 @@ function updateHud(){
   if(sl[6])sl[6].disabled=false;
   if(sl[7]){sl[7].disabled=false;sl[7].classList.toggle('active',destroyMode);sl[7].setAttribute('aria-pressed',destroyMode?'true':'false');}
   renderCraftPanel();
+  renderInvMenu();
 }
 
 /* ---------- actions ---------- */
@@ -426,7 +486,7 @@ function die(){
 function respawn(showToast=true){
   const sp=randomRespawnPoint();
   S.px=sp.x;S.py=sp.y;S.sx=sp.x;S.sy=sp.y;
-  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;
+  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;prevGroundH=null;
   clearInventory();
   slimes=[];
   updateHud();
@@ -436,8 +496,45 @@ function respawn(showToast=true){
 function toggleDestroyMode(){
   if(!running||S.dead>0)return;
   destroyMode=!destroyMode;
-  toast(destroyMode?'破坏模式已开启:面对要拆的方块,按空格/E/点击破坏':'破坏模式已关闭');
+  toast(destroyMode?'破坏模式已开启:面对要拆的方块,按 J/点击破坏':'破坏模式已关闭');
   SFX.ui();updateHud();
+}
+function tryJump(){
+  if(!running||S.dead>0||invOpen||S.pz>0)return;
+  S.vz=8.6;S.pz=.01;SFX.jump();
+}
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️'};
+const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
+let invSig='';
+function renderInvMenu(){
+  if(!invOpen)return;
+  const sig=JSON.stringify([S.inv,S.tools,Math.round(S.hp),Math.round(S.food)]);
+  if(sig===invSig)return;
+  invSig=sig;
+  $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / 100<br>饱食 '+Math.round(S.food)+' / 100<br>'+
+    ['axe','pick','sword'].map(k=>TOOL_ICONS[k]+' '+TOOL_NAMES[k]+':'+TOOL_TIERS[S.tools[k]]).join('<br>');
+  let grid='';
+  for(const [k,n] of INV_NAMES)grid+='<div class="invSlot" title="'+n+'">'+ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b></div>';
+  for(let i=INV_NAMES.length;i<15;i++)grid+='<div class="invSlot"></div>';
+  $('invGrid').innerHTML=grid;
+  const box=$('invCraft');box.innerHTML='';
+  for(const r of RECIPES){
+    const owned=S.tools[r.tool]>=r.tier;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='rec';
+    btn.disabled=owned||!canAfford(r.cost);
+    btn.innerHTML=r.name+'<small>'+(owned?'已制作':costText(r.cost))+' · '+r.desc+'</small>';
+    btn.addEventListener('click',()=>craftTool(r));
+    box.appendChild(btn);
+  }
+}
+function closeInvMenu(){invOpen=false;invSig='';const m=$('invMenu');if(m)m.hidden=true;}
+function toggleInvMenu(){
+  if(!running||S.dead>0)return;
+  invOpen=!invOpen;invSig='';
+  $('invMenu').hidden=!invOpen;
+  if(invOpen){closeCraftPanel();renderInvMenu();}
+  SFX.ui();
 }
 function destroyAct(){
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
@@ -637,7 +734,7 @@ function craftTool(r){
   S.tools[r.tool]=r.tier;
   SFX.wall();
   toast(r.name+'制作完成');
-  craftSig='';updateHud();save();
+  craftSig='';invSig='';updateHud();save();
 }
 function closeCraftPanel(){
   craftOpen=false;craftSig='';
@@ -734,6 +831,7 @@ const SFX={
   eat(){for(let i=0;i<3;i++)noise(.06,.4,i*.11,'bandpass',1400+Math.random()*600,1.5);},
   die(){[392,330,262,196].forEach((f,i)=>tone(f,.4,'triangle',.4,i*.22,{slide:f*.97}));},
   ui(){tone(520,.06,'sine',.25);},
+  jump(){tone(300,.14,'sine',.25,0,{slide:560});},
   step(b){
     if(b===1)noise(.16,.28,0,'lowpass',1800,.8,500);
     else if(b===2||b===7)noise(.07,.1,0,'bandpass',2200,.7);
@@ -856,6 +954,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
   if(e.code==='KeyC'&&!e.repeat)toggleCraftPanel();
   if(e.code==='KeyX'&&!e.repeat)toggleDestroyMode();
+  if(e.code==='KeyE'&&!e.repeat)toggleInvMenu();
+  if(e.code==='Space'&&!e.repeat)tryJump();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   const m=/^(Digit|Numpad)([1-6])$/.exec(e.code);
   if(m&&!e.repeat)craft(+m[2]);
@@ -897,6 +997,9 @@ const actBtn=$('actBtn');
 actBtn.addEventListener('pointerdown',e=>{btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;});
 actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
+$('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
+$('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
+$('invClose').addEventListener('click',closeInvMenu);
 document.querySelectorAll('.slot').forEach(b=>{
   if(b.id==='craftBtn'){
     b.addEventListener('pointerdown',e=>{e.preventDefault();toggleCraftPanel();});
@@ -943,9 +1046,21 @@ function update(dt){
   const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
   const sp=4.4*(sprint?1.55:1)*(inShallow?.55:1);
   const p={x:S.px,y:S.py};
-  moveEnt(p,ix*sp*dt,iy*sp*dt,.3);
+  if(!playerCollide(p.x+ix*sp*dt,p.y))p.x+=ix*sp*dt;
+  if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
   const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
+  const groundH=getH(Math.floor(S.px),Math.floor(S.py));
+  if(prevGroundH===null)prevGroundH=groundH;
+  if(S.pz<=0&&prevGroundH-groundH>=2){S.pz=prevGroundH-groundH;S.vz=0;}
+  prevGroundH=groundH;
+  if(S.pz>0||S.vz!==0){
+    S.vz-=22*dt;S.pz+=S.vz*dt;
+    if(S.pz<=0){
+      if(S.vz<-13)hurtPlayer(Math.round((-S.vz-13)*3));
+      S.pz=0;S.vz=0;
+    }
+  }
   if(moved){
     stepT-=dt*(sprint?1.55:1);
     if(stepT<=0){stepT=.38;SFX.step(getB(Math.floor(S.px),Math.floor(S.py)));}
@@ -956,7 +1071,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if(K.Space||K.KeyE||pointerAct||btnAct)act();
+  if(K.KeyJ||pointerAct||btnAct)act();
 
   for(const key in S.st){
     const st=S.st[key];
@@ -1117,8 +1232,8 @@ function drawIron(sx,sy,x,y,b){
     ctx.beginPath();ctx.arc(sx+ox,sy+oy,TS*.055,0,6.283);ctx.fill();
   }
 }
-function drawPlayer(sx,sy,t){
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(sx,sy+TS*.26,TS*.28,TS*.1,0,0,6.283);ctx.fill();
+function drawPlayer(sx,sy,t,shadowY){
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(sx,(shadowY===undefined?sy:shadowY)+TS*.26,TS*.28,TS*.1,0,0,6.283);ctx.fill();
   if(S.swing>0){
     const k=1-S.swing/.18;
     ctx.strokeStyle='#d9c9a0';ctx.lineWidth=TS*.1;ctx.lineCap='round';
@@ -1164,9 +1279,18 @@ function render(t){
   const ox=Math.round(-camX*TS),oy=Math.round(-camY*TS);
   const x0=Math.floor(camX)-1,x1=Math.floor(camX+W/TS)+1,y0=Math.floor(camY)-2,y1=Math.floor(camY+H/TS)+2;
 
+  const HS=TS*.24;
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){
-      const b=getB(x,y),c=BASE[b],f=.94+.12*hash(x,y,seed+9),sx=x*TS+ox,sy=y*TS+oy;
+      const b=getB(x,y),c=BASE[b],h=getH(x,y),f=(.94+.12*hash(x,y,seed+9))*(.84+h*.045),sx=x*TS+ox,sy=y*TS+oy-h*HS;
+      const hs=getH(x,y+1);
+      if(h>hs){
+        const cf=f*.55;
+        ctx.fillStyle='rgb('+((c[0]*cf)|0)+','+((c[1]*cf)|0)+','+((c[2]*cf)|0)+')';
+        ctx.fillRect(sx,sy+TS,TS+1,(h-hs)*HS+1);
+        ctx.fillStyle='rgba(0,0,0,.18)';
+        for(let i=1;i<h-hs;i++)ctx.fillRect(sx,sy+TS+i*HS,TS+1,2);
+      }
       ctx.fillStyle='rgb('+((c[0]*f)|0)+','+((c[1]*f)|0)+','+((c[2]*f)|0)+')';
       ctx.fillRect(sx,sy,TS+1,TS+1);
       if(b<2){
@@ -1190,7 +1314,7 @@ function render(t){
   if(running&&S.dead<=0){
     const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
     ctx.strokeStyle=destroyMode?'rgba(255,90,70,.85)':'rgba(255,255,255,.22)';ctx.lineWidth=destroyMode?2:1;ctx.setLineDash(destroyMode?[]:[4,4]);
-    ctx.strokeRect(tx*TS+ox+.5,ty*TS+oy+.5,TS-1,TS-1);ctx.setLineDash([]);
+    ctx.strokeRect(tx*TS+ox+.5,ty*TS+oy-getH(tx,ty)*HS+.5,TS-1,TS-1);ctx.setLineDash([]);
   }
   /* entities */
   const ents=[{k:'p',y:S.py+.3,x:S.px}];
@@ -1200,20 +1324,22 @@ function render(t){
   ents.sort((a,b)=>a.y-b.y);
   let ei=0;
   function drawEnt(e){
-    const sx=Math.round(e.x*TS+ox),sy=Math.round(e.y*TS+oy);
-    if(e.k==='p')drawPlayer(Math.round(S.px*TS+ox),Math.round(S.py*TS+oy),t);
-    else if(e.k==='s')drawSlime(Math.round(e.e.x*TS+ox),Math.round(e.e.y*TS+oy),e.e,t);
-    else if(e.k==='d')drawDeer(Math.round(e.e.x*TS+ox),Math.round(e.e.y*TS+oy),e.e);
-    else if(e.k==='fire')drawFire(e.s.x*TS+ox,e.s.y*TS+oy,t);
-    else if(e.k==='wall')drawWall(e.s.x*TS+ox,e.s.y*TS+oy);
-    else if(e.k==='stoneWall')drawStoneWall(e.s.x*TS+ox,e.s.y*TS+oy);
-    else if(e.k==='tnt')drawTnt(e.s.x*TS+ox,e.s.y*TS+oy,t,e.s.fuse);
+    if(e.k==='p'){
+      const gx=Math.round(S.px*TS+ox),gy=Math.round(S.py*TS+oy-getH(Math.floor(S.px),Math.floor(S.py))*HS);
+      drawPlayer(gx,gy-S.pz*TS*.85,t,gy);
+    }
+    else if(e.k==='s')drawSlime(Math.round(e.e.x*TS+ox),Math.round(e.e.y*TS+oy-getH(Math.floor(e.e.x),Math.floor(e.e.y))*HS),e.e,t);
+    else if(e.k==='d')drawDeer(Math.round(e.e.x*TS+ox),Math.round(e.e.y*TS+oy-getH(Math.floor(e.e.x),Math.floor(e.e.y))*HS),e.e);
+    else if(e.k==='fire')drawFire(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,t);
+    else if(e.k==='wall')drawWall(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS);
+    else if(e.k==='stoneWall')drawStoneWall(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS);
+    else if(e.k==='tnt')drawTnt(e.s.x*TS+ox,e.s.y*TS+oy-getH(e.s.x,e.s.y)*HS,t,e.s.fuse);
   }
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){
       const o=objAt(x,y);
       if(!o)continue;
-      const sx=x*TS+ox,sy=y*TS+oy,b=getB(x,y);
+      const sx=x*TS+ox,sy=y*TS+oy-getH(x,y)*HS,b=getB(x,y);
       if(o===1)drawTree(sx,sy,x,y,b);
       else if(o===2)drawRock(sx,sy,x,y,b);
       else if(o===3)drawBush(sx,sy,x,y);
@@ -1227,7 +1353,7 @@ function render(t){
   /* floating text */
   ctx.font='700 '+Math.round(TS*.38)+'px '+FONT;ctx.textAlign='center';ctx.lineJoin='round';
   for(const f of floats){
-    const k=1-f.t/f.max,sx=f.x*TS+ox,sy=f.y*TS+oy-k*TS*.9;
+    const k=1-f.t/f.max,sx=f.x*TS+ox,sy=f.y*TS+oy-getH(Math.floor(f.x),Math.floor(f.y))*HS-k*TS*.9;
     ctx.globalAlpha=Math.min(1,f.t/.4);
     ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.strokeText(f.txt,sx,sy);
     ctx.fillStyle=f.col;ctx.fillText(f.txt,sx,sy);
@@ -1261,6 +1387,7 @@ function renderMini(){
     const x=cx+i,y=cy+j,b=getB(x,y),o=b>1?objAt(x,y):0;
     let c=BASE[b];
     if(o===1)c=[34,96,48];else if(o===2)c=[96,98,104];
+    const hf=.8+getH(x,y)*.07;c=[Math.min(255,c[0]*hf),Math.min(255,c[1]*hf),Math.min(255,c[2]*hf)];
     const p=(j*55+i)*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
   }
   mctx.putImageData(miniImg,0,0);
@@ -1276,7 +1403,7 @@ function renderMini(){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(running)update(dt);
+  if(running&&!invOpen)update(dt);
   render(now/1000);
   miniT-=dt;if(miniT<=0){miniT=.3;renderMini();}
   requestAnimationFrame(frame);
@@ -1287,7 +1414,7 @@ const intro=$('intro'),startBtn=$('startBtn'),newBtn=$('newBtn');
 let armTimer=0,armed=false;
 function resetArm(){armed=false;newBtn.textContent='新建世界';}
 function openMenu(){
-  closeCraftPanel();destroyMode=false;
+  closeCraftPanel();closeInvMenu();destroyMode=false;
   SFX.ui();audioMenu(true);AU.tension=false;
   running=false;joy.x=joy.y=0;joyId=null;$('stickBase').style.display='none';
   for(const k in K)K[k]=false;pointerAct=false;btnAct=false;
@@ -1303,7 +1430,7 @@ newBtn.addEventListener('click',()=>{
   newWorld();resetArm();start();toast('一张新的地图生成了');
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(craftOpen)closeCraftPanel();else openMenu();}});
+window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(invOpen)closeInvMenu();else if(craftOpen)closeCraftPanel();else openMenu();}});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
