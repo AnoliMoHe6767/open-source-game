@@ -178,19 +178,18 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左键放置右键破坏版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(全按键版)</p>
       <dl class="keys" id="keysPC">
-        <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
-        <dt>空格</dt><dd>跳跃,可以跳上高一格的地形、跳过木墙</dd>
-        <dt>鼠标左键 / 右键</dt><dd>左键放置选中的方块/建筑,右键按住破坏;朝鼠标方向操作</dd>
-        <dt>J</dt><dd>砍树、凿石、摘浆果、攻击</dd>
-        <dt>E</dt><dd>打开背包菜单,看物品、工具和制作配方</dd>
-        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个;在背包里点方块/制作台/熔炉/床选中要放的东西,点食物吃东西,V 切换放置种类</dd>
-        <dt>R</dt><dd>在床边睡觉:夜里睡到天亮并回满生命,床会成为重生点</dd>
-        <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
-        <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按 J/点击即可破坏,破坏地面会掉落对应方块</dd>
-        <dt>B / V</dt><dd>B 放置选中的方块(高一格,可叠放,跳上去站),V 切换方块种类;也可在 E 背包里点选方块</dd>
-        <dt>M</dt><dd>开关声音</dd>
+        <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
+        <dt>鼠标左键 / B</dt><dd>朝鼠标方向放置选中的方块/建筑</dd>
+        <dt>鼠标右键 / X</dt><dd>右键按住破坏;X 开关破坏模式(再按 J/F 破坏)</dd>
+        <dt>J / F</dt><dd>砍树、凿石、摘浆果、攻击(按住连续)</dd>
+        <dt>1–0 / - = \</dt><dd>选要放的东西:1木板 2草方块 3泥土 4沙子 5石砖 6玻璃 7营火 8木墙 9石墙 0TNT -制作台 =熔炉 \床</dd>
+        <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
+        <dt>E / C</dt><dd>E 背包(点方块选中、点食物吃),C 制作面板</dd>
+        <dt>Q / R</dt><dd>Q 吃最好的食物,R 在床边睡觉/设重生点</dd>
+        <dt>H / P / Esc</dt><dd>打开菜单看按键/暂停;M 开关声音</dd>
+        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个</dd>
       </dl>
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
@@ -763,6 +762,18 @@ function cycleBlock(){
   toast('选中放置:'+PLACE_DEFS[selBlock].name+'(左键/B 放置)');
   SFX.ui();updateHud();
 }
+function selectPlace(kind){
+  if(!PLACE_DEFS[kind])return;
+  selBlock=kind;toast('选中放置:'+PLACE_DEFS[kind].name+'(左键/B 放置)');SFX.ui();updateHud();
+}
+function eatBest(){
+  if(S.dead>0||!running||invOpen)return;
+  if(S.food>=98){toast('已经吃饱了');return;}
+  if(S.inv.meat>=1)craft(6);
+  else if(S.inv.apple>=1){S.inv.apple--;S.food=Math.min(100,S.food+25);S.hp=Math.min(100,S.hp+4);SFX.eat();toast('吃了苹果 +25饱食');updateHud();save();}
+  else if(S.inv.berry>=1)craft(5);
+  else toast('没有食物了,去摘浆果或打猎吧');
+}
 function placeSelected(){
   if(S.dead>0||!running||invOpen)return;
   if(BLOCKS[selBlock])placeBlock();
@@ -1192,9 +1203,19 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyB'&&!e.repeat)placeSelected();
   if(e.code==='KeyV'&&!e.repeat)cycleBlock();
   if(e.code==='KeyR'&&!e.repeat)sleepInBed();
+  if(e.code==='KeyQ'&&!e.repeat)eatBest();
+  if((e.code==='KeyH'||e.code==='KeyP')&&!e.repeat)openMenu();
+  if(e.code==='Tab'&&!e.repeat){
+    e.preventDefault();
+    const i=PLACE_KINDS.indexOf(selBlock);
+    selectPlace(PLACE_KINDS[(i+(e.shiftKey?-1:1)+PLACE_KINDS.length)%PLACE_KINDS.length]);
+  }
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  const m=/^(Digit|Numpad)([1-6])$/.exec(e.code);
-  if(m&&!e.repeat)craft(+m[2]);
+  const m=/^(Digit|Numpad)([0-9])$/.exec(e.code);
+  if(m&&!e.repeat)selectPlace(PLACE_KINDS[m[2]==='0'?9:+m[2]-1]);
+  if(e.code==='Minus'&&!e.repeat)selectPlace('craftTable');
+  if(e.code==='Equal'&&!e.repeat)selectPlace('furnace');
+  if(e.code==='Backslash'&&!e.repeat)selectPlace('bed');
 });
 window.addEventListener('keyup',e=>{K[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;btnAct=false;});
@@ -1239,6 +1260,12 @@ function endPtr(e){
 cv.addEventListener('pointerup',endPtr);
 cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{
+  if(!running||invOpen)return;
+  e.preventDefault();
+  const i=PLACE_KINDS.indexOf(selBlock);
+  selectPlace(PLACE_KINDS[(i+(e.deltaY>0?1:-1)+PLACE_KINDS.length)%PLACE_KINDS.length]);
+},{passive:false});
 const actBtn=$('actBtn');
 actBtn.addEventListener('pointerdown',e=>{btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;});
@@ -1337,7 +1364,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if(K.KeyJ||rightAct||btnAct)act();
+  if(K.KeyJ||K.KeyF||rightAct||btnAct)act();
 
   for(const key in S.st){
     const st=S.st[key];
@@ -1734,7 +1761,7 @@ newBtn.addEventListener('click',()=>{
   newWorld();resetArm();start();toast('一张新的地图生成了');
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}});
+window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
