@@ -54,10 +54,13 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #toast{left:50%;top:26%;transform:translate(-50%,0);padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1}
 #hotbar{display:none}
-#bottomBar{position:absolute;z-index:35;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+:root{--safe-bottom:env(safe-area-inset-bottom,0px);--safe-right:env(safe-area-inset-right,0px)}
+#bottomBar{position:absolute;z-index:35;left:50%;bottom:calc(14px + var(--safe-bottom));transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
 #bottomBar button{padding:12px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(20,32,24,.85);color:var(--fg);font:700 15px var(--font);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
 #bottomBar button.active{border-color:var(--accent);background:rgba(242,184,75,.9);color:#2b1c05}
-@media (max-width:480px){#bottomBar{gap:6px}#bottomBar button{padding:11px 13px;font-size:14px}}
+#bottomBar{flex-wrap:nowrap;max-width:calc(100vw - 16px)}
+#bottomBar button{white-space:nowrap}
+@media (max-width:480px){#bottomBar{gap:5px}#bottomBar button{padding:10px 11px;font-size:13px}}
 #actionMenu{display:none!important;position:absolute;z-index:36;left:50%;bottom:74px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:56vh;overflow:auto;padding:10px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto}
 #actionMenu[hidden]{display:none}
 #actionMenu .rec.active{border-color:var(--accent);background:rgba(242,184,75,.3)}
@@ -68,15 +71,25 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .slot:disabled{opacity:.42;cursor:default}
 .slot.active{border-color:var(--accent);background:rgba(242,184,75,.28)}
 .slot:focus-visible,#helpBtn:focus-visible,#muteBtn:focus-visible,.audio input:focus-visible,.btn:focus-visible,#actBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#actBtn{display:none;position:absolute;right:16px;bottom:92px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(242,184,75,.88);color:#2b1c05;font:700 16px var(--font);pointer-events:auto;touch-action:none}
-#actBtn:active{background:#ffd37a}
+#actBtn{display:none;position:absolute;right:calc(14px + var(--safe-right));bottom:calc(86px + var(--safe-bottom));width:90px;height:90px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(242,184,75,.82);color:#2b1c05;font:700 17px var(--font);pointer-events:auto;touch-action:none;z-index:35;transition:transform .08s,background .08s}
+#actBtn:active{background:#ffd37a;transform:scale(1.12)}
 .touch #actBtn{display:block}
-#jumpBtn{display:none;position:absolute;right:104px;bottom:92px;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(90,160,90,.88);color:#fff;font:700 15px var(--font);pointer-events:auto;touch-action:none}
+#jumpBtn{display:none;position:absolute;right:calc(116px + var(--safe-right));bottom:calc(82px + var(--safe-bottom));width:66px;height:66px;z-index:35;transition:transform .08s;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(90,160,90,.88);color:#fff;font:700 15px var(--font);pointer-events:auto;touch-action:none}
 .touch #jumpBtn{display:block}
 #blkBtn,#crouchBtn,#eatBtn{display:none;position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);color:#fff;font:700 14px var(--font);pointer-events:auto;touch-action:none;z-index:35}
-#blkBtn{right:16px;bottom:182px;width:68px;height:68px;background:rgba(70,110,180,.88)}
-#crouchBtn{right:104px;bottom:172px;width:56px;height:56px;background:rgba(90,80,120,.88)}
-#eatBtn{right:176px;bottom:92px;width:56px;height:56px;background:rgba(180,110,60,.88)}
+#blkBtn{right:calc(22px + var(--safe-right));bottom:calc(190px + var(--safe-bottom));width:72px;height:72px;background:rgba(70,110,180,.82)}
+#crouchBtn{right:calc(108px + var(--safe-right));bottom:calc(168px + var(--safe-bottom));width:58px;height:58px;background:rgba(90,80,120,.82)}
+#eatBtn{right:calc(196px + var(--safe-right));bottom:calc(164px + var(--safe-bottom));width:58px;height:58px;background:rgba(180,110,60,.82)}
+#blkBtn,#crouchBtn,#eatBtn,#jumpBtn{opacity:.94;transition:transform .08s,background .08s}
+#blkBtn:active,#crouchBtn:active,#eatBtn:active,#jumpBtn:active{transform:scale(1.14);filter:brightness(1.25)}
+#combatTag{bottom:calc(76px + var(--safe-bottom))!important}
+@media (max-height:500px){
+  #actBtn{width:76px;height:76px;bottom:calc(72px + var(--safe-bottom))}
+  #blkBtn{width:62px;height:62px;bottom:calc(158px + var(--safe-bottom))}
+  #jumpBtn{width:58px;height:58px;right:calc(100px + var(--safe-right));bottom:calc(70px + var(--safe-bottom))}
+  #crouchBtn{width:50px;height:50px;right:calc(92px + var(--safe-right));bottom:calc(140px + var(--safe-bottom))}
+  #eatBtn{width:50px;height:50px;right:calc(166px + var(--safe-right));bottom:calc(76px + var(--safe-bottom))}
+}
 #crouchBtn.on{background:#ffd37a;color:#2b1c05}
 .touch #blkBtn,.touch #crouchBtn,.touch #eatBtn{display:block}
 #invMenu{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,10,7,.55);padding:14px;box-sizing:border-box}
@@ -213,7 +226,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(船只水域版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(手机手感版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -360,7 +373,7 @@ function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
-let crouching=false,touchCrouch=false,btnDestroy=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
+let crouching=false,touchCrouch=false,btnDestroy=false,touchTarget=null,destroyTarget=null,placeTarget=null,lockTarget=null,tapInfo=null,longHintShown=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
 
 function objAt(x,y){
   if(getB(x,y)===8)return 0;
@@ -618,11 +631,12 @@ function respawn(showToast=true){
   save();
   if(showToast)toast('你已重生:物资清零,生命和饱食回满'+(Object.values(S.st).some(st=>st.t==='bed')?',在床边醒来':',出生在同一张地图的随机位置'));
 }
+function syncBlkLabel(){const b=$('blkBtn');if(b)b.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';}
 function setMouseMode(destroy){
   if(!running||S.dead>0)return;
   destroyMode=destroy;
-  toast(destroy?'右键:破坏(按住拆方块)':'右键:放置'+PLACE_DEFS[selBlock].name);
-  SFX.ui();updateHud();
+  toast(isTouch?(destroy?'破坏模式:点按/按住格子拆方块':'放置模式:点按格子放'+PLACE_DEFS[selBlock].name):(destroy?'右键:破坏(按住拆方块)':'右键:放置'+PLACE_DEFS[selBlock].name));
+  syncBlkLabel();SFX.ui();updateHud();
 }
 function toggleDestroyMode(){setMouseMode(!destroyMode);}
 function tryJump(){
@@ -684,11 +698,11 @@ function toggleInvMenu(){
   if(invOpen){closeCraftPanel();renderInvMenu();}
   SFX.ui();
 }
-function destroyAct(){
-  let tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
+function destroyAct(etx,ety){
+  let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
   // Right button only handles placed blocks/structures (and ground blocks).
   // Trees, rocks, ores and fruit are left-button collecting only.
-  {
+  if(etx===undefined){
     const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
     let bestD=1.35,bx=null,by=null;
     for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
@@ -935,7 +949,9 @@ function killMonster(e){
   else if(e.kind==='vine'){S.inv.string=(S.inv.string||0)+2;floatText(e.x,e.y-.8,'+2 蛛丝(藤蔓)','#a8f0c0');}
   slimes.splice(i,1);updateHud();save();
 }
+function vibrate(ms){try{if(isTouch&&navigator.vibrate)navigator.vibrate(ms);}catch(_){}}
 function damageMonster(e,dmg){
+  vibrate(15);
   const ens=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].filter(Boolean);
   for(const en of ens)if(en.id==='sharp')dmg+=2*(en.lv||1);
   e.hp-=dmg;e.aggro=true;e.returning=false;
@@ -974,9 +990,13 @@ function shootWeapon(){
 }
 function act(){
   if(S.dead>0||S.cd>0)return;
-  if(isTouch){ // aim assist: face nearest monster/resource within 3 tiles
-    let bd=3,bt=null;
-    for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+  if(isTouch){ // lock-on: keep facing locked monster, else nearest
+    const ranged=S.weapon==='bow'||S.weapon==='gun'||S.weapon==='staff';
+    const range=ranged?13:3.4;
+    if(lockTarget&&(!slimes.includes(lockTarget)||lockTarget.hp<=0||Math.hypot(lockTarget.x-S.px,lockTarget.y-S.py)>range))lockTarget=null;
+    let bd=range,bt=lockTarget;
+    if(!bt)for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+    if(bt)lockTarget=bt;
     if(!bt)for(let y=Math.floor(S.py-3);y<=S.py+3;y++)for(let x=Math.floor(S.px-3);x<=S.px+3;x++){
       const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7))continue;
       const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bt={x:x+.5,y:y+.5};}
@@ -1063,7 +1083,7 @@ function cellFreeForPlace(tx,ty,allowStack){
   return null;
 }
 function place(type){
-  const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return false;}
   const hp=type==='wall'?30:type==='stoneWall'?80:undefined;
@@ -1088,9 +1108,13 @@ function eatBest(){
   else if(S.inv.berry>=1)craft(5);
   else toast('没有食物了,去摘浆果或打猎吧');
 }
-function placeSelected(){
-  if(combatState){toast('⚔️ 战斗状态中不能放置,左键攻击右键格挡');return;}
+function placeSelected(etx,ety){
+  if(combatState){toast(isTouch?'⚔️ 战斗状态中不能放置,攻击按钮打怪、方块按钮格挡':'⚔️ 战斗状态中不能放置,左键攻击右键格挡');return;}
   if(S.dead>0||!running||invOpen)return;
+  if(etx!==undefined){placeTarget={x:etx,y:ety};try{placeSelectedInner();}finally{placeTarget=null;}return;}
+  placeSelectedInner();
+}
+function placeSelectedInner(){
   if(BLOCKS[selBlock])placeBlock();
   else if(selBlock==='fire')craft(1);
   else if(selBlock==='wall')craft(2);
@@ -1106,7 +1130,7 @@ function placeSelected(){
 }
 function placeBlock(){
   if(S.dead>0||!running||invOpen)return;
-  const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   if((S.inv[selBlock]||0)<1){toast('没有'+BLOCKS[selBlock].name+',破坏地面或制作获得,按 V 切换');return;}
   const st=S.st[k];
   const err=cellFreeForPlace(tx,ty,!!(st&&st.t==='block'));
@@ -1125,7 +1149,7 @@ function placeStation(type){
   const names={table:'制作台',furnace:'熔炉',bed:'床',blast:'高炉',ench:'附魔台',shelf:'书架',torch:'火把'};
   const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf',torch:'torch'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+',先在制作面板里做一个');return;}
-  const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return;}
   S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:type==='torch'?5:20};
@@ -1626,17 +1650,44 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{K[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;});
+function screenToTile(clientX,clientY){
+  const r=app.getBoundingClientRect(),sx=clientX-r.left,sy=clientY-r.top;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+  let best=null,bd=1e9;
+  for(let y=Math.floor(S.py)-5;y<=S.py+5;y++)for(let x=Math.floor(S.px)-5;x<=S.px+5;x++){
+    const cx=W/2+((x+.5-S.px)-(y+.5-S.py))*IW;
+    const cy=H/2+((x+.5-S.px)+(y+.5-S.py))*IH-groundHAt(x,y)*HS;
+    const d=Math.hypot(cx-sx,(cy-sy)*1.6);
+    if(d<bd){bd=d;best={x,y};}
+  }
+  return best;
+}
+function faceTile(tx,ty){const dx=tx+.5-S.px,dy=ty+.5-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
+function tapTileAction(tx,ty,phase){
+  const dist=Math.hypot(tx+.5-S.px,ty+.5-S.py);
+  faceTile(tx,ty);
+  touchTarget={x:tx,y:ty,t:performance.now()};
+  if(combatState||dist>3.4)return;
+  if(destroyMode){
+    if(phase==='down'){destroyTarget={x:tx,y:ty};btnDestroy=true;vibrate(8);}
+  }else if(phase==='up'){
+    placeSelected(tx,ty);vibrate(10);
+  }
+}
 cv.addEventListener('pointerdown',e=>{
   if(!running)return;
   if(e.pointerType==='touch'){
     isTouch=true;app.classList.add('touch');
     const rr=app.getBoundingClientRect();
-    if(e.clientX-rr.left>rr.width*.55){ // right side tap: aim facing
-      const dx=e.clientX-rr.left-W/2,dy=e.clientY-rr.top-H/2,d=Math.hypot(dx,dy);
-      if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
+    if(joyId!==null){tryJump();return;} // second finger: jump
+    if(e.clientX-rr.left>rr.width*.45){ // right side: tap tile to place/destroy
+      const tile=screenToTile(e.clientX,e.clientY);
+      tapInfo={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),tile};
+      if(tile)tapTileAction(tile.x,tile.y,'down');
+      try{cv.setPointerCapture(e.pointerId);}catch(_){}
       return;
     }
-    if(joyId!==null)return;
+    tapInfo={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),tile:screenToTile(e.clientX,e.clientY),joy:true};
     joyId=e.pointerId;
     const r=app.getBoundingClientRect();
     joyO={x:e.clientX,y:e.clientY};
@@ -1662,14 +1713,32 @@ cv.addEventListener('pointermove',e=>{
     if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
     return;
   }
+  if(tapInfo&&e.pointerId===tapInfo.id&&!tapInfo.joy){
+    const tile=screenToTile(e.clientX,e.clientY);
+    if(tile){tapInfo.tile=tile;faceTile(tile.x,tile.y);touchTarget={x:tile.x,y:tile.y,t:performance.now()};
+      if(destroyMode&&btnDestroy&&Math.hypot(tile.x+.5-S.px,tile.y+.5-S.py)<=3.4)destroyTarget={x:tile.x,y:tile.y};}
+    return;
+  }
   if(e.pointerId!==joyId||!joyO)return;
-  const dx=e.clientX-joyO.x,dy=e.clientY-joyO.y,d=Math.hypot(dx,dy),max=48;
+  let dx=e.clientX-joyO.x,dy=e.clientY-joyO.y,d=Math.hypot(dx,dy);const max=48;
+  if(d>max){ // floating base follows finger
+    joyO.x+=dx/d*(d-max);joyO.y+=dy/d*(d-max);
+    const r=app.getBoundingClientRect(),sb=$('stickBase');
+    sb.style.left=(joyO.x-r.left)+'px';sb.style.top=(joyO.y-r.top)+'px';
+    dx=e.clientX-joyO.x;dy=e.clientY-joyO.y;d=Math.hypot(dx,dy);
+  }
   const m=Math.min(1,d/max);
-  joy.x=d>6?dx/d*m:0;joy.y=d>6?dy/d*m:0;
+  joy.x=d>3?dx/d*m:0;joy.y=d>3?dy/d*m:0;
   const k=Math.min(d,max)/(d||1);
   $('stickKnob').style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';
 });
 function endPtr(e){
+  if(tapInfo&&e.pointerId===tapInfo.id){
+    const quick=performance.now()-tapInfo.t<350&&Math.hypot(e.clientX-tapInfo.x,e.clientY-tapInfo.y)<16;
+    if(quick&&tapInfo.tile&&e.type==='pointerup')tapTileAction(tapInfo.tile.x,tapInfo.tile.y,'up');
+    if(!tapInfo.joy){btnDestroy=false;destroyTarget=null;}
+    tapInfo=null;
+  }
   if(e.pointerId===joyId){joyId=null;joyO=null;joy.x=joy.y=0;$('stickBase').style.display='none';}
   else if(e.pointerType!=='touch'){rightAct=false;leftAct=false;}
 }
@@ -1683,10 +1752,13 @@ cv.addEventListener('wheel',e=>{
   selectPlace(PLACE_KINDS[(i+(e.deltaY>0?1:-1)+PLACE_KINDS.length)%PLACE_KINDS.length]);
 },{passive:false});
 const actBtn=$('actBtn');
-let actPressT=0;
-actBtn.addEventListener('pointerdown',e=>{e.preventDefault();btnAct=true;act();actPressT=setTimeout(()=>{cycleWeapon();},650);try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
-actBtn.addEventListener('pointerup',()=>{btnAct=false;clearTimeout(actPressT);});
-actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
+let actPressT=0,actPressT2=0;
+actBtn.addEventListener('pointerdown',e=>{e.preventDefault();btnAct=true;act();
+  actPressT=setTimeout(()=>{if(!longHintShown){longHintShown=true;toast('长按攻击按钮切换武器');}},380);
+  actPressT2=setTimeout(()=>{cycleWeapon();vibrate(25);},800);
+  try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
+actBtn.addEventListener('pointerup',()=>{btnAct=false;clearTimeout(actPressT);clearTimeout(actPressT2);});
+actBtn.addEventListener('pointercancel',()=>{btnAct=false;clearTimeout(actPressT);clearTimeout(actPressT2);});
 const blkBtn=$('blkBtn');
 blkBtn.addEventListener('pointerdown',e=>{e.preventDefault();try{blkBtn.setPointerCapture(e.pointerId);}catch(_){}
   if(combatState){rightAct=true;blkBtn.textContent='🛡️格挡';}
@@ -1781,6 +1853,7 @@ function update(dt){
   crouching=!!(K.ControlLeft||K.ControlRight)||touchCrouch;
   const sprint=((K.ShiftLeft||K.ShiftRight)&&mag>.1||Math.hypot(joy.x,joy.y)>.92)&&!crouching;
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
+  if(isTouch&&btnAct&&lockTarget&&slimes.includes(lockTarget)){const dx=lockTarget.x-S.px,dy=lockTarget.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
   const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
   if(S.slowT>0)S.slowT-=dt;
   const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
@@ -1843,7 +1916,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5,true)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;destroyAct();}
+  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.18;if(destroyTarget)destroyAct(destroyTarget.x,destroyTarget.y);else destroyAct();}
   else if(K.KeyJ||K.KeyF||leftAct||btnAct)act();
 
   for(const key in S.st){
@@ -2647,12 +2720,35 @@ function render(t){
       }
     }
   }
-  /* target tile */
+  /* target tile + mobile ghost preview */
   if(running&&S.dead<=0){
-    const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
-    ctx.strokeStyle=destroyMode?'rgba(255,90,70,.9)':'rgba(255,255,255,.3)';
-    ctx.lineWidth=destroyMode?2:1;ctx.setLineDash(destroyMode?[]:[4,4]);
-    diamond(isoX(tx+.5,ty+.5),isoY(tx+.5,ty+.5,groundHAt(tx,ty)),IW,IH);ctx.stroke();ctx.setLineDash([]);
+    const useTap=isTouch&&touchTarget&&(performance.now()-touchTarget.t<4000);
+    const tx=useTap?touchTarget.x:Math.floor(S.px+S.fx*1.05),ty=useTap?touchTarget.y:Math.floor(S.py+S.fy*1.05);
+    const cx=isoX(tx+.5,ty+.5),cy=isoY(tx+.5,ty+.5,groundHAt(tx,ty));
+    if(isTouch&&!combatState&&!destroyMode){
+      const st0=S.st[tx+','+ty];
+      const ok=!cellFreeForPlace(tx,ty,!!(st0&&st0.t==='block'&&BLOCKS[selBlock]));
+      ctx.save();ctx.globalAlpha=.45;
+      if(BLOCKS[selBlock])drawBlock(cx-TS/2,cy-TS*.72,{t:'block',kind:selBlock,lv:st0&&st0.t==='block'?(st0.lv||1)+1:1,x:tx,y:ty},HS);
+      else{ctx.fillStyle=ok?'rgba(90,230,120,.8)':'rgba(240,80,60,.8)';diamond(cx,cy-TS*.18,IW*.8,IH*.8);ctx.fill();}
+      ctx.restore();
+      ctx.strokeStyle=ok?'rgba(90,255,140,.95)':'rgba(255,80,60,.95)';ctx.lineWidth=2.5;
+      diamond(cx,cy,IW,IH);ctx.stroke();
+    }else if(isTouch&&destroyMode&&!combatState){
+      ctx.strokeStyle='rgba(255,70,50,.95)';ctx.lineWidth=2.5;
+      diamond(cx,cy,IW,IH);ctx.stroke();
+      const st0=S.st[tx+','+ty],k0=tx+','+ty;
+      let frac=0;
+      if(st0&&st0.hp!==undefined){const mh=st0.t==='wall'?30:st0.t==='stoneWall'?80:st0.t==='block'?BLOCKS[st0.kind].hp:40;frac=1-Math.max(0,st0.hp)/mh;}
+      else if(hits[k0]!==undefined)frac=.5;else if(hits['g:'+k0]!==undefined)frac=.5;
+      if(frac>0){ctx.strokeStyle='rgba(20,10,5,.85)';ctx.lineWidth=1.6;
+        const n=2+Math.round(frac*4);
+        for(let i=0;i<n;i++){const a=i*2.4+tx;ctx.beginPath();ctx.moveTo(cx,cy-TS*.15);ctx.lineTo(cx+Math.cos(a)*IW*.75,cy-TS*.15+Math.sin(a)*IH*.9);ctx.stroke();}}
+    }else{
+      ctx.strokeStyle=destroyMode?'rgba(255,90,70,.9)':'rgba(255,255,255,.3)';
+      ctx.lineWidth=destroyMode?2:1;ctx.setLineDash(destroyMode?[]:[4,4]);
+      diamond(cx,cy,IW,IH);ctx.stroke();ctx.setLineDash([]);
+    }
   }
   /* everything standing on tiles, sorted by x+y */
   const ents=[];
