@@ -54,7 +54,10 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #toast{left:50%;top:26%;transform:translate(-50%,0);padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1}
 #hotbar{display:none}
-#actionBtn{position:absolute;z-index:35;left:50%;bottom:16px;transform:translateX(-50%);pointer-events:auto;padding:12px 26px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(242,184,75,.92);color:#2b1c05;font:700 16px var(--font);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#bottomBar{position:absolute;z-index:35;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#bottomBar button{padding:12px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(20,32,24,.85);color:var(--fg);font:700 15px var(--font);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+#bottomBar button.active{border-color:var(--accent);background:rgba(242,184,75,.9);color:#2b1c05}
+@media (max-width:480px){#bottomBar{gap:6px}#bottomBar button{padding:11px 13px;font-size:14px}}
 #actionMenu{position:absolute;z-index:36;left:50%;bottom:74px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:56vh;overflow:auto;padding:10px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto}
 #actionMenu[hidden]{display:none}
 #actionMenu .rec.active{border-color:var(--accent);background:rgba(242,184,75,.3)}
@@ -149,7 +152,12 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <button id="actBtn" type="button">行动</button>
   <button id="jumpBtn" type="button">跳</button>
 
-  <button id="actionBtn" type="button">🧰 操作</button>
+  <div id="bottomBar">
+    <button id="menuPlace" type="button">🧱 放置</button>
+    <button id="menuDestroy" type="button" aria-pressed="false">⛏️ 破坏</button>
+    <button id="menuCraft" type="button">🛠️ 制作</button>
+    <button id="menuBag" type="button">🎒 背包</button>
+  </div>
   <div id="actionMenu" class="hud panel" hidden></div>
 
   <div id="invMenu" hidden>
@@ -176,7 +184,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>空格</dt><dd>跳跃,可以跳上高一格的地形、跳过木墙</dd>
         <dt>J / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
         <dt>E</dt><dd>打开背包菜单,看物品、工具和制作配方</dd>
-        <dt>🧰 操作按钮</dt><dd>底部只有一个操作按钮,点开里面有建造、吃东西、制作、破坏、放方块等全部功能(快捷键 1–6/C/X/B/V 仍可用)</dd>
+        <dt>底部四个按钮</dt><dd>放置(营火/墙/TNT/方块/制作台/熔炉/床)、破坏、制作、背包;吃东西在背包里点食物(快捷键仍可用)</dd>
         <dt>R</dt><dd>在床边睡觉:夜里睡到天亮并回满生命,床会成为重生点</dd>
         <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
         <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按 J/点击即可破坏,破坏地面会掉落对应方块</dd>
@@ -186,7 +194,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
         <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击;绿色按钮跳跃,右上角 🎒 打开背包</dd>
-        <dt>🧰 操作按钮</dt><dd>点开里面有建造、吃东西、制作、破坏、放方块、放制作台/熔炉/床等全部功能</dd>
+        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;吃东西在背包里点食物</dd>
       </dl>
       <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
       <div class="audio">
@@ -471,6 +479,7 @@ function updateHud(){
   renderCraftPanel();
   renderInvMenu();
   if(actionOpen)renderActionMenu();
+  const md=$('menuDestroy');if(md){md.classList.toggle('active',destroyMode);md.setAttribute('aria-pressed',destroyMode?'true':'false');}
 }
 
 /* ---------- actions ---------- */
@@ -782,24 +791,18 @@ function renderActionMenu(){
     ['🧱 木墙','木3',()=>craft(2),S.inv.wood<3],
     ['🪨 石墙','石4',()=>craft(3),S.inv.stone<4],
     ['🧨 TNT','木3 石5',()=>craft(4),!(S.inv.wood>=3&&S.inv.stone>=5)],
-    ['🫐 吃浆果','+14饱食',()=>craft(5),S.inv.berry<1],
-    ['🍖 吃鹿肉','+40饱食',()=>craft(6),S.inv.meat<1],
-    ['🍎 吃苹果','+25饱食',()=>{if(S.inv.apple>=1&&S.food<98){S.inv.apple--;S.food=Math.min(100,S.food+25);S.hp=Math.min(100,S.hp+4);SFX.eat();updateHud();save();}},S.inv.apple<1],
-    ['🛠️ 制作面板','C',()=>toggleCraftPanel(),false],
-    [(destroyMode?'⛏️ 破坏:开':'⛏️ 破坏:关'),'X',()=>{toggleDestroyMode();renderActionMenu();},false,destroyMode],
     ['🧱 放'+BLOCKS[selBlock].name,'B ×'+(S.inv[selBlock]||0),()=>placeBlock(),(S.inv[selBlock]||0)<1],
     ['🔄 切换方块','V',()=>{cycleBlock();renderActionMenu();},false],
     ['🛠️ 放制作台','×'+(S.inv.craftTable||0),()=>placeStation('table'),(S.inv.craftTable||0)<1],
     ['🔥 放熔炉','×'+(S.inv.furnace||0),()=>placeStation('furnace'),(S.inv.furnace||0)<1],
     ['🛏️ 放床','×'+(S.inv.bed||0),()=>placeStation('bed'),(S.inv.bed||0)<1],
-    ['😴 睡觉','R 床边',()=>sleepInBed(),false],
-    ['🎒 背包','E',()=>toggleInvMenu(),false]
+    ['😴 睡觉','R 床边',()=>sleepInBed(),false]
   ];
   for(const [label,sub,fn,disabled,active] of items){
     const b=document.createElement('button');
     b.type='button';b.className='rec'+(active?' active':'');b.disabled=!!disabled;
     b.innerHTML=label+'<small>'+sub+'</small>';
-    b.addEventListener('click',()=>{fn();if(label.indexOf('破坏')<0&&label.indexOf('切换')<0)closeActionMenu();});
+    b.addEventListener('click',()=>{fn();if(label.indexOf('切换')<0)closeActionMenu();});
     menu.appendChild(b);
   }
 }
@@ -1191,7 +1194,10 @@ actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
 $('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
 $('invClose').addEventListener('click',closeInvMenu);
-$('actionBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleActionMenu();});
+$('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();toggleActionMenu();});
+$('menuDestroy').addEventListener('pointerdown',e=>{e.preventDefault();toggleDestroyMode();});
+$('menuCraft').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleCraftPanel();});
+$('menuBag').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleInvMenu();});
 document.querySelectorAll('.slot').forEach(b=>{
   if(b.id==='craftBtn'){
     b.addEventListener('pointerdown',e=>{e.preventDefault();toggleCraftPanel();});
