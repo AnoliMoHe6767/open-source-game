@@ -59,6 +59,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .slot .n{font-size:13px;font-weight:600;margin-top:4px}
 .slot .c{font-size:11px;color:var(--muted);white-space:nowrap}
 .slot:disabled{opacity:.42;cursor:default}
+.slot.active{border-color:var(--accent);background:rgba(242,184,75,.28)}
 .slot:focus-visible,#helpBtn:focus-visible,#muteBtn:focus-visible,.audio input:focus-visible,.btn:focus-visible,#actBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #actBtn{display:none;position:absolute;right:16px;bottom:92px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(242,184,75,.88);color:#2b1c05;font:700 16px var(--font);pointer-events:auto;touch-action:none}
 #actBtn:active{background:#ffd37a}
@@ -116,6 +117,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
     <button class="slot" type="button" data-i="5"><kbd>5</kbd><span class="n">吃浆果</span><span class="c">+14 饱食</span></button>
     <button class="slot" type="button" data-i="6"><kbd>6</kbd><span class="n">吃鹿肉</span><span class="c">+40 饱食</span></button>
     <button class="slot" id="craftBtn" type="button"><kbd>C</kbd><span class="n">制作</span><span class="c">斧镐剑</span></button>
+    <button class="slot" id="destroyBtn" type="button" aria-pressed="false"><kbd>X</kbd><span class="n">破坏</span><span class="c">拆方块</span></button>
   </div>
 
   <div id="craft" class="hud panel" hidden></div>
@@ -125,18 +127,19 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(制作修复版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(破坏系统版)</p>
       <dl class="keys" id="keysPC">
         <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
         <dt>空格 / E / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
         <dt>1 – 6</dt><dd>营火、木墙、石墙、TNT,吃浆果、吃鹿肉</dd>
         <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
+        <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按空格/E/点击即可破坏</dd>
         <dt>M</dt><dd>开关声音</dd>
       </dl>
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
         <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击</dd>
-        <dt>底部按钮</dt><dd>建造、吃东西;最右边的「制作」打开工具面板</dd>
+        <dt>底部按钮</dt><dd>建造、吃东西;「制作」打开工具面板,「破坏」开关破坏模式,再点黄色按钮破坏面前的方块</dd>
       </dl>
       <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
       <div class="audio">
@@ -184,8 +187,8 @@ function fbm(x,y,s){
 }
 let seed=1;
 const chunks=new Map();
-/* 0 deep water,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert */
-const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[78,138,62],[138,141,145],[238,243,247],[217,179,106]];
+/* 0 deep water,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert,8 destroyed dirt */
+const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[78,138,62],[138,141,145],[238,243,247],[217,179,106],[122,90,58]];
 function biomeAt(x,y){
   const e=fbm(x/48,y/48,seed),m=fbm(x/36+300,y/36+300,seed+101);
   if(e<.37)return 0;
@@ -222,15 +225,16 @@ function chunk(cx,cy){
   }
   return c;
 }
-function getB(x,y){return chunk(x>>4,y>>4).b[((y&15)<<4)|(x&15)];}
+function getB(x,y){const t=S.terr&&S.terr[x+','+y];return t!==undefined?t:chunk(x>>4,y>>4).b[((y&15)<<4)|(x&15)];}
 function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
 
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[];
-let running=false,hasSave=false,spawnT=0,saveT=0;
+let running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false;
 
 function objAt(x,y){
+  if(getB(x,y)===8)return 0;
   const o=rawO(x,y);
   if(o===0)return 0;
   const k=x+','+y,d=S.dep[k];
@@ -263,7 +267,7 @@ function nearestFire(x,y,r){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -284,8 +288,9 @@ function findSpawn(){
 function newWorld(){
   seed=(Math.random()*1e9)|0;
   chunks.clear();
-  const sp=findSpawn();
   for(const k in S)delete S[k];
+  S.terr={};
+  const sp=findSpawn();
   Object.assign(S,baseState(seed,sp.x,sp.y));
   hits={};shakes={};slimes=[];deer=[];floats=[];
   rebuildFires();
@@ -298,7 +303,7 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),st:d.st||{},dep:d.dep||{}});
+    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
     for(const k in S)delete S[k];
     Object.assign(S,b);
     hits={};shakes={};slimes=[];deer=[];floats=[];
@@ -310,7 +315,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,st:S.st,dep:S.dep}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,st:S.st,dep:S.dep,terr:S.terr}));
   }catch(e){}
 }
 
@@ -359,6 +364,7 @@ function updateHud(){
   sl[4].disabled=!(i.berry>=1);
   sl[5].disabled=!(i.meat>=1);
   if(sl[6])sl[6].disabled=false;
+  if(sl[7]){sl[7].disabled=false;sl[7].classList.toggle('active',destroyMode);sl[7].setAttribute('aria-pressed',destroyMode?'true':'false');}
   renderCraftPanel();
 }
 
@@ -427,9 +433,62 @@ function respawn(showToast=true){
   save();
   if(showToast)toast('你已重生:物资清零,生命和饱食回满,出生在同一张地图的随机位置');
 }
+function toggleDestroyMode(){
+  if(!running||S.dead>0)return;
+  destroyMode=!destroyMode;
+  toast(destroyMode?'破坏模式已开启:面对要拆的方块,按空格/E/点击破坏':'破坏模式已关闭');
+  SFX.ui();updateHud();
+}
+function destroyAct(){
+  const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword);
+  const st=S.st[k];
+  if(st){
+    const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:10;
+    st.hp=(st.hp===undefined?maxHp:st.hp)-(10+bestTool*10);
+    shakes[k]=.22;SFX.wall();
+    if(st.hp>0){floatText(tx+.5,ty,'耐久 '+Math.max(0,st.hp),'#ffd0c8');return;}
+    delete S.st[k];rebuildFires();
+    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头']}[st.t];
+    if(refund){S.inv[refund[0]]+=refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
+    else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
+    updateHud();save();return;
+  }
+  const o=objAt(tx,ty);
+  if(o){
+    if(o===6&&S.tools.pick<1){toast('铁矿需要石镐才能破坏');return;}
+    const max=o===1?3:o===2?4:o===6?5:1;
+    const dmg=o===1?1+S.tools.axe:(o===2||o===6)?1+S.tools.pick:1;
+    const left=(hits[k]===undefined?max:hits[k])-dmg;
+    hits[k]=left;shakes[k]=.22;
+    if(left>0){(o===1?SFX.chop:SFX.rock)();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
+    delete hits[k];S.dep[k]=S.time+1e9;
+    const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['iron',1,'铁']}[o];
+    if(drop){S.inv[drop[0]]+=drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
+    else floatText(tx+.5,ty,'破坏了','#ffd9a0');
+    (o===1?SFX.treeFall:SFX.rockBreak)();
+    updateHud();save();return;
+  }
+  const b=getB(tx,ty);
+  if(b<2){toast('水不能破坏');return;}
+  if(b===8){toast('这里已经是空地了');return;}
+  const gk='g:'+k;
+  const gmax=(b===5||b===6)?3:1;
+  const gdmg=(b===5||b===6)?1+S.tools.pick:1;
+  const gleft=(hits[gk]===undefined?gmax:hits[gk])-gdmg;
+  hits[gk]=gleft;shakes[k]=.22;
+  if(gleft>0){SFX.rock();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
+  delete hits[gk];
+  S.terr[k]=8;
+  SFX.rockBreak();
+  if((b===3||b===4)&&Math.random()<.25){S.inv.berry+=1;floatText(tx+.5,ty,'草地破坏了 +1 浆果','#ffb3c1');}
+  else floatText(tx+.5,ty,'方块破坏了','#ffd9a0');
+  updateHud();save();
+}
 function act(){
   if(S.dead>0||S.cd>0)return;
   S.cd=.32;S.swing=.18;
+  if(destroyMode){destroyAct();return;}
   let best=null,bd=1.9;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
   for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}
@@ -796,6 +855,7 @@ window.addEventListener('keydown',e=>{
   K[e.code]=true;
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
   if(e.code==='KeyC'&&!e.repeat)toggleCraftPanel();
+  if(e.code==='KeyX'&&!e.repeat)toggleDestroyMode();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   const m=/^(Digit|Numpad)([1-6])$/.exec(e.code);
   if(m&&!e.repeat)craft(+m[2]);
@@ -840,6 +900,8 @@ actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
 document.querySelectorAll('.slot').forEach(b=>{
   if(b.id==='craftBtn'){
     b.addEventListener('pointerdown',e=>{e.preventDefault();toggleCraftPanel();});
+  }else if(b.id==='destroyBtn'){
+    b.addEventListener('pointerdown',e=>{e.preventDefault();toggleDestroyMode();});
   }else{
     b.addEventListener('click',()=>craft(+b.dataset.i));
   }
@@ -1115,6 +1177,10 @@ function render(t){
       }else if((b===3||b===4)&&hash(x,y,seed+13)<.25){
         ctx.fillStyle='rgba(30,70,25,.35)';
         ctx.fillRect(sx+TS*.3,sy+TS*.6,2,TS*.14);ctx.fillRect(sx+TS*.36,sy+TS*.64,2,TS*.1);
+      }else if(b===8){
+        ctx.strokeStyle='rgba(60,40,22,.55)';ctx.lineWidth=2;ctx.beginPath();
+        ctx.moveTo(sx+TS*.2,sy+TS*.3);ctx.lineTo(sx+TS*.45,sy+TS*.55);ctx.lineTo(sx+TS*.35,sy+TS*.8);
+        ctx.moveTo(sx+TS*.7,sy+TS*.25);ctx.lineTo(sx+TS*.6,sy+TS*.6);ctx.stroke();
       }else if(b===7&&hash(x,y,seed+14)<.2){
         ctx.fillStyle='rgba(160,120,50,.3)';ctx.fillRect(sx+TS*.2,sy+TS*.5,TS*.25,2);
       }
@@ -1123,7 +1189,7 @@ function render(t){
   /* target tile */
   if(running&&S.dead<=0){
     const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
-    ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.strokeStyle=destroyMode?'rgba(255,90,70,.85)':'rgba(255,255,255,.22)';ctx.lineWidth=destroyMode?2:1;ctx.setLineDash(destroyMode?[]:[4,4]);
     ctx.strokeRect(tx*TS+ox+.5,ty*TS+oy+.5,TS-1,TS-1);ctx.setLineDash([]);
   }
   /* entities */
@@ -1221,7 +1287,7 @@ const intro=$('intro'),startBtn=$('startBtn'),newBtn=$('newBtn');
 let armTimer=0,armed=false;
 function resetArm(){armed=false;newBtn.textContent='新建世界';}
 function openMenu(){
-  closeCraftPanel();
+  closeCraftPanel();destroyMode=false;
   SFX.ui();audioMenu(true);AU.tension=false;
   running=false;joy.x=joy.y=0;joyId=null;$('stickBase').style.display='none';
   for(const k in K)K[k]=false;pointerAct=false;btnAct=false;
