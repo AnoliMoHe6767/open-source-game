@@ -213,7 +213,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(火把照明版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(船只水域版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -222,7 +222,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>1–0 / - = \</dt><dd>选要放的东西:1木板 2草方块 3泥土 4沙子 5石砖 6玻璃 7营火 8木墙 9石墙 0TNT -制作台 =熔炉 \床</dd>
         <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
         <dt>E / C</dt><dd>E 背包(点方块选中、点食物吃),C 制作面板</dd>
-        <dt>Q / R / Z</dt><dd>Q 吃最好的食物,R 在床边睡觉/设重生点,Z 切换武器(近战/弓/长矛/枪/法杖)</dd>
+        <dt>Q / R / Z / G / T</dt><dd>Q 吃食物,R 床边睡觉,Z 切换武器,G 放船/上下船,T 钢铁船船舱储物</dd>
         <dt>H / P / Esc</dt><dd>打开菜单看按键/暂停;M 开关声音</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个</dd>
       </dl>
@@ -424,7 +424,7 @@ function nearestFire(x,y,r,onlyCamp){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0},tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0},tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -460,7 +460,7 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
+    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
     for(const k in S)delete S[k];
     Object.assign(S,b);
     hits={};shakes={};slimes=[];deer=[];floats=[];arrows=[];
@@ -472,7 +472,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,st:S.st,dep:S.dep,terr:S.terr}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,st:S.st,dep:S.dep,terr:S.terr}));
   }catch(e){}
 }
 
@@ -501,7 +501,7 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
@@ -512,7 +512,7 @@ function updateHud(){
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
   $('inv').innerHTML=INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join('');
-  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)';
+  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'');
   const i=S.inv,sl=document.querySelectorAll('.slot');
   sl[0].disabled=!(i.wood>=5&&i.stone>=3);
   sl[1].disabled=!(i.wood>=3);
@@ -548,6 +548,7 @@ function hurtPlayer(n,quiet){
 function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
   Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,torch:0});
+  S.onBoat=false;const bp=document.getElementById('boatPanel');if(bp)bp.remove();
   S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0};S.ench={weapon:null,armor:null};
 }
 function validRespawnTile(x,y){
@@ -628,9 +629,9 @@ function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
 }
-const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️'};
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
-const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'放下后站在旁边附魔,周围摆书架提升等级',bookshelf:'摆在附魔台周围提升附魔等级',torch:'木棍+煤炭制作,选中后放置,照明驱怪'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'放下后站在旁边附魔,周围摆书架提升等级',bookshelf:'摆在附魔台周围提升附魔等级',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船'};
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
@@ -650,7 +651,9 @@ function renderInvMenu(){
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
       const hint=$('invHint');if(hint)hint.textContent=n+':'+(INV_DESC[k]||'');
-      if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
+      if(k==='woodBoat'){launchBoat('wood');}
+      else if(k==='steelBoat'){launchBoat('steel');}
+      else if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
       else if(k==='apple'||k==='berry'||k==='meat'){
         if(S.inv[k]<1){toast('没有'+n);return;}
         if(S.food>=98){toast('已经很饱了');return;}
@@ -752,6 +755,143 @@ function destroyAct(){
   if((b===3||b===4)&&Math.random()<.2){S.inv.berry+=1;floatText(tx+.5,ty-.6,'+1 浆果','#ffb3c1');}
   updateHud();save();
 }
+/* ---------- boats & water monsters ---------- */
+function launchBoat(type){
+  if(S.boat&&Math.hypot(S.boat.x-S.px,S.boat.y-S.py)<3){toast('附近已经有一艘船了,按 G 上船');return;}
+  // find water tile near player
+  let best=null,bd=9;
+  for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
+    if(getB(x,y)>=2)continue;
+    const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;best={x:x+.5,y:y+.5};}
+  }
+  if(!best){toast('要站在水边才能下水放船');return;}
+  const item=type==='steel'?'steelBoat':'woodBoat';
+  if((S.inv[item]||0)<1){toast('没有船,先在制作面板里做');return;}
+  S.inv[item]--;
+  S.boat={type,x:best.x,y:best.y,hp:type==='steel'?200:60,vx:0,vy:0,storage:{}};
+  toast((type==='steel'?'🚢 钢铁船':'🛶 木船')+'下水了,按 G 上船');
+  SFX.wall();updateHud();save();
+}
+function toggleBoat(){
+  if(!running||S.dead>0)return;
+  if(S.onBoat){
+    // disembark to nearest land/shallow tile
+    let best=null,bd=9;
+    for(let y=Math.floor(S.py)-2;y<=S.py+2;y++)for(let x=Math.floor(S.px)-2;x<=S.px+2;x++){
+      const b=getB(x,y);if(b<1)continue;
+      const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;best={x:x+.5,y:y+.5};}
+    }
+    if(!best){toast('周围没有岸,先把船开到岸边再下船');return;}
+    S.onBoat=false;S.px=best.x;S.py=best.y;S.pz=0;
+    toast('下船了,船停在水边(按 G 再上船)');
+  }else if(S.boat&&Math.hypot(S.boat.x-S.px,S.boat.y-S.py)<2.6){
+    S.onBoat=true;S.px=S.boat.x;S.py=S.boat.y;S.pz=0;
+    toast(S.boat.type==='steel'?'🚢 上船!WASD航行,Shift加速,T打开船舱储物,G下船':'🛶 上船!WASD航行,G靠岸下船');
+  }else{
+    // try launch from inventory
+    if((S.inv.steelBoat||0)>0)launchBoat('steel');
+    else if((S.inv.woodBoat||0)>0)launchBoat('wood');
+    else toast('附近没有船,先制作木船/钢铁船,站在水边按 G 放船');
+  }
+  SFX.ui();updateHud();save();
+}
+function boatStorage(){
+  if(!S.onBoat||!S.boat||S.boat.type!=='steel'){toast('只有钢铁船有储物船舱,在船上按 T 打开');return;}
+  let panel=document.getElementById('boatPanel');
+  if(panel){panel.remove();return;}
+  panel=document.createElement('div');panel.id='boatPanel';
+  panel.style.cssText='position:absolute;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));max-height:70vh;overflow:auto;background:linear-gradient(160deg,#f4e8c8,#e8d5a8);color:#4a3520;border:3px solid #8a6844;border-radius:12px;padding:16px;font-family:serif;box-shadow:0 12px 40px rgba(0,0,0,.5)';
+  const render=()=>{
+    const st=S.boat.storage||{};
+    let h='<div style="font-weight:700;font-size:17px;text-align:center">📖 船舱储物</div><p style="text-align:center;font-size:12px">点物品存入/取出 · 按 T 关闭</p>';
+    h+='<div style="font-weight:700;margin-top:8px">船舱里:</div>';
+    const stored=Object.entries(st).filter(([,n])=>n>0);
+    h+=stored.length?stored.map(([k,n])=>'<button data-take="'+k+'" style="margin:3px;padding:7px 10px;border-radius:8px;border:1px solid #8a6844;background:#fff8e6;cursor:pointer">'+(ITEM_ICONS[k]||'')+' '+k+' ×'+n+' 取出</button>').join(''):'<span style="font-size:13px">空的</span>';
+    h+='<div style="font-weight:700;margin-top:10px">背包里(点存入):</div>';
+    h+=INV_NAMES.filter(([k])=>(S.inv[k]||0)>0).map(([k,n])=>'<button data-put="'+k+'" style="margin:3px;padding:7px 10px;border-radius:8px;border:1px solid #8a6844;background:#fff8e6;cursor:pointer">'+(ITEM_ICONS[k]||'')+' '+n+' ×'+S.inv[k]+'</button>').join('')||'<span style="font-size:13px">空的</span>';
+    panel.innerHTML=h;
+    panel.querySelectorAll('[data-put]').forEach(b=>b.onclick=()=>{const k=b.dataset.put;const n=S.inv[k];S.inv[k]=0;S.boat.storage[k]=(S.boat.storage[k]||0)+n;render();updateHud();save();});
+    panel.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{const k=b.dataset.take;const n=S.boat.storage[k];S.boat.storage[k]=0;S.inv[k]=(S.inv[k]||0)+n;render();updateHud();save();});
+  };
+  render();
+  document.getElementById('app').appendChild(panel);
+}
+function drawBoat(sx,sy,t){
+  if(!S.boat)return;
+  const steel=S.boat.type==='steel';
+  const bobY=Math.sin(t*2.2)*TS*.03;
+  // wake
+  const spd=Math.hypot(S.boat.vx||0,S.boat.vy||0);
+  if(spd>.5){
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;
+    for(let i=1;i<=3;i++){
+      ctx.beginPath();ctx.ellipse(sx-(S.boat.vx)*i*TS*.16,sy-(S.boat.vy)*i*TS*.08+TS*.18,TS*(.3+i*.22),TS*(.1+i*.07),0,0,6.283);ctx.stroke();
+    }
+  }
+  ell(sx,sy+TS*.22,TS*(steel?.85:.68),TS*.2,'rgba(0,40,70,.35)');
+  const dirx=(S.boat.vx||S.fx)>=0?1:-1;
+  const hull=steel?'#5d6a78':'#8a5a34',hullD=steel?'#424e5a':'#6e4525',hullL=steel?'#7d8b9a':'#a9743f';
+  const L=steel?1.15:.92;
+  poly([[sx-TS*L,sy-TS*.12+bobY],[sx+TS*L,sy-TS*.12+bobY],[sx+TS*L*.72,sy+TS*.26+bobY],[sx-TS*L*.72,sy+TS*.26+bobY]],hull);
+  poly([[sx-TS*L,sy-TS*.12+bobY],[sx,sy-TS*.2+bobY],[sx,sy+TS*.3+bobY],[sx-TS*L*.72,sy+TS*.26+bobY]],hullD);
+  poly([[sx-TS*L,sy-TS*.12+bobY],[sx+TS*L,sy-TS*.12+bobY],[sx+TS*L*.8,sy-TS*.24+bobY],[sx-TS*L*.8,sy-TS*.24+bobY]],hullL);
+  poly([[sx-TS*L*.8,sy-TS*.24+bobY],[sx+TS*L*.8,sy-TS*.24+bobY],[sx+TS*L*.62,sy-TS*.1+bobY],[sx-TS*L*.62,sy-TS*.1+bobY]],steel?'#98a5b2':'#c49a5e');
+  if(steel){
+    // cabin + chimney + crate
+    poly([[sx-TS*.42,sy-TS*.2+bobY],[sx+TS*.05,sy-TS*.2+bobY],[sx+TS*.05,sy-TS*.62+bobY],[sx-TS*.42,sy-TS*.62+bobY]],'#e8edf2');
+    poly([[sx-TS*.42,sy-TS*.62+bobY],[sx+TS*.05,sy-TS*.62+bobY],[sx-TS*.18,sy-TS*.78+bobY]],'#c93a2e');
+    ctx.fillStyle='#7fe7ff';ctx.fillRect(sx-TS*.34,sy-TS*.52+bobY,TS*.13,TS*.13);ctx.fillRect(sx-TS*.14,sy-TS*.52+bobY,TS*.13,TS*.13);
+    ctx.fillStyle='#2c3036';ctx.fillRect(sx+TS*.3,sy-TS*.72+bobY,TS*.16,TS*.5);
+    ctx.fillStyle='#c93a2e';ctx.fillRect(sx+TS*.3,sy-TS*.72+bobY,TS*.16,TS*.1);
+    const p=(t*.6)%1;circ(sx+TS*.38,sy-TS*.8-p*TS*.35+bobY,TS*(.05+p*.08),'rgba(220,225,235,'+(0.45-p*.35)+')');
+    poly([[sx+TS*.55,sy-TS*.18+bobY],[sx+TS*.85,sy-TS*.18+bobY],[sx+TS*.85,sy-TS*.44+bobY],[sx+TS*.55,sy-TS*.44+bobY]],'#a9743f');
+    seg(sx+TS*.55,sy-TS*.31+bobY,sx+TS*.85,sy-TS*.31+bobY,2,'rgba(90,55,25,.7)');
+  }else{
+    // bench + oars rowing
+    ctx.fillStyle='#c49a5e';ctx.fillRect(sx-TS*.3,sy-TS*.2+bobY,TS*.6,TS*.09);
+    const row=spd>.3?Math.sin(t*5)*TS*.14:0;
+    seg(sx-TS*.2,sy-TS*.16+bobY,sx-TS*.75,sy+TS*.14+row+bobY,TS*.06,'#7a5230');
+    seg(sx+TS*.2,sy-TS*.16+bobY,sx+TS*.75,sy+TS*.14-row+bobY,TS*.06,'#7a5230');
+    ell(sx-TS*.78,sy+TS*.16+row+bobY,TS*.1,TS*.05,'#a9743f');
+    ell(sx+TS*.78,sy+TS*.16-row+bobY,TS*.1,TS*.05,'#a9743f');
+    seg(sx-TS*.8,sy-TS*.05+bobY,sx+TS*.8,sy-TS*.05+bobY,1.5,'rgba(90,55,25,.55)');
+  }
+}
+function drawWaterGhost(sx,sy,e,t){
+  const bob=Math.sin(t*3+e.ph)*TS*.05;
+  ell(sx,sy+TS*.22,TS*.4,TS*.12,'rgba(0,60,90,.4)');
+  ctx.strokeStyle='rgba(180,240,255,.6)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(sx,sy+TS*.2,TS*.46,TS*.15,0,0,6.283);ctx.stroke();
+  ell(sx,sy-TS*.05+bob,TS*.3,TS*.38,'rgba(140,220,235,.82)');
+  ell(sx-TS*.08,sy-TS*.22+bob,TS*.16,TS*.2,'rgba(220,250,255,.75)');
+  // dripping hair strands
+  ctx.strokeStyle='rgba(60,140,160,.85)';ctx.lineWidth=TS*.045;ctx.lineCap='round';
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(sx+i*TS*.11,sy-TS*.38+bob);ctx.quadraticCurveTo(sx+i*TS*.15,sy-TS*.05+bob,sx+i*TS*.12,sy+TS*.22+bob+Math.sin(t*6+i)*TS*.03);ctx.stroke();}
+  circ(sx-TS*.1,sy-TS*.14+bob,TS*.05,'#062a3a');circ(sx+TS*.1,sy-TS*.14+bob,TS*.05,'#062a3a');
+  circ(sx-TS*.1,sy-TS*.14+bob,TS*.02,'#aef3ff');circ(sx+TS*.1,sy-TS*.14+bob,TS*.02,'#aef3ff');
+  ell(sx,sy+TS*.02+bob,TS*.06,TS*.09,'#062a3a');
+  seg(sx-TS*.26,sy-TS*.02+bob,sx-TS*.46,sy+TS*.12+bob+Math.sin(t*7+e.ph)*TS*.05,TS*.09,'rgba(140,220,235,.85)');
+  seg(sx+TS*.26,sy-TS*.02+bob,sx+TS*.46,sy+TS*.12+bob-Math.sin(t*7+e.ph)*TS*.05,TS*.09,'rgba(140,220,235,.85)');
+}
+function drawVine(sx,sy,e,t){
+  ell(sx,sy+TS*.24,TS*.42,TS*.13,'rgba(0,60,50,.4)');
+  ctx.strokeStyle='rgba(160,255,210,.45)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(sx,sy+TS*.22,TS*.5,TS*.16,0,0,6.283);ctx.stroke();
+  for(let i=0;i<6;i++){
+    const a=i/6*6.283,sw=Math.sin(t*2.6+e.ph+i*1.3)*TS*.1;
+    const bx=sx+Math.cos(a)*TS*.26,by=sy+TS*.18+Math.sin(a)*TS*.08;
+    ctx.strokeStyle=i%2?'#2f7a4a':'#3f9a5c';ctx.lineWidth=TS*.07;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(bx,by);
+    ctx.quadraticCurveTo(bx+sw,by-TS*.34,bx+sw*1.6,by-TS*(.52+((i*37)%20)/60));ctx.stroke();
+    ell(bx+sw*1.6,by-TS*(.52+((i*37)%20)/60),TS*.09,TS*.05,'#52b874');
+  }
+  circ(sx,sy-TS*.08,TS*.2,'#27663e');
+  circ(sx-TS*.06,sy-TS*.16,TS*.12,'#35854f');
+  circ(sx-TS*.07,sy-TS*.1,TS*.04,'#ffe27a');circ(sx+TS*.07,sy-TS*.1,TS*.04,'#ffe27a');
+  circ(sx-TS*.07,sy-TS*.1,TS*.018,'#1c2a10');circ(sx+TS*.07,sy-TS*.1,TS*.018,'#1c2a10');
+  ell(sx,sy+TS*.02,TS*.07,TS*.045,'#173d24');
+  for(let i=0;i<3;i++)circ(sx-TS*.14+i*TS*.14,sy-TS*.24-Math.abs(Math.sin(t*3+i))*TS*.05,TS*.035,'rgba(190,255,220,.8)');
+}
 /* ---------- armor, weapons & enchanting ---------- */
 const ARMOR_TIERS=['无','皮革','铁制','金制','钢制','钻石','无尽'];
 const ARMOR_COL=['','#a9743f','#c8ccd2','#f2c94c','#6a7f95','#7fe7ff','#c792ff'];
@@ -791,6 +931,8 @@ function killMonster(e){
   else if(e.kind==='zombie'){if(Math.random()<.6){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');}}
   else if(e.kind==='skeleton'){S.inv.stick+=2;floatText(e.x,e.y-.8,'+2 木棍','#e8e8e8');}
   else if(e.kind==='spider'){const sn=1+(Math.random()<.5?1:0);S.inv.string=(S.inv.string||0)+sn;floatText(e.x,e.y-.8,'+'+sn+' 蛛丝','#e6e6fa');}
+  else if(e.kind==='ghost'){S.inv.berry+=2;floatText(e.x,e.y-.8,'+2 浆果(水鬼掉落)','#aef3ff');}
+  else if(e.kind==='vine'){S.inv.string=(S.inv.string||0)+2;floatText(e.x,e.y-.8,'+2 蛛丝(藤蔓)','#a8f0c0');}
   slimes.splice(i,1);updateHud();save();
 }
 function damageMonster(e,dmg){
@@ -1152,6 +1294,8 @@ const RECIPES=[
   {id:'enchantTable',give:['enchantTable',1],name:'🔮 附魔台',cost:{stoneBrick:4,diamond:1,magicStone:1},desc:'放下后附魔,周围摆书架提升等级',req:'table'},
   {id:'bookshelf',give:['bookshelf',1],name:'📚 书架',cost:{plank:4,stick:2},desc:'摆在附魔台周围提升附魔等级',req:'table'},
   {id:'enchWeapon',ench:'weapon',name:'✨ 附魔武器',cost:{magicStone:1},desc:'附魔台旁:锋利/火焰/冰冻/吸血',req:'ench'},
+  {id:'woodBoat',give:['woodBoat',1],name:'🛶 木船',cost:{plank:6,stick:2},desc:'水边按G放船上船,航行一般',req:'table'},
+  {id:'steelBoat',give:['steelBoat',1],name:'🚢 钢铁船',cost:{steel:6,iron:4,plank:4},desc:'航行快+船舱储物+撞击伤害',req:'blast'},
   {id:'enchArmor',ench:'armor',name:'✨ 附魔铠甲',cost:{magicStone:1},desc:'附魔台旁:荆棘/迅捷/锋利',req:'ench'}
 ];
 const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉'};
@@ -1465,6 +1609,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&!e.repeat)sleepInBed();
   if(e.code==='KeyQ'&&!e.repeat)eatBest();
   if(e.code==='KeyZ'&&!e.repeat)cycleWeapon();
+  if(e.code==='KeyG'&&!e.repeat)toggleBoat();
+  if(e.code==='KeyT'&&!e.repeat)boatStorage();
   if((e.code==='KeyH'||e.code==='KeyP')&&!e.repeat)openMenu();
   if(e.code==='Tab'&&!e.repeat){
     e.preventDefault();
@@ -1600,6 +1746,16 @@ function trySpawn(){
       slimes.push({x:x+.5,y:y+.5,hx:x+.5,hy:y+.5,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind,aggro:false});break;
     }
   }
+  if(Math.random()<(di.dark>.45?.5:.22)&&slimes.filter(e=>e.kind==='ghost'||e.kind==='vine').length<4){
+    for(let n=0;n<8;n++){
+      const a=Math.random()*6.2832,d=9+Math.random()*7;
+      const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d);
+      if(getB(x,y)>=2)continue;
+      const kind=Math.random()<.55?'ghost':'vine';
+      const hp=kind==='ghost'?10:14;
+      slimes.push({x:x+.5,y:y+.5,hx:x+.5,hy:y+.5,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind,aggro:false});break;
+    }
+  }
   if(di.dark<.3&&deer.length<5){
     for(let n=0;n<6;n++){
       const a=Math.random()*6.2832,d=12+Math.random()*10;
@@ -1626,13 +1782,34 @@ function update(dt){
   const sprint=((K.ShiftLeft||K.ShiftRight)&&mag>.1||Math.hypot(joy.x,joy.y)>.92)&&!crouching;
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
   const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
-  const sp=4.4*(sprint?1.55:crouching?.45:1)*(inShallow?.55:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
+  if(S.slowT>0)S.slowT-=dt;
+  const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
   const p={x:S.px,y:S.py};
-  if(!playerCollide(p.x+ix*sp*dt,p.y))p.x+=ix*sp*dt;
-  if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
+  if(S.onBoat&&S.boat){
+    const bsp=(S.boat.type==='steel'?8.5:5.2)*(sprint?1.3:1);
+    const nx=p.x+ix*bsp*dt,ny=p.y+iy*bsp*dt;
+    if(getB(Math.floor(nx),Math.floor(p.y))<2)p.x=nx;
+    if(getB(Math.floor(p.x),Math.floor(ny))<2)p.y=ny;
+    S.boat.vx=mag>.1?ix*bsp:0;S.boat.vy=mag>.1?iy*bsp:0;
+    S.boat.x=p.x;S.boat.y=p.y;
+    const spdNow=Math.hypot(S.boat.vx,S.boat.vy);
+    if(spdNow>3)for(const e of slimes){
+      if((e.kind==='ghost'||e.kind==='vine')&&Math.hypot(e.x-p.x,e.y-p.y)<1.1&&(!e.ramCd||e.ramCd<S.time)){
+        e.ramCd=S.time+1;
+        const rdmg=S.boat.type==='steel'?Math.round(spdNow*2.2):2;
+        floatText(e.x,e.y-.8,'💥 撞击 -'+rdmg,'#ffd65c');SFX.rockBreak();
+        damageMonster(e,rdmg);
+        if(S.boat.type==='wood'&&S.boat){S.boat.hp-=8;if(S.boat.hp<=0){toast('🛶 木船撞坏了!');S.onBoat=false;S.boat=null;}}
+      }
+    }
+  }else{
+    if(S.boat){S.boat.vx=0;S.boat.vy=0;}
+    if(!playerCollide(p.x+ix*sp*dt,p.y))p.x+=ix*sp*dt;
+    if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
+  }
   const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
-  if(S.pz<=0&&playerCollide(S.px,S.py)){
+  if(!S.onBoat&&S.pz<=0&&playerCollide(S.px,S.py)){
     // Rescue: never leave the player embedded in a block/wall/stone.
     outer:
     for(let r=1;r<=4;r++){
@@ -1698,7 +1875,7 @@ function update(dt){
     const f=e.kind==='boss'||e.kind==='skeleton'?null:nearestFire(e.x,e.y,5.5);
     if(e.burnT>0){e.burnT-=dt;e.hp-=dt*1.6;if(Math.random()<dt*6)floatText(e.x,e.y-.7,'🔥','#ffb060');if(e.hp<=0){killMonster(e);continue;}}
     if(e.slowT>0)e.slowT-=dt;
-    const spd=(e.kind==='boss'?1.05:e.kind==='zombie'?2.0:e.kind==='skeleton'?1.7:e.kind==='spider'?2.7:1.8)*(e.slowT>0?.45:1);
+    const spd=(e.kind==='boss'?1.05:e.kind==='zombie'?2.0:e.kind==='skeleton'?1.7:e.kind==='spider'?2.7:e.kind==='ghost'?2.4:e.kind==='vine'?1.2:1.8)*(e.slowT>0?.45:1);
     if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;e.hp-=dt*1.2;}
     else if(e.kind==='skeleton'&&e.aggro){
       if(d<4.5){vx=-dx/d*spd;vy=-dy/d*spd;}
@@ -1708,6 +1885,10 @@ function update(dt){
         arrows.push({x:e.x,y:e.y,vx:dx/d*9,vy:dy/d*9,t:1.6});
         SFX.swing();
       }
+    }
+    else if(e.kind==='vine'&&e.aggro){
+      if(d>5){vx=dx/d*spd;vy=dy/d*spd;}
+      if(d<7&&e.cd<=0){e.cd=2.4;arrows.push({x:e.x,y:e.y,vx:dx/d*8,vy:dy/d*8,t:1.2,kind:'vine'});SFX.swing();}
     }
     else if(e.aggro){vx=dx/d*spd;vy=dy/d*spd;}
     else{
@@ -1728,10 +1909,14 @@ function update(dt){
         e.cd=1;shakes[wallKey]=.2;
         if(st.hp<=0){if(st.t==='block'&&(st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;}else delete S.st[wallKey];floatText(st.x+.5,st.y,'被啃塌了','#ffd0c8');}
       }
+    }else if(e.kind==='ghost'||e.kind==='vine'){
+      const nx=e.x+vx*dt,ny=e.y+vy*dt;
+      if(getB(Math.floor(nx),Math.floor(e.y))<2)e.x=nx;
+      if(getB(Math.floor(e.x),Math.floor(ny))<2)e.y=ny;
     }else moveEnt(e,vx*dt,vy*dt,.28);
     const reach=e.kind==='boss'?1.25:.8;
     if(e.kind!=='skeleton'&&e.aggro&&d<reach&&e.cd<=0){
-      hurtPlayer(e.kind==='boss'?26:e.kind==='zombie'?15:e.kind==='spider'?7:9);e.cd=e.kind==='boss'?1.4:e.kind==='spider'?.8:1;
+      hurtPlayer(e.kind==='boss'?26:e.kind==='zombie'?15:e.kind==='spider'?7:e.kind==='ghost'?11:e.kind==='vine'?8:9);e.cd=e.kind==='boss'?1.4:e.kind==='spider'?.8:1;
       const bx=e.x-dx/d*.6,by=e.y-dy/d*.6;
       if(!collide(bx,by,.28)){e.x=bx;e.y=by;}
     }
@@ -1743,7 +1928,7 @@ function update(dt){
       for(const e of slimes){if(Math.hypot(a.x-e.x,a.y-e.y)<(e.kind==='boss'?.8:.5)){damageMonster(e,a.dmg||3);hit=true;break;}}
       if(!hit)for(let j=deer.length-1;j>=0;j--){const e=deer[j];if(Math.hypot(a.x-e.x,a.y-e.y)<.5){e.hp-=a.dmg||3;floatText(e.x,e.y-.5,'-'+(a.dmg||3),'#ffd0c8');if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(j,1);updateHud();}hit=true;break;}}
       if(hit){arrows.splice(i,1);continue;}
-    }else if(Math.hypot(a.x-S.px,a.y-S.py)<.45&&S.pz<.6){hurtPlayer(9);arrows.splice(i,1);continue;}
+    }else if(Math.hypot(a.x-S.px,a.y-S.py)<.45&&S.pz<.6){if(a.kind==='vine'){hurtPlayer(6);S.slowT=2;floatText(S.px,S.py-.7,'🌿 被藤蔓缠住减速','#a8f0c0');}else hurtPlayer(9);arrows.splice(i,1);continue;}
     if(a.t<=0||blockedTile(Math.floor(a.x),Math.floor(a.y)))arrows.splice(i,1);
   }
   const boss=slimes.find(e=>e.kind==='boss');
@@ -2471,6 +2656,7 @@ function render(t){
   }
   /* everything standing on tiles, sorted by x+y */
   const ents=[];
+  if(S.boat)ents.push({k:'boat',d:S.boat.x+S.boat.y-.1});
   ents.push({k:'p',d:S.px+S.py});
   for(const e of slimes)ents.push({k:'m',d:e.x+e.y,e});
   for(const e of deer)ents.push({k:'d',d:e.x+e.y,e});
@@ -2481,15 +2667,19 @@ function render(t){
   }
   ents.sort((a,b)=>a.d-b.d);
   for(const e of ents){
-    if(e.k==='p'){
+    if(e.k==='boat'){
+      drawBoat(isoX(S.boat.x,S.boat.y),isoY(S.boat.x,S.boat.y,0),t);
+    }else if(e.k==='p'){
       const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
-      drawPlayer(gx,gy-S.pz*TS*.85,t,gy);
+      drawPlayer(gx,gy-S.pz*TS*.85-(S.onBoat?TS*.38:0),t,gy);
     }else if(e.k==='m'){
       const gx=isoX(e.e.x,e.e.y),gy=isoY(e.e.x,e.e.y,getH(Math.floor(e.e.x),Math.floor(e.e.y)));
       if(e.e.kind==='zombie')drawZombie(gx,gy,e.e,t);
       else if(e.e.kind==='skeleton')drawSkeleton(gx,gy,e.e,t);
       else if(e.e.kind==='boss')drawBoss(gx,gy,e.e,t);
       else if(e.e.kind==='spider')drawSpider(gx,gy,e.e,t);
+      else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
+      else if(e.e.kind==='vine')drawVine(gx,gy,e.e,t);
       else drawSlime(gx,gy,e.e,t);
     }else if(e.k==='d'){
       drawDeer(isoX(e.e.x,e.e.y),isoY(e.e.x,e.e.y,getH(Math.floor(e.e.x),Math.floor(e.e.y))),e.e);
