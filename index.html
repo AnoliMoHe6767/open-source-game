@@ -196,14 +196,14 @@ function biomeAt(x,y){
   if(m<.40&&e<.62)return 7;
   return m>.55?4:3;
 }
-/* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush */
+/* objects: 1 tree,2 rock,3 berry bush,4 flower,5 dead bush,6 iron ore */
 function objFor(b,x,y){
   const r=hash(x,y,seed+3);
   switch(b){
     case 4:return r<.28?1:r<.30?3:r<.33?2:r<.37?4:0;
     case 3:return r<.03?1:r<.04?2:r<.06?3:r<.15?4:0;
-    case 5:return r<.16?2:0;
-    case 6:return r<.05?2:0;
+    case 5:return r<.16?2:r<.23?6:0;
+    case 6:return r<.05?2:r<.10?6:0;
     case 7:return r<.03?2:r<.07?5:0;
   }
   return 0;
@@ -243,9 +243,9 @@ function objAt(x,y){
 function blockedTile(x,y){
   if(getB(x,y)===0)return true;
   const o=objAt(x,y);
-  if(o===1||o===2)return true;
+  if(o===1||o===2||o===6)return true;
   const st=S.st[x+','+y];
-  return !!(st&&st.t==='wall');
+  return !!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='tnt'));
 }
 function collide(px,py,r){
   const x0=Math.floor(px-r),x1=Math.floor(px+r),y0=Math.floor(py-r),y1=Math.floor(py+r);
@@ -263,7 +263,7 @@ function nearestFire(x,y,r){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0},time:DAY*.27,st:{},dep:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0},tools:{axe:0,pick:0,sword:0},time:DAY*.27,st:{},dep:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -298,7 +298,7 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),st:d.st||{},dep:d.dep||{}});
+    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),st:d.st||{},dep:d.dep||{}});
     for(const k in S)delete S[k];
     Object.assign(S,b);
     hits={};shakes={};slimes=[];deer=[];floats=[];
@@ -310,7 +310,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,st:S.st,dep:S.dep}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,st:S.st,dep:S.dep}));
   }catch(e){}
 }
 
@@ -339,7 +339,9 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁']];
+const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
+const TOOL_TIERS=['未制作','石制','铁制'];
 let hudT=0;
 function updateHud(){
   const hp=Math.max(0,Math.round(S.hp)),fd=Math.max(0,Math.round(S.food));
@@ -348,11 +350,16 @@ function updateHud(){
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
   $('inv').innerHTML=INV_NAMES.map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join('');
+  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword];
   const i=S.inv,sl=document.querySelectorAll('.slot');
   sl[0].disabled=!(i.wood>=5&&i.stone>=3);
   sl[1].disabled=!(i.wood>=3);
-  sl[2].disabled=!(i.berry>=1);
-  sl[3].disabled=!(i.meat>=1);
+  sl[2].disabled=!(i.stone>=4);
+  sl[3].disabled=!(i.wood>=3&&i.stone>=5);
+  sl[4].disabled=!(i.berry>=1);
+  sl[5].disabled=!(i.meat>=1);
+  if(sl[6])sl[6].disabled=false;
+  renderCraftPanel();
 }
 
 /* ---------- actions ---------- */
@@ -364,14 +371,15 @@ function hurtPlayer(n,quiet){
 }
 function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
-  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0});
+  Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0});
+  S.tools={axe:0,pick:0,sword:0};
 }
 function validRespawnTile(x,y){
   const b=getB(x,y);
   if(b!==3&&b!==4)return false;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     const bb=getB(x+dx,y+dy),o=objAt(x+dx,y+dy);
-    if(bb<2||o===1||o===2)return false;
+    if(bb<2||o===1||o===2||o===6)return false;
     const st=S.st[(x+dx)+','+(y+dy)];
     if(st&&st.t!=='fire')return false;
   }
@@ -403,6 +411,7 @@ function die(){
   if(S.dead>0)return;
   SFX.die();
   S.hp=0;S.dead=3;
+  closeCraftPanel();
   clearInventory();
   slimes=[];
   updateHud();
@@ -427,18 +436,19 @@ function act(){
   const x0=Math.floor(S.px-2),x1=Math.floor(S.px+2),y0=Math.floor(S.py-2),y1=Math.floor(S.py+2);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const o=objAt(x,y);
-    if(o<1||o>3)continue;
+    if(!(o>=1&&o<=3||o===6))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
     if(d<bd){bd=d;best={k:'obj',x,y,o};}
   }
   if(!best)return;
   if(best.k==='slime'||best.k==='deer'){
     const e=best.e,dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
-    e.hp-=1;
+    const dmg=1+S.tools.sword;
+    e.hp-=dmg;
     SFX.swing();
     if(best.k==='deer')(e.hp<=0?SFX.deerDie:SFX.deerHit)();else(e.hp<=0?SFX.slimeDie:SFX.slimeHit)();
     if(!collide(e.x+dx/d*.7,e.y+dy/d*.7,.28)){e.x+=dx/d*.7;e.y+=dy/d*.7;}
-    floatText(e.x,e.y-.5,'-1','#ffd0c8');
+    floatText(e.x,e.y-.5,'-'+dmg,'#ffd0c8');
     if(e.hp<=0){
       if(best.k==='deer'){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(deer.indexOf(e),1);}
       else slimes.splice(slimes.indexOf(e),1);
@@ -452,25 +462,57 @@ function act(){
     floatText(best.x+.5,best.y,'+'+n+' 浆果','#ffb3c1');
     return;
   }
-  const max=best.o===1?3:4;
-  const left=(hits[k]===undefined?max:hits[k])-1;
+  if(best.o===6&&S.tools.pick<1){toast('铁矿需要石镐,按 C 打开制作界面');return;}
+  const max=best.o===1?3:best.o===6?5:4;
+  const toolDmg=best.o===1?1+S.tools.axe:1+S.tools.pick;
+  const left=(hits[k]===undefined?max:hits[k])-toolDmg;
   hits[k]=left;shakes[k]=.22;
   if(left>0){(best.o===1?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,best.o===1?'咔':'铛','#e9e9e9');return;}
   delete hits[k];
   (best.o===1?SFX.treeFall:SFX.rockBreak)();
   if(best.o===1){
-    const n=2+(Math.random()<.5?1:0);
+    const n=2+(Math.random()<.5?1:0)+(S.tools.axe>=2&&Math.random()<.5?1:0);
     S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
+  }else if(best.o===6){
+    const n=1+(Math.random()<.5?1:0)+(S.tools.pick>=2&&Math.random()<.5?1:0);
+    S.inv.iron+=n;S.dep[k]=S.time+420;floatText(best.x+.5,best.y,'+'+n+' 铁','#ffc38a');
   }else{
-    const n=1+(Math.random()<.5?1:0);
+    const n=1+(Math.random()<.5?1:0)+(S.tools.pick>=2&&Math.random()<.5?1:0);
     S.inv.stone+=n;S.dep[k]=S.time+300;floatText(best.x+.5,best.y,'+'+n+' 石头','#d6e2ee');
   }
 }
 function place(type){
   const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   if(blockedTile(tx,ty)||S.st[k]){toast('这里放不下');return false;}
-  if(type==='wall'&&Math.hypot(tx+.5-S.px,ty+.5-S.py)<.85){toast('离得太近了,先退一步');return false;}
-  S.st[k]={t:type,x:tx,y:ty};rebuildFires();return true;
+  if(type!=='fire'&&Math.hypot(tx+.5-S.px,ty+.5-S.py)<.85){toast('离得太近了,先退一步');return false;}
+  const hp=type==='wall'?30:type==='stoneWall'?80:undefined;
+  S.st[k]={t:type,x:tx,y:ty,hp,fuse:type==='tnt'?3:undefined};rebuildFires();return true;
+}
+function explodeTnt(st){
+  const cx=st.x+.5,cy=st.y+.5;
+  delete S.st[st.x+','+st.y];
+  SFX.explosion();
+  floatText(cx,cy-.5,'💥','#ffb35c');
+  const pd=Math.hypot(S.px-cx,S.py-cy);
+  if(pd<2.6)hurtPlayer(Math.round(34*(1-pd/2.6))+4);
+  for(let i=slimes.length-1;i>=0;i--){
+    const e=slimes[i];
+    if(Math.hypot(e.x-cx,e.y-cy)<2.8){e.hp-=6;if(e.hp<=0)slimes.splice(i,1);}
+  }
+  for(let i=deer.length-1;i>=0;i--){
+    const e=deer[i];
+    if(Math.hypot(e.x-cx,e.y-cy)<2.8){e.hp-=6;if(e.hp<=0){S.inv.meat+=1;deer.splice(i,1);}}
+  }
+  for(const key in S.st){
+    const o=S.st[key];
+    if(Math.hypot(o.x+.5-cx,o.y+.5-cy)<2.2)delete S.st[key];
+  }
+  for(let y=st.y-2;y<=st.y+2;y++)for(let x=st.x-2;x<=st.x+2;x++){
+    if(Math.hypot(x+.5-cx,y+.5-cy)>=2.2)continue;
+    const o=objAt(x,y);
+    if(o===1||o===2||o===3||o===6)S.dep[x+','+y]=S.time+180;
+  }
+  rebuildFires();updateHud();save();
 }
 function craft(i){
   if(S.dead>0||!running)return;
@@ -482,15 +524,73 @@ function craft(i){
     if(inv.wood<3){toast('需要木材 3');return;}
     if(place('wall')){inv.wood-=3;SFX.wall();}
   }else if(i===3){
+    if(inv.stone<4){toast('需要石头 4');return;}
+    if(place('stoneWall')){inv.stone-=4;SFX.wall();toast('石墙建好了,比木墙结实得多');}
+  }else if(i===4){
+    if(inv.wood<3||inv.stone<5){toast('需要木材 3、石头 5');return;}
+    if(place('tnt')){inv.wood-=3;inv.stone-=5;SFX.wall();toast('TNT 已点燃,快跑开!');}
+  }else if(i===5){
     if(inv.berry<1){toast('没有浆果');return;}
     if(S.food>=98){toast('已经很饱了');return;}
     inv.berry--;S.food=Math.min(100,S.food+14);S.hp=Math.min(100,S.hp+2);SFX.eat();
-  }else if(i===4){
+  }else if(i===6){
     if(inv.meat<1){toast('没有鹿肉');return;}
     if(S.food>=98){toast('已经很饱了');return;}
     inv.meat--;S.food=Math.min(100,S.food+40);S.hp=Math.min(100,S.hp+5);SFX.eat();
   }
   updateHud();
+}
+/* ---------- crafting panel ---------- */
+const RECIPES=[
+  {id:'stoneAxe',tool:'axe',tier:1,name:'石斧',cost:{wood:3,stone:3},desc:'砍树更快'},
+  {id:'stonePick',tool:'pick',tier:1,name:'石镐',cost:{wood:3,stone:3},desc:'凿石更快 · 可挖铁矿'},
+  {id:'stoneSword',tool:'sword',tier:1,name:'石剑',cost:{wood:2,stone:4},desc:'攻击伤害 2'},
+  {id:'ironAxe',tool:'axe',tier:2,name:'铁斧',cost:{wood:3,iron:3},desc:'砍树最快 · 木材更多'},
+  {id:'ironPick',tool:'pick',tier:2,name:'铁镐',cost:{wood:3,iron:3},desc:'凿石最快 · 矿石更多'},
+  {id:'ironSword',tool:'sword',tier:2,name:'铁剑',cost:{wood:2,iron:4},desc:'攻击伤害 3'}
+];
+const COST_NAMES={wood:'木',stone:'石',iron:'铁'};
+let craftOpen=false,craftSig='';
+function costText(cost){return Object.entries(cost).map(([k,n])=>COST_NAMES[k]+n).join(' ');}
+function canAfford(cost){return Object.entries(cost).every(([k,n])=>(S.inv[k]||0)>=n);}
+function renderCraftPanel(){
+  const panel=$('craft');
+  if(!panel||!craftOpen)return;
+  const sig=JSON.stringify([S.inv,S.tools]);
+  if(sig===craftSig)return;
+  craftSig=sig;
+  panel.innerHTML='';
+  for(const r of RECIPES){
+    const owned=S.tools[r.tool]>=r.tier;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='rec';
+    btn.disabled=owned||!canAfford(r.cost);
+    btn.innerHTML=r.name+'<small>'+(owned?'已制作':costText(r.cost))+' · '+r.desc+'</small>';
+    btn.addEventListener('click',()=>craftTool(r));
+    panel.appendChild(btn);
+  }
+}
+function craftTool(r){
+  if(S.dead>0||!running)return;
+  if(S.tools[r.tool]>=r.tier){toast('已经有'+r.name+'了');return;}
+  if(!canAfford(r.cost)){toast('材料不够:'+costText(r.cost));return;}
+  for(const [k,n] of Object.entries(r.cost))S.inv[k]-=n;
+  S.tools[r.tool]=r.tier;
+  SFX.wall();
+  toast(r.name+'制作完成');
+  craftSig='';updateHud();save();
+}
+function closeCraftPanel(){
+  craftOpen=false;craftSig='';
+  const panel=$('craft');
+  if(panel)panel.hidden=true;
+}
+function toggleCraftPanel(){
+  if(!running||S.dead>0)return;
+  craftOpen=!craftOpen;craftSig='';
+  $('craft').hidden=!craftOpen;
+  if(craftOpen)renderCraftPanel();
+  SFX.ui();
 }
 
 /* ---------- audio (all synthesized, no files) ---------- */
@@ -568,6 +668,7 @@ const SFX={
   hurt(){tone(150,.22,'sawtooth',.35,0,{slide:70});noise(.1,.3,0,'lowpass',700,1);},
   fire(){noise(.8,.5,0,'bandpass',400,.8,1800);tone(220,.5,'triangle',.14,0,{slide:440});},
   wall(){tone(120,.1,'square',.28,0,{slide:70});noise(.08,.35,0,'lowpass',800,1);},
+  explosion(){noise(.7,.8,0,'lowpass',1200,.7,80);tone(70,.6,'sine',.7,0,{slide:32});},
   eat(){for(let i=0;i<3;i++)noise(.06,.4,i*.11,'bandpass',1400+Math.random()*600,1.5);},
   die(){[392,330,262,196].forEach((f,i)=>tone(f,.4,'triangle',.4,i*.22,{slide:f*.97}));},
   ui(){tone(520,.06,'sine',.25);},
@@ -691,8 +792,9 @@ window.addEventListener('keydown',e=>{
   if(!running)return;
   K[e.code]=true;
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
+  if(e.code==='KeyC'&&!e.repeat)toggleCraftPanel();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  const m=/^(Digit|Numpad)([1-4])$/.exec(e.code);
+  const m=/^(Digit|Numpad)([1-6])$/.exec(e.code);
   if(m&&!e.repeat)craft(+m[2]);
 });
 window.addEventListener('keyup',e=>{K[e.code]=false;});
@@ -732,7 +834,10 @@ const actBtn=$('actBtn');
 actBtn.addEventListener('pointerdown',e=>{btnAct=true;try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;});
 actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
-document.querySelectorAll('.slot').forEach(b=>b.addEventListener('click',()=>craft(+b.dataset.i)));
+document.querySelectorAll('.slot').forEach(b=>b.addEventListener('click',()=>{
+  if(b.id==='craftBtn')toggleCraftPanel();
+  else craft(+b.dataset.i);
+}));
 
 /* ---------- update ---------- */
 function trySpawn(){
@@ -785,6 +890,13 @@ function update(dt){
 
   if(K.Space||K.KeyE||pointerAct||btnAct)act();
 
+  for(const key in S.st){
+    const st=S.st[key];
+    if(st&&st.t==='tnt'){
+      st.fuse=(st.fuse===undefined?3:st.fuse)-dt;
+      if(st.fuse<=0)explodeTnt(st);
+    }
+  }
   spawnT-=dt;if(spawnT<=0){spawnT=1.2;trySpawn();}
   const di=dayInfo();
   audioAmbient(dt,di);
@@ -798,7 +910,21 @@ function update(dt){
     const f=nearestFire(e.x,e.y,5.5);
     if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;e.hp-=dt*1.2;}
     else if(d<15){vx=dx/d*1.8;vy=dy/d*1.8;}
-    moveEnt(e,vx*dt,vy*dt,.28);
+    let wallKey=null,wallDist=1.15;
+    for(const key in S.st){
+      const st=S.st[key];
+      if(st.t!=='wall'&&st.t!=='stoneWall')continue;
+      const wd=Math.hypot(st.x+.5-e.x,st.y+.5-e.y);
+      if(wd<wallDist){wallDist=wd;wallKey=key;}
+    }
+    if(wallKey&&d>.9&&!f){
+      if(e.cd<=0){
+        const st=S.st[wallKey];
+        st.hp=(st.hp===undefined?(st.t==='stoneWall'?80:30):st.hp)-6;
+        e.cd=1;shakes[wallKey]=.2;
+        if(st.hp<=0){delete S.st[wallKey];floatText(st.x+.5,st.y,'墙被啃塌了','#ffd0c8');}
+      }
+    }else moveEnt(e,vx*dt,vy*dt,.28);
     if(d<.8&&e.cd<=0){
       hurtPlayer(9);e.cd=1;
       const bx=e.x-dx/d*.6,by=e.y-dy/d*.6;
@@ -898,6 +1024,31 @@ function drawWall(sx,sy){
   ctx.strokeRect(sx+1,sy+1,TS-2,TS-2);
   ctx.beginPath();ctx.moveTo(sx,sy+TS*.5);ctx.lineTo(sx+TS,sy+TS*.5);ctx.moveTo(sx+TS*.5,sy);ctx.lineTo(sx+TS*.5,sy+TS*.5);ctx.moveTo(sx+TS*.25,sy+TS*.5);ctx.lineTo(sx+TS*.25,sy+TS);ctx.moveTo(sx+TS*.75,sy+TS*.5);ctx.lineTo(sx+TS*.75,sy+TS);ctx.stroke();
 }
+function drawStoneWall(sx,sy){
+  ctx.fillStyle='#8b9097';ctx.fillRect(sx,sy,TS,TS);
+  ctx.fillStyle='#a7adb4';ctx.fillRect(sx,sy,TS,TS*.12);
+  ctx.strokeStyle='#5e6368';ctx.lineWidth=2;
+  ctx.strokeRect(sx+1,sy+1,TS-2,TS-2);
+  ctx.beginPath();ctx.moveTo(sx,sy+TS*.5);ctx.lineTo(sx+TS,sy+TS*.5);ctx.moveTo(sx+TS*.5,sy);ctx.lineTo(sx+TS*.5,sy+TS*.5);ctx.moveTo(sx+TS*.25,sy+TS*.5);ctx.lineTo(sx+TS*.25,sy+TS);ctx.moveTo(sx+TS*.75,sy+TS*.5);ctx.lineTo(sx+TS*.75,sy+TS);ctx.stroke();
+}
+function drawTnt(sx,sy,t,fuse){
+  const blink=fuse!==undefined&&fuse<1&&Math.floor(t*10)%2===0;
+  ctx.fillStyle=blink?'#ff6b5e':'#c93a2e';ctx.fillRect(sx+TS*.12,sy+TS*.2,TS*.76,TS*.68);
+  ctx.fillStyle='#fff';ctx.fillRect(sx+TS*.12,sy+TS*.42,TS*.76,TS*.24);
+  ctx.fillStyle='#2b1c05';ctx.font='700 '+Math.round(TS*.22)+'px '+FONT;ctx.textAlign='center';
+  ctx.fillText('TNT',sx+TS*.5,sy+TS*.61);
+  ctx.strokeStyle='#5b3a1d';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(sx+TS*.5,sy+TS*.2);ctx.quadraticCurveTo(sx+TS*.62,sy+TS*.02,sx+TS*.78,sy+TS*.08);ctx.stroke();
+  ctx.fillStyle='#ffd65c';ctx.beginPath();ctx.arc(sx+TS*.78,sy+TS*.08,TS*.06,0,6.283);ctx.fill();
+}
+function drawIron(sx,sy,x,y,b){
+  drawRock(sx,sy,x,y,b);
+  ctx.fillStyle='#d97b36';
+  for(let i=0;i<5;i++){
+    const ox=TS*(.3+hash(x,y,i+70)*.4),oy=TS*(.35+hash(x,y,i+80)*.35);
+    ctx.beginPath();ctx.arc(sx+ox,sy+oy,TS*.055,0,6.283);ctx.fill();
+  }
+}
 function drawPlayer(sx,sy,t){
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(sx,sy+TS*.26,TS*.28,TS*.1,0,0,6.283);ctx.fill();
   if(S.swing>0){
@@ -983,6 +1134,8 @@ function render(t){
     else if(e.k==='d')drawDeer(Math.round(e.e.x*TS+ox),Math.round(e.e.y*TS+oy),e.e);
     else if(e.k==='fire')drawFire(e.s.x*TS+ox,e.s.y*TS+oy,t);
     else if(e.k==='wall')drawWall(e.s.x*TS+ox,e.s.y*TS+oy);
+    else if(e.k==='stoneWall')drawStoneWall(e.s.x*TS+ox,e.s.y*TS+oy);
+    else if(e.k==='tnt')drawTnt(e.s.x*TS+ox,e.s.y*TS+oy,t,e.s.fuse);
   }
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){
@@ -994,6 +1147,7 @@ function render(t){
       else if(o===3)drawBush(sx,sy,x,y);
       else if(o===4)drawFlower(sx,sy,x,y);
       else if(o===5)drawDead(sx,sy);
+      else if(o===6)drawIron(sx,sy,x,y,b);
     }
     while(ei<ents.length&&ents[ei].y<=y+1){drawEnt(ents[ei]);ei++;}
   }
@@ -1061,6 +1215,7 @@ const intro=$('intro'),startBtn=$('startBtn'),newBtn=$('newBtn');
 let armTimer=0,armed=false;
 function resetArm(){armed=false;newBtn.textContent='新建世界';}
 function openMenu(){
+  closeCraftPanel();
   SFX.ui();audioMenu(true);AU.tension=false;
   running=false;joy.x=joy.y=0;joyId=null;$('stickBase').style.display='none';
   for(const k in K)K[k]=false;pointerAct=false;btnAct=false;
@@ -1076,7 +1231,7 @@ newBtn.addEventListener('click',()=>{
   newWorld();resetArm();start();toast('一张新的地图生成了');
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{if(running&&e.code==='Escape')openMenu();});
+window.addEventListener('keydown',e=>{if(running&&e.code==='Escape'){if(craftOpen)closeCraftPanel();else openMenu();}});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
