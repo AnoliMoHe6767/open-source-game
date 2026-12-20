@@ -320,7 +320,8 @@ function blockedTile(x,y,ignoreWalls){
   const o=objAt(x,y);
   if(o===1||o===2||o===6)return true;
   const st=S.st[x+','+y];
-  if(ignoreWalls&&st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='block'))return false;
+  if(ignoreWalls==='block'&&st&&st.t==='block')return false;
+  if(ignoreWalls===true&&st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='block'))return false;
   return !!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='tnt'||st.t==='block'));
 }
 function collide(px,py,r,ignoreWalls){
@@ -335,7 +336,7 @@ function groundHAt(x,y){
   return h;
 }
 function playerCollide(px,py){
-  if(collide(px,py,.3,true))return true;
+  if(collide(px,py,.3,'block'))return true;
   const curH=groundHAt(Math.floor(S.px),Math.floor(S.py));
   const maxH=curH+1+Math.floor(S.pz+.01);
   const x0=Math.floor(px-.3),x1=Math.floor(px+.3),y0=Math.floor(py-.3),y1=Math.floor(py+.3);
