@@ -204,7 +204,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(蹲伏潜行版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(稀疏生态版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -307,11 +307,11 @@ function objFor(b,x,y){
   const r=hash(x,y,seed+3);
   let o=0;
   switch(b){
-    case 4:o=r<.28?1:r<.30?3:r<.315?2:r<.355?4:0;break;
-    case 3:o=r<.03?1:r<.035?2:r<.055?3:r<.145?4:0;break;
+    case 4:o=r<.17?1:r<.182?3:r<.197?2:r<.222?4:0;break;
+    case 3:o=r<.018?1:r<.023?2:r<.035?3:r<.085?4:0;break;
     case 5:o=r<.07?2:r<.105?6:r<.1085?7:0;break;
     case 6:o=r<.025?2:r<.05?6:r<.0525?7:0;break;
-    case 7:o=r<.012?2:r<.052?5:0;break;
+    case 7:o=r<.012?2:r<.037?5:0;break;
   }
   // Rocks and ores are sparse and spread out: a tile only keeps its
   // rock/ore if its hash is the smallest among its 4 neighbours,
@@ -1392,7 +1392,7 @@ function trySpawn(){
         bossCd=90;break outer;
       }
   }
-  if(di.dark>.45&&slimes.length<8){
+  if(di.dark>.45&&slimes.length<5&&Math.random()<.55){
     for(let n=0;n<6;n++){
       const a=Math.random()*6.2832,d=11+Math.random()*7;
       const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d);
@@ -1479,7 +1479,7 @@ function update(dt){
       if(st.fuse<=0)explodeTnt(st);
     }
   }
-  spawnT-=dt;if(spawnT<=0){spawnT=1.2;trySpawn();}
+  spawnT-=dt;if(spawnT<=0){spawnT=2.4;trySpawn();}
   const di=dayInfo();
   audioAmbient(dt,di);
 
@@ -1544,7 +1544,7 @@ function update(dt){
   }
   const boss=slimes.find(e=>e.kind==='boss');
   const bb=$('bossBar');
-  if(bb){bb.hidden=!boss;if(boss)$('bossHp').style.width=Math.max(0,boss.hp/(boss.maxHp||120)*100)+'%';}
+  if(bb){bb.hidden=!(boss&&boss.aggro);if(boss&&boss.aggro)$('bossHp').style.width=Math.max(0,boss.hp/(boss.maxHp||120)*100)+'%';}
   AU.boss=!!boss&&boss.aggro;
   combatState=S.dead<=0&&((!!boss&&boss.aggro)||slimes.some(e=>e.aggro&&Math.hypot(e.x-S.px,e.y-S.py)<5));
   const ct=$('combatTag');
