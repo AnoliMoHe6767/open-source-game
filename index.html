@@ -76,12 +76,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .touch #actBtn{display:block}
 #jumpBtn{display:none;position:absolute;right:calc(116px + var(--safe-right));bottom:calc(82px + var(--safe-bottom));width:66px;height:66px;z-index:35;transition:transform .08s;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(90,160,90,.88);color:#fff;font:700 15px var(--font);pointer-events:auto;touch-action:none}
 .touch #jumpBtn{display:block}
-#blkBtn,#crouchBtn,#eatBtn{display:none;position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);color:#fff;font:700 14px var(--font);pointer-events:auto;touch-action:none;z-index:35}
+#blkBtn,#crouchBtn,#eatBtn,#spellBtn{display:none;position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);color:#fff;font:700 14px var(--font);pointer-events:auto;touch-action:none;z-index:35}
 #blkBtn{right:calc(22px + var(--safe-right));bottom:calc(190px + var(--safe-bottom));width:72px;height:72px;background:rgba(70,110,180,.82)}
 #crouchBtn{right:calc(108px + var(--safe-right));bottom:calc(168px + var(--safe-bottom));width:58px;height:58px;background:rgba(90,80,120,.82)}
 #eatBtn{right:calc(196px + var(--safe-right));bottom:calc(164px + var(--safe-bottom));width:58px;height:58px;background:rgba(180,110,60,.82)}
-#blkBtn,#crouchBtn,#eatBtn,#jumpBtn{opacity:.94;transition:transform .08s,background .08s}
-#blkBtn:active,#crouchBtn:active,#eatBtn:active,#jumpBtn:active{transform:scale(1.14);filter:brightness(1.25)}
+#spellBtn{right:calc(196px + var(--safe-right));bottom:calc(234px + var(--safe-bottom));width:58px;height:58px;background:rgba(120,70,190,.88)}
+#houseLine{font-size:12px;color:#ffd9a0;line-height:1.45}
+#blkBtn,#crouchBtn,#eatBtn,#spellBtn,#jumpBtn{opacity:.94;transition:transform .08s,background .08s}
+#blkBtn:active,#crouchBtn:active,#eatBtn:active,#spellBtn:active,#jumpBtn:active{transform:scale(1.14);filter:brightness(1.25)}
 #combatTag{bottom:calc(76px + var(--safe-bottom))!important}
 @media (max-height:500px){
   #actBtn{width:76px;height:76px;bottom:calc(72px + var(--safe-bottom))}
@@ -91,7 +93,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   #eatBtn{width:50px;height:50px;right:calc(166px + var(--safe-right));bottom:calc(76px + var(--safe-bottom))}
 }
 #crouchBtn.on{background:#ffd37a;color:#2b1c05}
-.touch #blkBtn,.touch #crouchBtn,.touch #eatBtn{display:block}
+.touch #blkBtn,.touch #crouchBtn,.touch #eatBtn,.touch #spellBtn{display:block}
 #invMenu{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,10,7,.55);padding:14px;box-sizing:border-box}
 #invMenu[hidden]{display:none}
 #deathOverlay[hidden]{display:none!important}
@@ -156,6 +158,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
     <div id="clock"></div>
     <div id="inv"></div>
     <div id="toolsLine"></div>
+    <div id="houseLine"></div>
   </div>
 
   <div id="side" class="hud">
@@ -188,6 +191,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <button id="blkBtn" type="button">🧱方块</button>
   <button id="crouchBtn" type="button">🤫蹲</button>
   <button id="eatBtn" type="button">🍖吃</button>
+  <button id="spellBtn" type="button">🔮法术</button>
 
   <div id="bottomBar">
     <button id="menuPlace" type="button">🧱 放置</button>
@@ -226,7 +230,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(遗迹房屋版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(遗迹与NPC版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -235,16 +239,17 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>1–0 / - = \</dt><dd>选要放的东西:1木板 2草方块 3泥土 4沙子 5石砖 6玻璃 7营火 8木墙 9石墙 0TNT -制作台 =熔炉 \床</dd>
         <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
         <dt>E / C</dt><dd>E 背包(点方块选中、点食物吃),C 制作面板</dd>
-        <dt>Q / R / Z / G / T / F</dt><dd>Q 吃食物,R 床边睡觉,Z 切换武器,G 放船/上下船,T 钢铁船船舱储物,F 开门/开箱子/开宝箱(右键或点按也可以)</dd>
+        <dt>Q / R / Z / G / T / F</dt><dd>Q 吃食物,R 床边睡觉,Z 切换武器,G 放船/上下船,T 钢铁船船舱储物,F 开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以)</dd>
+        <dt>Y / U</dt><dd>Y 释放已学法术(耗饱食),U 切换法术;法术书找魔导士买,在背包点开学习</dd>
         <dt>H / P / Esc</dt><dd>打开菜单看按键/暂停;M 开关声音</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个</dd>
       </dl>
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
-        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西</dd>
+        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。</p>
       <div class="audio">
         <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
         <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
@@ -420,7 +425,7 @@ function wallLike(t){return t==='wall'||t==='stoneWall'||t==='block'||t==='rwall
 
 /* ---------- state ---------- */
 const S={};
-let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
+let hits={},shakes={},slimes=[],deer=[],npcs=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
 let crouching=false,touchCrouch=false,ruinT=0,chestOpen=false,btnDestroy=false,touchTarget=null,destroyTarget=null,placeTarget=null,lockTarget=null,tapInfo=null,longHintShown=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
 
 function objAt(x,y){
@@ -489,7 +494,7 @@ function nearestFire(x,y,r,onlyCamp){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0},tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0,bookFire:0,bookFrost:0,bookHeal:0,bookBolt:0,enchSharp:0,enchFire:0,enchFrost:0,enchVamp:0,enchThorns:0,enchSwift:0},spells:{},selSpell:null,tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -514,7 +519,7 @@ function newWorld(){
   S.terr={};
   const sp=findSpawn();
   Object.assign(S,baseState(seed,sp.x,sp.y));
-  hits={};shakes={};slimes=[];deer=[];floats=[];arrows=[];
+  hits={};shakes={};slimes=[];deer=[];npcs=[];floats=[];arrows=[];
   rebuildFires();
 }
 function load(){
@@ -525,10 +530,10 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
+    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{}});
     for(const k in S)delete S[k];
     Object.assign(S,b);
-    hits={};shakes={};slimes=[];deer=[];floats=[];arrows=[];
+    hits={};shakes={};slimes=[];deer=[];npcs=[];floats=[];arrows=[];
     rebuildFires();
     if(S.hp<=0)respawn(false);
     return true;
@@ -537,7 +542,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,st:S.st,dep:S.dep,terr:S.terr}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr}));
   }catch(e){}
 }
 
@@ -566,7 +571,7 @@ function toast(msg){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt,col:col||'#fff',t:1.1,max:1.1});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
@@ -577,7 +582,9 @@ function updateHud(){
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
   $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
   $('inv').innerHTML=INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join('');
-  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'');
+  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+(learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' (Y释放 U切换)':'');
+  const hl=$('houseLine');if(hl)hl.textContent=houseHudText();
+  const sb=$('spellBtn');if(sb)sb.textContent=learnedSpells().length?SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+'法术':'🔮法术';
   const i=S.inv,sl=document.querySelectorAll('.slot');
   sl[0].disabled=!(i.wood>=5&&i.stone>=3);
   sl[1].disabled=!(i.wood>=3);
@@ -658,7 +665,7 @@ function die(){
   closeCraftPanel();closeInvMenu();closeActionMenu();closeChestPanel();destroyMode=false;
   for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;joy.x=joy.y=0;
   clearInventory();
-  slimes=[];
+  slimes=[];npcs=[];openTradeNpc=null;
   updateHud();
   save();
 }
@@ -695,19 +702,19 @@ function tryJump(){
   if(!running||S.dead>0||invOpen||S.pz>0)return;
   S.vz=9.2;S.pz=.01;SFX.jump();
 }
-const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢',chest:'📦',door:'🚪',roofWood:'🏠',roofStone:'🏠',window:'🪟',lamp:'🏮',fence:'🚧'};
+const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'⛏️',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'🔩',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢',chest:'📦',door:'🚪',roofWood:'🏠',roofStone:'🏠',window:'🪟',lamp:'🏮',fence:'🚧',bookFire:'📕',bookFrost:'📘',bookHeal:'📗',bookBolt:'📙',enchSharp:'✨',enchFire:'✨',enchFrost:'✨',enchVamp:'✨',enchThorns:'✨',enchSwift:'✨'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
-const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去',bookFire:'魔导士出售,点开学习火球术(Y释放,耗饱食)',bookFrost:'魔导士出售,点开学习冰冻新星',bookHeal:'魔导士出售,点开学习治疗术',bookBolt:'魔导士出售,点开学习闪电链',enchSharp:'站在附魔台旁点开:武器锋利Lv2',enchFire:'站在附魔台旁点开:武器火焰Lv2',enchFrost:'站在附魔台旁点开:武器冰冻Lv2',enchVamp:'站在附魔台旁点开:武器吸血Lv2',enchThorns:'站在附魔台旁点开:铠甲荆棘Lv2',enchSwift:'站在附魔台旁点开:铠甲迅捷Lv2'};
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.weapon,S.weapons,S.ench,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast')]);
+  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.weapon,S.weapons,S.ench,S.spells,S.selSpell,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench')]);
   if(sig===invSig)return;
   invSig=sig;
   $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / 100<br>饱食 '+Math.round(S.food)+' / 100<br>'+
     ['axe','pick','sword'].map(k=>TOOL_ICONS[k]+' '+TOOL_NAMES[k]+':'+TOOL_TIERS[S.tools[k]]).join('<br>')+
     '<br>🛡️ 铠甲:'+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+
-    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br><small>按 Z 切换武器</small>'+
+    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br><small>按 Z 切换武器</small>'+(learnedSpells().length?'<br>🔮 法术:'+learnedSpells().map(k=>SPELL_DEFS[k].icon+SPELL_DEFS[k].name).join(' ')+'<br><small>Y释放 · U切换 · 当前:'+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+'</small>':'<br><small>法术:石屋+附魔台吸引魔导士,买法术书学习</small>')+
     (()=>{const ei=enchantInfo();return ei?'<br>🔮 附魔台:等级'+ei.lv+'(书架'+ei.shelf+'/8 营火'+ei.fire+' 法阵方块'+ei.fancy+'/4) 消耗魔法石×'+ei.cost+(ei.next?'<br><small>'+ei.next+'</small>':'<br><small>高级双附魔已解锁</small>'):'';})();
   const gridEl=$('invGrid');gridEl.innerHTML='';
   for(const [k,n] of INV_NAMES){
@@ -717,7 +724,9 @@ function renderInvMenu(){
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
       const hint=$('invHint');if(hint)hint.textContent=n+':'+(INV_DESC[k]||'');
-      if(k==='woodBoat'){launchBoat('wood');}
+      if(BOOK_SPELL[k]){learnSpellBook(k);}
+      else if(ENCH_BOOK[k]){useEnchBook(k);}
+      else if(k==='woodBoat'){launchBoat('wood');}
       else if(k==='steelBoat'){launchBoat('steel');}
       else if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
       else if(k==='apple'||k==='berry'||k==='meat'){
@@ -1132,6 +1141,7 @@ function cellFreeForPlace(tx,ty,allowStack){
   if(tileOverlapsEntity(tx,ty,S.px,S.py,.34))return '离得太近了,先退一步再放';
   for(const e of slimes)if(tileOverlapsEntity(tx,ty,e.x,e.y,.32))return '有史莱姆挡着';
   for(const e of deer)if(tileOverlapsEntity(tx,ty,e.x,e.y,.34))return '有鹿挡着';
+  for(const e of npcs)if(tileOverlapsEntity(tx,ty,e.x,e.y,.34))return '有客人挡着,别把人砌进墙里';
   const st=stAt(tx,ty);
   if(st&&st.t!=='rfloor'&&!(allowStack&&st.t==='block'))return '这个格子已经有东西了';
   if(!allowStack&&objAt(tx,ty))return '这个格子有树/石头/草丛,先清掉再放';
@@ -1300,6 +1310,9 @@ function interactTile(tx,ty){
 }
 function interactNearest(){
   if(!running||S.dead>0||invOpen)return false;
+  let npcBest=null,npcBd=2.9;
+  for(const e of npcs){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<npcBd){npcBd=d;npcBest=e;}}
+  if(npcBest){openTrade(npcBest);return true;}
   let best=null,bd=2.7;
   for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
     const st=stAt(x,y);
@@ -1333,6 +1346,346 @@ function checkTreasureGuards(){
     save();
     return;
   }
+}
+/* ---------- modular houses, NPC visitors, trade & spells ---------- */
+let houseCache={player:null,near:[],list:[],wallNear:0},houseT=.2,npcT=1.2,prevHouseTier=0,openTradeNpc=null,spellCd=0;
+const SPELL_DEFS={
+  fire:{name:'火球术',icon:'🔥',food:6,desc:'火球伤害14+燃烧+溅射'},
+  frost:{name:'冰冻新星',icon:'❄️',food:5,desc:'周围4格伤害6+减速4秒'},
+  heal:{name:'治疗术',icon:'💚',food:8,desc:'恢复35生命'},
+  bolt:{name:'闪电链',icon:'⚡',food:10,desc:'闪电伤害18并跳跃2个敌人'}
+};
+const SPELL_ORDER=['fire','frost','heal','bolt'];
+const BOOK_SPELL={bookFire:'fire',bookFrost:'frost',bookHeal:'heal',bookBolt:'bolt'};
+const ENCH_BOOK={enchSharp:'sharp',enchFire:'fire',enchFrost:'frost',enchVamp:'vamp',enchThorns:'thorns',enchSwift:'swift'};
+function learnedSpells(){return SPELL_ORDER.filter(k=>S.spells&&S.spells[k]);}
+function houseBarrierKind(st){
+  if(!st)return null;
+  if(st.t==='wall')return 'wood';
+  if(st.t==='stoneWall')return 'stone';
+  if(st.t==='window')return 'window';
+  if(st.t==='door')return 'door';
+  if(st.t==='block'&&st.kind==='plank')return 'wood';
+  if(st.t==='block'&&(st.kind==='stoneBrick'||st.kind==='glass'))return 'stone';
+  return null;
+}
+function analyzeHouseAt(sx,sy){
+  if(houseBarrierKind(stAt(sx,sy)))return null;
+  const seen=new Set([sx+','+sy]),q=[[sx,sy]],tiles=[];
+  let leak=false;
+  while(q.length){
+    const [x,y]=q.pop();
+    if(getB(x,y)<2){leak=true;continue;}
+    tiles.push({x,y});
+    if(tiles.length>200||Math.abs(x-sx)>20||Math.abs(y-sy)>20){leak=true;break;}
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy,k=nx+','+ny;
+      if(seen.has(k))continue;
+      seen.add(k);
+      if(houseBarrierKind(stAt(nx,ny)))continue;
+      q.push([nx,ny]);
+    }
+  }
+  if(leak||tiles.length>200)return {enclosed:false,area:tiles.length,tiles,tileSet:seen,tier:0};
+  const bound=new Map();
+  let roof=0,lamp=0,ench=0,shelf=0,cx=0,cy=0;
+  for(const t of tiles){
+    cx+=t.x+.5;cy+=t.y+.5;
+    const st=stAt(t.x,t.y);
+    if(st){
+      if(st.t==='roofWood'||st.t==='roofStone')roof++;
+      else if(st.t==='lamp')lamp++;
+      else if(st.t==='ench')ench++;
+      else if(st.t==='shelf')shelf++;
+    }
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=t.x+dx,ny=t.y+dy,k=nx+','+ny;
+      if(bound.has(k))continue;
+      const kind=houseBarrierKind(stAt(nx,ny));
+      if(kind)bound.set(k,{x:nx,y:ny,kind});
+    }
+  }
+  let wood=0,stone=0,win=0,doors=[];
+  for(const b of bound.values()){
+    if(b.kind==='wood')wood++;
+    else if(b.kind==='stone')stone++;
+    else if(b.kind==='window')win++;
+    else if(b.kind==='door')doors.push(b);
+  }
+  const walls=wood+stone,area=tiles.length;
+  const roofCov=area?roof/area:0;
+  const stoneRatio=walls?stone/walls:0;
+  const missing=[];
+  if(area<4)missing.push('屋内至少4格(现'+area+')');
+  if(walls<4)missing.push('墙太少(现'+walls+')');
+  if(doors.length<1)missing.push('缺木门');
+  if(roofCov<.5)missing.push('屋顶覆盖'+Math.round(roofCov*100)+'%(需≥50%,在屋内格放屋顶)');
+  const tier=missing.length?0:(stoneRatio>=.6?2:1);
+  doors.sort((a,b)=>a.x-b.x||a.y-b.y);
+  return {enclosed:true,area,tiles,tileSet:seen,cx:cx/area,cy:cy/area,wood,stone,win,door:doors.length,walls,roof,roofCov,lamp,ench,shelf,stoneRatio,missing,tier,
+    label:tier===2?'石屋':tier===1?'木屋':'未成形的房子',
+    key:doors.length?'h'+doors[0].x+','+doors[0].y:'h'+Math.round(cx/area)+','+Math.round(cy/area)};
+}
+function findHouses(){
+  const seeds=[[Math.floor(S.px),Math.floor(S.py)]],seedSeen=new Set([seeds[0].join(',')]);
+  let wallNear=0;
+  for(const key in S.st){
+    const st=S.st[key];
+    if(Math.abs(st.x-S.px)>34||Math.abs(st.y-S.py)>34)continue;
+    if(Math.abs(st.x-S.px)<=9&&Math.abs(st.y-S.py)<=9&&(houseBarrierKind(st)||st.t==='roofWood'||st.t==='roofStone'))wallNear++;
+    if(st.t!=='door'&&st.t!=='ench')continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const k=(st.x+dx)+','+(st.y+dy);
+      if(!seedSeen.has(k)){seedSeen.add(k);seeds.push([st.x+dx,st.y+dy]);}
+    }
+  }
+  const byKey=new Map();
+  for(const [x,y] of seeds){
+    const h=analyzeHouseAt(x,y);
+    if(h&&h.enclosed&&!byKey.has(h.key))byKey.set(h.key,h);
+  }
+  const list=[...byKey.values()];
+  const pk=Math.floor(S.px)+','+Math.floor(S.py);
+  const player=list.find(h=>h.tileSet.has(pk))||null;
+  const near=list.filter(h=>h.tier>=1).sort((a,b)=>Math.hypot(a.cx-S.px,a.cy-S.py)-Math.hypot(b.cx-S.px,b.cy-S.py));
+  houseCache={player,near,list,wallNear};
+  const pt=player?player.tier:0;
+  if(pt>prevHouseTier&&running)toast('🏠 这里是'+player.label+'!屋顶覆盖'+Math.round(player.roofCov*100)+'%'+(player.lamp?',有灯更招客人':'')+(pt===1?',白天游行商人可能来访':player.ench?',商人和魔导士都可能来访':',放上附魔台可吸引魔导士'));
+  prevHouseTier=pt;
+  for(const n of [...npcs]){
+    const h=list.find(x=>x.key===n.houseKey);
+    const ok=h&&h.tier>=(n.kind==='mage'?2:1)&&(n.kind!=='mage'||h.ench>0);
+    if(!ok)leaveNpc(n,'房子拆了或不再符合条件');
+    else n.tiles=h.tiles;
+  }
+  return houseCache;
+}
+function houseHudText(){
+  const p=houseCache.player;
+  if(p&&p.enclosed){
+    if(p.tier)return '🏠 '+p.label+' · 屋顶'+Math.round(p.roofCov*100)+'%'+(p.lamp?' · 🏮有灯(客人更爱来)':' · 无灯(可选加分)')+(p.ench?' · 🔮附魔台':'')+' · '+(p.tier===2&&p.ench?'商人/魔导士可能来访':p.tier===2?'商人可能来访,放附魔台招魔导士':'商人可能来访,石墙≥60%升级石屋');
+    return '🏠 房子未完成:'+p.missing.join('、');
+  }
+  const n=houseCache.near[0];
+  if(n)return '🏠 附近有'+n.label+(n.ench?'🔮':'')+' · 白天'+(n.tier===2&&n.ench?'商人/魔导士':'商人')+'可能来访(小地图金/紫点)';
+  if(houseCache.wallNear>=4)return '🏠 建房:墙/窗围合封闭+木门+屋顶覆盖≥50%→木屋;石墙占60%→石屋';
+  return '🏠 用木墙/石墙+门+屋顶围出房子,商人会来访';
+}
+function npcFreeTile(house){
+  const list=[...house.tiles].sort(()=>Math.random()-.5);
+  for(const t of list){
+    if(getB(t.x,t.y)<2||objAt(t.x,t.y))continue;
+    const st=stAt(t.x,t.y);
+    if(st&&st.t!=='roofWood'&&st.t!=='roofStone'&&st.t!=='rfloor')continue;
+    if(Math.hypot(t.x+.5-S.px,t.y+.5-S.py)<1.2)continue;
+    if(npcs.some(e=>Math.hypot(e.x-(t.x+.5),e.y-(t.y+.5))<1))continue;
+    return t;
+  }
+  return null;
+}
+function spawnNpc(kind,house){
+  const t=npcFreeTile(house);
+  if(!t)return null;
+  const npc={kind,x:t.x+.5,y:t.y+.5,hx:t.x+.5,hy:t.y+.5,tx:t.x+.5,ty:t.y+.5,houseKey:house.key,tiles:house.tiles,
+    stay:100+Math.random()*70,ph:Math.random()*6,dir:1,wt:1,moving:false,
+    name:kind==='mage'?'魔导士':'游行商人'};
+  npcs.push(npc);
+  floatText(npc.x,npc.y-.9,(kind==='mage'?'🧙 ':'🧺 ')+npc.name+'来了!','#ffe9a8');
+  if(Math.hypot(npc.x-S.px,npc.y-S.py)<20)toast((kind==='mage'?'🧙 魔导士':'🧺 游行商人')+'来到了你的'+house.label+'!靠近按 F / 点按交易');
+  SFX.chest();
+  return npc;
+}
+function leaveNpc(n,why){
+  const i=npcs.indexOf(n);if(i<0)return;
+  npcs.splice(i,1);
+  if(openTradeNpc===n){openTradeNpc=null;closeChestPanel();}
+  if(running&&Math.hypot(n.x-S.px,n.y-S.py)<18)toast((n.kind==='mage'?'🧙 ':'🧺 ')+n.name+'离开了'+(why?'('+why+')':''));
+}
+function tryNpcVisit(){
+  if(dayInfo().dark>.35){for(const n of [...npcs])leaveNpc(n,'天黑了');return;}
+  if(S.dead>0)return;
+  const merchantHouse=houseCache.near[0];
+  const mageHouse=houseCache.near.find(h=>h.tier>=2&&h.ench>0);
+  if(merchantHouse&&!npcs.some(n=>n.kind==='merchant')&&Math.random()<.16+(merchantHouse.lamp?.08:0))spawnNpc('merchant',merchantHouse);
+  if(mageHouse&&!npcs.some(n=>n.kind==='mage')&&Math.random()<.15+(mageHouse.lamp?.06:0))spawnNpc('mage',mageHouse);
+}
+function updateNpcs(dt){
+  spellCd=Math.max(0,spellCd-dt);
+  houseT-=dt;if(houseT<=0){houseT=1;findHouses();}
+  npcT-=dt;if(npcT<=0){npcT=3;tryNpcVisit();}
+  for(const n of [...npcs]){
+    n.ph+=dt;n.stay-=dt;
+    if(n.stay<=0){leaveNpc(n,'待够了,继续赶路');continue;}
+    const pd=Math.hypot(S.px-n.x,S.py-n.y);
+    n.wt-=dt;
+    if(n.wt<=0){
+      n.wt=2+Math.random()*3;
+      if(Math.random()<.45||pd<2.4){n.tx=n.x;n.ty=n.y;}
+      else{
+        const t=npcFreeTile({tiles:n.tiles});
+        if(t){n.tx=t.x+.5;n.ty=t.y+.5;}
+      }
+    }
+    const dx=n.tx-n.x,dy=n.ty-n.y,d=Math.hypot(dx,dy);
+    n.moving=d>.12&&pd>=1.4;
+    if(n.moving){
+      n.dir=dx>=0?1:-1;
+      moveEnt(n,dx/d*1.05*dt,dy/d*1.05*dt,.28);
+    }else if(pd<3)n.dir=S.px>=n.x?1:-1;
+  }
+}
+const MERCHANT_GOODS=[
+  {item:'berry',n:5,price:1,desc:'浆果,回饱食'},
+  {item:'apple',n:3,price:2,desc:'苹果,回饱食和少量生命'},
+  {item:'meat',n:2,price:3,desc:'鹿肉,大补饱食'},
+  {item:'wood',n:10,price:2,desc:'建造材料'},
+  {item:'stone',n:10,price:2,desc:'建造材料'},
+  {item:'coal',n:4,price:2,desc:'熔炉燃料/做火把'},
+  {item:'arrow',n:12,price:2,desc:'弓的弹药'},
+  {item:'bullet',n:10,price:3,desc:'枪的弹药'},
+  {item:'bandage',n:1,price:2,desc:'按Q回30生命'},
+  {item:'torch',n:3,price:1,desc:'照明驱怪'}
+];
+const MAGE_GOODS=[
+  {staff:1,name:'🪄 魔法法杖',price:6,desc:'魔法弹伤害7,耗饱食'},
+  {staff:2,name:'🪄 奥术法杖',price:12,desc:'魔法弹伤害11,耗饱食'},
+  {item:'bookFire',n:1,price:5,desc:'背包点开学火球术(Y释放)'},
+  {item:'bookFrost',n:1,price:5,desc:'背包点开学冰冻新星'},
+  {item:'bookHeal',n:1,price:4,desc:'背包点开学治疗术'},
+  {item:'bookBolt',n:1,price:8,desc:'背包点开学闪电链'},
+  {item:'enchSharp',n:1,price:6,desc:'附魔台旁在背包使用:武器锋利Lv2'},
+  {item:'enchFire',n:1,price:6,desc:'附魔台旁使用:武器火焰Lv2'},
+  {item:'enchFrost',n:1,price:6,desc:'附魔台旁使用:武器冰冻Lv2'},
+  {item:'enchVamp',n:1,price:8,desc:'附魔台旁使用:武器吸血Lv2'},
+  {item:'enchThorns',n:1,price:5,desc:'附魔台旁使用:铠甲荆棘Lv2'},
+  {item:'enchSwift',n:1,price:5,desc:'附魔台旁使用:铠甲迅捷Lv2'},
+  {item:'magicStone',n:1,price:4,desc:'附魔材料'}
+];
+function goodOwned(g){
+  if(g.staff)return (S.weapons.staff||0)>=g.staff;
+  if(g.item&&BOOK_SPELL[g.item])return !!(S.spells&&S.spells[BOOK_SPELL[g.item]])||(S.inv[g.item]||0)>0;
+  return false;
+}
+function openTrade(npc){
+  openTradeNpc=npc;
+  npc.tx=npc.x;npc.ty=npc.y;
+  renderTrade();
+  SFX.ui();
+}
+function renderTrade(){
+  const npc=openTradeNpc;
+  if(!npc)return;
+  const mage=npc.kind==='mage';
+  const goods=mage?MAGE_GOODS:MERCHANT_GOODS;
+  let h='<p style="text-align:center;font-size:13px;margin:6px 0">'+(mage?'「石屋配附魔台,好品味。法术与附魔,明码标价。」':'「好房子!走南闯北,就缺个落脚处。看看货吧。」')+'<br>你有 <b>🟡 金 ×'+(S.inv.gold||0)+'</b> · 点商品购买 · Esc 关闭</p>';
+  goods.forEach((g,i)=>{
+    const name=g.name||((ITEM_ICONS[g.item]||'')+' '+(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:''));
+    const owned=goodOwned(g);
+    const dis=owned||(S.inv.gold||0)<g.price;
+    const have=g.item&&!BOOK_SPELL[g.item]&&!ENCH_BOOK[g.item]?' · 现有'+(S.inv[g.item]||0):'';
+    h+='<button data-buy="'+i+'" '+(dis?'disabled':'')+' style="display:flex;justify-content:space-between;gap:8px;width:100%;margin:4px 0;padding:9px 12px;border-radius:9px;border:1px solid #8a6844;background:'+(dis?'#e3d3ae':'#fff8e6')+';cursor:'+(dis?'default':'pointer')+';font-family:inherit;color:#4a3520;text-align:left;opacity:'+(dis?.55:1)+'"><span><b>'+name+'</b><br><small>'+g.desc+have+'</small></span><b style="white-space:nowrap">'+(owned?'已拥有':'🟡 '+g.price+' 金')+'</b></button>';
+  });
+  const panel=bookPanel(mage?'🧙 魔导士':'🧺 游行商人',h);
+  panel.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyGood(goods[+b.dataset.buy]));
+}
+function buyGood(g){
+  if(!g||goodOwned(g))return;
+  if((S.inv.gold||0)<g.price){toast('金不够,需要 '+g.price+' 金(挖铁矿/雪地有机会掉金)');return;}
+  S.inv.gold-=g.price;
+  let label;
+  if(g.staff){
+    S.weapons.staff=g.staff;S.weapon='staff';
+    label=g.name;
+  }else{
+    S.inv[g.item]=(S.inv[g.item]||0)+(g.n||1);
+    label=(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:'');
+  }
+  floatText(S.px,S.py-.9,'买到 '+label,'#ffe27a');
+  toast('买到 '+label+(BOOK_SPELL[g.item]?' — 打开背包点书学习':ENCH_BOOK[g.item]?' — 站附魔台旁在背包点书使用':''));
+  SFX.chest();vibrate(20);
+  updateHud();save();renderTrade();
+}
+function learnSpellBook(k){
+  const key=BOOK_SPELL[k],def=SPELL_DEFS[key];
+  if((S.inv[k]||0)<1){toast('没有'+def.name+'书,找魔导士买');return;}
+  if(S.spells&&S.spells[key]){toast('已经学会'+def.name+'了');return;}
+  S.inv[k]--;
+  if(!S.spells)S.spells={};
+  S.spells[key]=true;S.selSpell=key;
+  toast('✨ 学会'+def.icon+def.name+'!'+def.desc+' · 按 Y 释放(耗饱食'+def.food+'),U 切换法术');
+  floatText(S.px,S.py-.9,def.icon+' '+def.name,'#e6c8ff');
+  SFX.chest();invSig='';updateHud();save();
+}
+function useEnchBook(k){
+  const id=ENCH_BOOK[k],en=ENCHANTS.find(e=>e.id===id);
+  if((S.inv[k]||0)<1){toast('没有这本附魔书,找魔导士买');return;}
+  if(!enchantInfo()){toast('需要站在附魔台旁边才能用附魔书');return;}
+  const armorEffect=id==='thorns'||id==='swift';
+  if(armorEffect&&!(S.armor>0)){toast('先有一套铠甲再附魔');return;}
+  S.inv[k]--;
+  if(armorEffect)S.ench.armor={id:en.id,name:en.name,lv:2};
+  else S.ench.weapon={id:en.id,name:en.name,lv:2};
+  toast('✨ 附魔书生效:'+(armorEffect?'铠甲':'武器')+' '+en.name+' Lv2('+en.desc+')');
+  floatText(S.px,S.py-.9,'✨ '+en.name+' Lv2','#e6c8ff');
+  SFX.chest();invSig='';updateHud();save();
+}
+function cycleSpell(){
+  if(!running||S.dead>0)return;
+  const list=learnedSpells();
+  if(!list.length){toast('还没学会法术:石屋里放附魔台,魔导士会来卖法术书');return;}
+  const i=list.indexOf(S.selSpell);
+  S.selSpell=list[(i+1)%list.length];
+  const d=SPELL_DEFS[S.selSpell];
+  toast('🔮 当前法术:'+d.icon+d.name+'('+d.desc+',耗饱食'+d.food+') 按 Y 释放');
+  SFX.ui();updateHud();save();
+}
+function castSpell(){
+  if(!running||S.dead>0||invOpen||chestOpen||spellCd>0)return;
+  const list=learnedSpells();
+  if(!list.length){toast('还没学会法术:石屋+附魔台吸引魔导士,买法术书在背包点开学习');return;}
+  const key=S.selSpell&&S.spells[S.selSpell]?S.selSpell:list[0];
+  S.selSpell=key;
+  const def=SPELL_DEFS[key];
+  if(S.food<def.food){toast('饱食不够释放'+def.name+'(需'+def.food+'),先吃东西');return;}
+  if(key==='heal'&&S.hp>=100){toast('生命已满,不用治疗');return;}
+  let targets=[];
+  if(key==='bolt'){
+    let pool=[...slimes].filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<10.5);
+    let from={x:S.px,y:S.py};
+    for(let i=0;i<3&&pool.length;i++){
+      pool.sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y));
+      const t=pool.shift();
+      if(Math.hypot(t.x-from.x,t.y-from.y)>(i?4.5:10.5))break;
+      targets.push(t);from=t;
+    }
+    if(!targets.length){toast('附近没有敌人,闪电无处可劈');return;}
+  }
+  if(key==='frost'){
+    targets=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<4.2);
+    if(!targets.length){toast('周围4格没有敌人,别浪费冰冻新星');return;}
+  }
+  S.food-=def.food;spellCd=.85;S.swing=.18;
+  if(key==='fire'){
+    let tx=S.fx,ty=S.fy,bd=13,bt=null;
+    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
+    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*12,vy:ty*12,t:1.25,friendly:true,dmg:14,kind:'spellFire',spell:'fire'});
+    floatText(S.px+tx,S.py+ty-.7,'🔥 火球术','#ffb060');
+    SFX.rockBreak();
+  }else if(key==='frost'){
+    for(const e of [...targets]){e.slowT=4;floatText(e.x,e.y-.8,'❄️ 冰冻','#aef3ff');damageMonster(e,6);}
+    for(let i=0;i<8;i++){const a=i/8*6.2832;floatText(S.px+Math.cos(a)*2.2,S.py+Math.sin(a)*2.2-.5,'❄️','#aef3ff');}
+    SFX.berry();
+  }else if(key==='heal'){
+    S.hp=Math.min(100,S.hp+35);
+    floatText(S.px,S.py-.9,'💚 +35 生命','#a8f0c0');
+    SFX.eat();
+  }else if(key==='bolt'){
+    targets.forEach((e,i)=>{floatText(e.x,e.y-.9,'⚡ 闪电','#ffe27a');damageMonster(e,i?11:18);});
+    SFX.rockBreak();vibrate(30);
+  }
+  updateHud();save();
 }
 function sleepInBed(){
   if(!running||S.dead>0)return;
@@ -1823,8 +2176,10 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyV'&&!e.repeat)cycleBlock();
   if(e.code==='KeyR'&&!e.repeat)sleepInBed();
   if(e.code==='KeyQ'&&!e.repeat)eatBest();
-  if(e.code==='KeyF'&&!e.repeat){if(!interactNearest())toast('附近没有门/箱子/宝箱可互动');}
+  if(e.code==='KeyF'&&!e.repeat){if(!interactNearest())toast('附近没有门/箱子/宝箱/NPC可互动');}
   if(e.code==='KeyZ'&&!e.repeat)cycleWeapon();
+  if(e.code==='KeyY'&&!e.repeat)castSpell();
+  if(e.code==='KeyU'&&!e.repeat)cycleSpell();
   if(e.code==='KeyG'&&!e.repeat)toggleBoat();
   if(e.code==='KeyT'&&!e.repeat)boatStorage();
   if((e.code==='KeyH'||e.code==='KeyP')&&!e.repeat)openMenu();
@@ -1876,6 +2231,8 @@ function tapTileAction(tx,ty,phase){
   const dist=Math.hypot(tx+.5-S.px,ty+.5-S.py);
   faceTile(tx,ty);
   touchTarget={x:tx,y:ty,t:performance.now()};
+  const npcTap=npcs.find(e=>Math.hypot(e.x-(tx+.5),e.y-(ty+.5))<1.1&&Math.hypot(e.x-S.px,e.y-S.py)<=3.6);
+  if(npcTap){if(phase==='up')openTrade(npcTap);return;}
   const ist=stAt(tx,ty);
   if(ist&&(ist.t==='door'||ist.t==='chest'||ist.t==='treasure')&&dist<=3.4){
     if(phase==='up')interactTile(tx,ty);
@@ -1986,6 +2343,10 @@ blkBtn.addEventListener('pointerup',blkUp);blkBtn.addEventListener('pointercance
 $('crouchBtn').addEventListener('pointerdown',e=>{e.preventDefault();touchCrouch=!touchCrouch;$('crouchBtn').classList.toggle('on',touchCrouch);toast(touchCrouch?'🤫 蹲下潜行,怪物很难发现你':'站起来了');});
 $('eatBtn').addEventListener('pointerdown',e=>{e.preventDefault();eatBest();});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
+let spellPressT=0,spellLong=false;
+$('spellBtn').addEventListener('pointerdown',e=>{e.preventDefault();spellLong=false;spellPressT=setTimeout(()=>{spellLong=true;cycleSpell();vibrate(25);},650);try{$('spellBtn').setPointerCapture(e.pointerId);}catch(_){}});
+$('spellBtn').addEventListener('pointerup',()=>{clearTimeout(spellPressT);if(!spellLong)castSpell();});
+$('spellBtn').addEventListener('pointercancel',()=>clearTimeout(spellPressT));
 $('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
 $('invClose').addEventListener('click',closeInvMenu);
 $('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();setMouseMode(false);});
@@ -2145,6 +2506,7 @@ function update(dt){
   }
   spawnT-=dt;if(spawnT<=0){spawnT=2.4;trySpawn();}
   ruinT-=dt;if(ruinT<=0){ruinT=.4;checkTreasureGuards();}
+  updateNpcs(dt);
   const di=dayInfo();
   audioAmbient(dt,di);
 
@@ -2222,7 +2584,7 @@ function update(dt){
     const a=arrows[i];a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;
     if(a.friendly){
       let hit=false;
-      for(const e of slimes){if(Math.hypot(a.x-e.x,a.y-e.y)<(e.kind==='boss'?.8:.5)){damageMonster(e,a.dmg||3);hit=true;break;}}
+      for(const e of [...slimes]){if(Math.hypot(a.x-e.x,a.y-e.y)<(e.kind==='boss'?.8:.5)){damageMonster(e,a.dmg||3);if(a.spell==='fire'){e.burnT=3;floatText(e.x,e.y-.9,'🔥 燃烧','#ffb060');for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.9){o.burnT=2;damageMonster(o,7);}}hit=true;break;}}
       if(!hit)for(let j=deer.length-1;j>=0;j--){const e=deer[j];if(Math.hypot(a.x-e.x,a.y-e.y)<.5){e.hp-=a.dmg||3;floatText(e.x,e.y-.5,'-'+(a.dmg||3),'#ffd0c8');if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(j,1);updateHud();}hit=true;break;}}
       if(hit){arrows.splice(i,1);continue;}
     }else if(Math.hypot(a.x-S.px,a.y-S.py)<.45&&S.pz<.6){if(a.kind==='vine'){hurtPlayer(6);S.slowT=2;floatText(S.px,S.py-.7,'🌿 被藤蔓缠住减速','#a8f0c0');}else hurtPlayer(9);arrows.splice(i,1);continue;}
@@ -2897,6 +3259,103 @@ function drawPlayer(sx,sy,t,shadowY){
   circ(handX,handY,TS*.062,skin);
   if(crouching){ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold '+Math.round(TS*.3)+'px sans-serif';ctx.textAlign='center';ctx.fillText('🤫',sx,headY-TS*.42);}
 }
+function drawNpc(sx,sy,e,t){
+  const mage=e.kind==='mage';
+  const walk=e.moving?Math.sin(t*9+e.ph):0,bob=e.moving?Math.abs(Math.sin(t*9+e.ph))*TS*.03:Math.sin(t*2+e.ph)*TS*.012;
+  shadowAt(sx,sy+TS*.3,TS*.36);
+  const hipY=sy+TS*.1-bob,shY=sy-TS*.3-bob,headY=sy-TS*.52-bob,face=e.dir>=0?1:-1;
+  const skin='#eec39a',skinD='#d29c6d';
+  if(mage){
+    // flowing robe (tapered, two-tone) with star trim
+    poly([[sx-TS*.24,shY],[sx,sy+TS*.34-bob],[sx-TS*.3,sy+TS*.34-bob]],'#4a2d7a');
+    poly([[sx+TS*.24,shY],[sx,sy+TS*.34-bob],[sx+TS*.3,sy+TS*.34-bob]],'#5f3a99');
+    poly([[sx-TS*.13,shY+TS*.02],[sx+TS*.13,shY+TS*.02],[sx,sy+TS*.3-bob]],'#6d47ad');
+    for(let i=0;i<4;i++)circ(sx+(i%2?TS*.12:-TS*.12),shY+TS*(.2+i*.14),TS*.022,'#ffe9a8');
+    seg(sx-TS*.17,hipY-TS*.04,sx+TS*.17,hipY-TS*.04,TS*.07,'#c9a227');
+    circ(sx,hipY-TS*.04,TS*.05,'#7fe7ff');
+    // staff with glowing orb in front hand
+    const hx=sx+face*TS*.34,hy=hipY-TS*.05;
+    seg(hx,hy+TS*.42,hx,headY-TS*.34,TS*.055,'#6b4a26');
+    const pulse=.75+.25*Math.sin(t*4+e.ph);
+    circ(hx,headY-TS*.42,TS*.13*pulse,'rgba(199,146,255,.45)');
+    circ(hx,headY-TS*.42,TS*.085,'#c792ff');circ(hx-TS*.025,headY-TS*.45,TS*.03,'#fff');
+    seg(sx+face*TS*.18,shY+TS*.06,hx,hy,TS*.1,'#5f3a99');circ(hx,hy,TS*.055,skin);
+    // spell book under other arm
+    ctx.save();ctx.translate(sx-face*TS*.27,hipY-TS*.08);ctx.rotate(face*.25);
+    ctx.fillStyle='#7a2d3a';ctx.fillRect(-TS*.11,-TS*.14,TS*.22,TS*.28);
+    ctx.fillStyle='#f6ead0';ctx.fillRect(-TS*.08,-TS*.11,TS*.16,TS*.22);
+    circ(0,0,TS*.04,'#c792ff');ctx.restore();
+    seg(sx-face*TS*.18,shY+TS*.06,sx-face*TS*.27,hipY-TS*.02,TS*.1,'#4a2d7a');
+  }else{
+    // big backpack behind body with rolled blanket + goods poking out
+    const bx=sx-face*TS*.3;
+    poly([[bx-TS*.17,shY-TS*.16],[bx+TS*.15,shY-TS*.2],[bx+TS*.19,hipY+TS*.16],[bx-TS*.15,hipY+TS*.18]],'#8a5a34');
+    poly([[bx-TS*.17,shY-TS*.16],[bx+TS*.15,shY-TS*.2],[bx+TS*.16,shY+TS*.06],[bx-TS*.16,shY+TS*.1]],'#a9743f');
+    ell(bx,shY-TS*.24,TS*.2,TS*.09,'#b04a3a');ell(bx,shY-TS*.24,TS*.2,TS*.04,'#d97a5a');
+    circ(bx-TS*.08,shY-TS*.12,TS*.05,'#f2c94c');circ(bx+TS*.07,shY-TS*.1,TS*.045,'#7fb069');
+    seg(bx-TS*.16,hipY-TS*.02,bx+TS*.18,hipY-TS*.05,TS*.05,'#5b3a1d');
+    // legs + boots
+    seg(sx-TS*.09,hipY,sx-TS*.1+walk*TS*.12,sy+TS*.3,TS*.12,'#5a4632');
+    seg(sx+TS*.09,hipY,sx+TS*.1-walk*TS*.12,sy+TS*.3,TS*.12,'#6b543c');
+    ell(sx-TS*.1+walk*TS*.12+face*TS*.03,sy+TS*.32,TS*.085,TS*.04,'#3f2c18');
+    ell(sx+TS*.1-walk*TS*.12+face*TS*.03,sy+TS*.32,TS*.085,TS*.04,'#3f2c18');
+    // cloak / tunic two-tone + belt + coin pouch
+    poly([[sx-TS*.22,shY],[sx,shY-TS*.03],[sx,hipY+TS*.06],[sx-TS*.18,hipY+TS*.06]],'#2e6b5e');
+    poly([[sx,shY-TS*.03],[sx+TS*.22,shY],[sx+TS*.18,hipY+TS*.06],[sx,hipY+TS*.06]],'#3a8a76');
+    poly([[sx-TS*.18,hipY-TS*.03],[sx+TS*.18,hipY-TS*.03],[sx+TS*.18,hipY+TS*.05],[sx-TS*.18,hipY+TS*.05]],'#5b3a1d');
+    ell(sx+face*TS*.17,hipY+TS*.12,TS*.085,TS*.1,'#c9a227');
+    circ(sx+face*TS*.17,hipY+TS*.1,TS*.035,'#ffe27a');
+    // arms; front hand holds a coin
+    seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.28,hipY+walk*TS*.04,TS*.1,'#2e6b5e');
+    circ(sx-face*TS*.28,hipY+walk*TS*.04,TS*.055,skinD);
+    seg(sx+face*TS*.2,shY+TS*.05,sx+face*TS*.32,hipY-TS*.08,TS*.1,'#3a8a76');
+    circ(sx+face*TS*.32,hipY-TS*.08,TS*.055,skin);
+    circ(sx+face*TS*.36,hipY-TS*.16,TS*.05,'#f2c94c');circ(sx+face*TS*.36,hipY-TS*.16,TS*.028,'#ffe9a8');
+  }
+  // head + face
+  circ(sx-TS*.18,headY+TS*.02,TS*.05,skinD);circ(sx+TS*.18,headY+TS*.02,TS*.05,skin);
+  circ(sx,headY,TS*.2,skin);
+  ell(sx+face*TS*.06,headY+TS*.1,TS*.12,TS*.085,skinD);
+  const ex=face*TS*.04;
+  circ(sx-TS*.07+ex,headY+TS*.01,TS*.026,'#1c1208');circ(sx+TS*.07+ex,headY+TS*.01,TS*.026,'#1c1208');
+  circ(sx-TS*.06+ex,headY,TS*.009,'#fff');circ(sx+TS*.08+ex,headY,TS*.009,'#fff');
+  ell(sx-TS*.12+ex,headY+TS*.08,TS*.035,TS*.022,'rgba(240,130,110,.45)');
+  ell(sx+TS*.12+ex,headY+TS*.08,TS*.035,TS*.022,'rgba(240,130,110,.45)');
+  if(mage){
+    // long white beard + pointed hat with bent tip and stars
+    poly([[sx-TS*.14,headY+TS*.06],[sx+TS*.14,headY+TS*.06],[sx+TS*.05,headY+TS*.52],[sx-TS*.04,headY+TS*.58]],'#e8e4da');
+    poly([[sx,headY+TS*.08],[sx+TS*.14,headY+TS*.06],[sx+TS*.05,headY+TS*.52]],'#cfc9ba');
+    ell(sx,headY-TS*.14,TS*.3,TS*.075,'#3d2566');
+    poly([[sx-TS*.19,headY-TS*.15],[sx+TS*.19,headY-TS*.15],[sx+face*TS*.3,headY-TS*.62],[sx+face*TS*.08,headY-TS*.52]],'#4a2d7a');
+    poly([[sx,headY-TS*.15],[sx+TS*.19,headY-TS*.15],[sx+face*TS*.3,headY-TS*.62],[sx+face*TS*.08,headY-TS*.52]],'#5f3a99');
+    circ(sx+face*TS*.29,headY-TS*.6,TS*.04,'#ffe9a8');
+    circ(sx-TS*.07,headY-TS*.3,TS*.025,'#ffe9a8');circ(sx+TS*.08,headY-TS*.42,TS*.02,'#ffe9a8');
+    seg(sx-TS*.19,headY-TS*.17,sx+TS*.19,headY-TS*.17,TS*.06,'#c9a227');
+  }else{
+    // brown beard + wide-brim hat with feather
+    poly([[sx-TS*.13,headY+TS*.05],[sx+TS*.13,headY+TS*.05],[sx+TS*.07,headY+TS*.34],[sx-TS*.06,headY+TS*.36]],'#6b4a26');
+    ctx.strokeStyle='#8a4a3a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx+ex,headY+TS*.09,TS*.05,.3,Math.PI-.3);ctx.stroke();
+    ell(sx,headY-TS*.15,TS*.32,TS*.08,'#7a5230');
+    poly([[sx-TS*.18,headY-TS*.15],[sx+TS*.18,headY-TS*.15],[sx+TS*.13,headY-TS*.38],[sx-TS*.13,headY-TS*.38]],'#8a5a34');
+    seg(sx-TS*.17,headY-TS*.2,sx+TS*.17,headY-TS*.2,TS*.06,'#b04a3a');
+    poly([[sx+face*TS*.15,headY-TS*.3],[sx+face*TS*.34,headY-TS*.52],[sx+face*TS*.2,headY-TS*.24]],'#3a8a76');
+  }
+  // name bubble
+  const near=Math.hypot(e.x-S.px,e.y-S.py)<3.4;
+  const label=(mage?'🧙 ':'🧺 ')+e.name+(near?(isTouch?' · 点按交谈':' · F交谈'):'');
+  ctx.font='700 '+Math.max(11,Math.round(TS*.34))+'px '+FONT;
+  const tw=ctx.measureText(label).width,bw=tw+18,bh=TS*.52;
+  const bx2=sx-bw/2,by2=headY-TS*(mage?1.02:.78)-bh+Math.sin(t*2.4+e.ph)*2;
+  ctx.fillStyle='rgba(255,250,235,.92)';
+  ctx.strokeStyle=mage?'#7a52c9':'#8a6844';ctx.lineWidth=1.6;
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(bx2,by2,bw,bh,9);else ctx.rect(bx2,by2,bw,bh);
+  ctx.fill();ctx.stroke();
+  poly([[sx-6,by2+bh-1],[sx+6,by2+bh-1],[sx,by2+bh+7]],'rgba(255,250,235,.92)');
+  ctx.fillStyle='#4a3520';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(label,sx,by2+bh/2+1);
+  ctx.textBaseline='alphabetic';
+}
 function drawSlime(sx,sy,e,t){
   const bn=Math.abs(Math.sin(t*6+e.ph)),sq=1-bn*.22;
   shadowAt(sx,sy+TS*.26,TS*.36*(1+bn*.15));
@@ -3172,6 +3631,7 @@ function render(t){
   ents.push({k:'p',d:S.px+S.py});
   for(const e of slimes)ents.push({k:'m',d:e.x+e.y,e});
   for(const e of deer)ents.push({k:'d',d:e.x+e.y,e});
+  for(const e of npcs)ents.push({k:'npc',d:e.x+e.y,e});
   for(const key in S.st){const st=S.st[key];if(st.t==='gone')continue;
     if(Math.abs(st.x-S.px)<=R&&Math.abs(st.y-S.py)<=R)
       ents.push({k:st.t,d:st.x+st.y+1+(st.t==='rfloor'?-.7:(st.t==='roofWood'||st.t==='roofStone'||st.t==='rroof')?.9:0),s:st});}
@@ -3199,6 +3659,8 @@ function render(t){
       else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.e.kind==='vine')drawVine(gx,gy,e.e,t);
       else drawSlime(gx,gy,e.e,t);
+    }else if(e.k==='npc'){
+      drawNpc(isoX(e.e.x,e.e.y),isoY(e.e.x,e.e.y,getH(Math.floor(e.e.x),Math.floor(e.e.y))),e.e,t);
     }else if(e.k==='d'){
       drawDeer(isoX(e.e.x,e.e.y),isoY(e.e.x,e.e.y,getH(Math.floor(e.e.x),Math.floor(e.e.y))),e.e);
     }else if(e.k==='o'){
@@ -3218,6 +3680,9 @@ function render(t){
       else if(e.k==='stoneWall')drawStoneWall(sx,sy);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
+      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&(houseCache.player||Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<2.6)){
+        ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
+      }
       else drawStation(sx,sy,st,t,HS);
     }
   }
@@ -3226,7 +3691,11 @@ function render(t){
   for(const a of arrows){
     const gx=isoX(a.x,a.y),gy=isoY(a.x,a.y,getH(Math.floor(a.x),Math.floor(a.y)))-TS*.35;
     const vx=(a.vx-a.vy)*IW*.06,vy=(a.vx+a.vy)*IH*.06;
-    if(a.kind==='staff'){
+    if(a.kind==='spellFire'){
+      ctx.fillStyle='rgba(255,120,40,.35)';ctx.beginPath();ctx.arc(gx-vx*2,gy-vy*2,TS*.2,0,6.283);ctx.fill();
+      ctx.fillStyle='#ff8a3c';ctx.beginPath();ctx.arc(gx,gy,TS*.15,0,6.283);ctx.fill();
+      ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(gx,gy,TS*.07,0,6.283);ctx.fill();
+    }else if(a.kind==='staff'){
       ctx.fillStyle='rgba(199,146,255,.35)';ctx.beginPath();ctx.arc(gx-vx*1.6,gy-vy*1.6,TS*.16,0,6.283);ctx.fill();
       ctx.fillStyle='#e6c8ff';ctx.beginPath();ctx.arc(gx,gy,TS*.11,0,6.283);ctx.fill();
       ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(gx,gy,TS*.05,0,6.283);ctx.fill();
@@ -3280,6 +3749,7 @@ function renderMini(){
   for(const f of fires){const i=f.x-cx,j=f.y-cy;if(i>=0&&i<55&&j>=0&&j<55)mctx.fillRect(i-1,j-1,3,3);}
   mctx.fillStyle='#d6334f';
   for(const e of slimes){const i=Math.floor(e.x)-cx,j=Math.floor(e.y)-cy;if(i>=0&&i<55&&j>=0&&j<55)mctx.fillRect(i,j,1,1);}
+  for(const e of npcs){const i=Math.floor(e.x)-cx,j=Math.floor(e.y)-cy;if(i>=0&&i<55&&j>=0&&j<55){mctx.fillStyle=e.kind==='mage'?'#c792ff':'#ffd65c';mctx.fillRect(i-1,j-1,3,3);}}
   mctx.fillStyle='#fff';mctx.fillRect(27-1,27-1,3,3);
   mctx.fillStyle='#2f62c9';mctx.fillRect(27,27,1,1);
 }
@@ -3316,7 +3786,7 @@ function openMenu(){
   startBtn.textContent='继续冒险';newBtn.hidden=false;resetArm();
   intro.hidden=false;
 }
-function start(){audioInit();audioMenu(false);SFX.ui();intro.hidden=true;running=true;last=performance.now();if(S.hp<=0)respawn(false);updateHud();}
+function start(){audioInit();audioMenu(false);SFX.ui();intro.hidden=true;running=true;last=performance.now();if(S.hp<=0)respawn(false);try{findHouses();}catch(e){}updateHud();}
 startBtn.addEventListener('click',start);
 newBtn.addEventListener('click',()=>{
   if(!armed){armed=true;newBtn.textContent='再点一次,丢弃当前存档';clearTimeout(armTimer);armTimer=setTimeout(resetArm,4000);return;}
@@ -3331,6 +3801,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{if(S.px!==undefined)save();});
 
+window.__wilds={S,get npcs(){return npcs;},get slimes(){return slimes;},get arrows(){return arrows;},get houseCache(){return houseCache;},findHouses,analyzeHouseAt,castSpell,cycleSpell,openTrade,spawnNpc,tryNpcVisit,updateNpcs};
 /* ---------- boot ---------- */
 if('ontouchstart' in window||(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){
   isTouch=true;app.classList.add('touch');
