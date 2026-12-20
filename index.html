@@ -31,6 +31,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .bar b{display:block;height:100%;width:100%;border-radius:4px;transition:width .15s}
 #hpBar{background:var(--hp)}
 #foodBar{background:var(--food)}
+#manaBar{background:linear-gradient(90deg,#2f7fe0,#59d6f2,#b48cff)}
+.spellTable{margin-top:10px;border-top:2px dashed #b08d4f;padding-top:8px;font-size:12px;line-height:1.55}
+.spellTable h3{margin:4px 0 6px;font-size:14px;letter-spacing:.15em}
+.spellGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.spellCell{background:rgba(255,250,235,.6);border:1px solid #c4a566;border-radius:8px;padding:5px 7px;overflow-wrap:anywhere}
+.spellCell.learned{border-color:#8a6428;background:#fff3d0;box-shadow:inset 0 0 0 1px #c9a227}
+.spellCell small{color:#7a5f36;display:block}
+@media (max-width:520px){.spellGrid{grid-template-columns:1fr}}
 .bar em{font-style:normal;text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
 #clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.4}
 #clock strong{color:var(--fg);font-weight:600}
@@ -183,6 +191,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="stats" class="hud panel">
     <div class="bar"><span>生命</span><i><b id="hpBar"></b></i><em id="hpNum">100</em></div>
     <div class="bar"><span>饱食</span><i><b id="foodBar"></b></i><em id="foodNum">100</em></div>
+ <div class="bar"><span>魔法</span><i><b id="manaBar"></b></i><em id="manaNum">50</em></div>
     <div id="clock"></div>
     <div id="inv"></div>
     <div id="toolsLine"></div>
@@ -257,6 +266,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
     <div class="invCard">
       <div class="invHead"><span>📖 荒野之书 · 背包</span><button id="invClose" type="button" aria-label="关闭背包">✕</button></div>
       <div class="catTabs" id="invTabs" role="tablist" aria-label="物品分类"></div>
+      <div class="spellTable" id="spellBook"></div>
       <div class="invBody">
         <div class="invChar" id="invChar"></div>
         <div>
@@ -265,14 +275,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
           <div id="invCraft"></div>
         </div>
       </div>
-      <div class="invHint" id="invHint">点物品看简介 · 点方块/建筑选中放置 · 点食物吃掉 · E 或 Esc 合上书</div>
+ <div class="invHint" id="invHint">点物品看简介 · 点方块/建筑选中放置 · 点食物吃掉 · E 或 Esc 合上书</div>
     </div>
   </div>
 
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(全面优化版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(法师体系版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -282,7 +292,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>V / Tab / 滚轮</dt><dd>切换要放的东西(Shift+Tab 反向)</dd>
         <dt>E / C</dt><dd>E 背包(点方块选中、点食物吃),C 制作面板</dd>
         <dt>Q / R / Z / G / T / F</dt><dd>Q 吃食物/低血喝生命药水,R 床边睡觉,Z 切换武器(剑/弓/矛/枪/法杖/鞭子/战锤/回旋镖/炸弹),G 放船/上下船,T 钢铁船船舱储物,F 开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以);速度/夜视药水和Boss召唤图腾在背包点开使用</dd>
-        <dt>Y / U</dt><dd>Y 释放已学法术(耗饱食),U 切换法术;法术书找魔导士买,在背包点开学习</dd>
+        <dt>Y / U</dt><dd>Y 释放已学法术(耗魔法值,蓝条自动回复),U 切换法术;法杖攻击也耗魔法不再耗魔法。法术书:魔导士用魔法石卖初/中级、Boss掉高级、遗迹宝箱随机中级、附魔台抄写、怪物残页×3合成;背包底部有完整法术表</dd>
         <dt>N / 点小地图</dt><dd>打开全屏大地图:已探索地形、房子/遗迹/宝箱/Boss标记,拖动缩放,迷雾可开关;游行商人卖讨伐地图(8金),买后屏幕边缘箭头追踪四大Boss</dd>
         <dt>H / P / Esc</dt><dd>打开菜单看按键/暂停;M 开关声音</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个</dd>
@@ -292,7 +302,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss稀有刷新或用图腾在对应地形召唤:沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),钻石矿附近可能刷新Boss蛮王,击败掉落魔法石,营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss稀有刷新或用图腾在对应地形召唤:沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。31个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电各初·中·高级,另有自然/暗影/神圣/风初级预览;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。</p>
       <div class="audio">
         <label for="musicVol">音乐</label><input id="musicVol" type="range" min="0" max="100" step="1" value="70">
         <label for="sfxVol">音效</label><input id="sfxVol" type="range" min="0" max="100" step="1" value="80">
@@ -616,7 +626,7 @@ function nearestFire(x,y,r,onlyCamp){
   return best;
 }
 function baseState(sd,x,y){
-  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0,bookFire:0,bookFrost:0,bookHeal:0,bookBolt:0,enchSharp:0,enchFire:0,enchFrost:0,enchVamp:0,enchThorns:0,enchSwift:0,redBrick:0,mossBrick:0,logBlock:0,stoneSlab:0,sandstone:0,snowBlock:0,iceBlock:0,obsidian:0,clayBrick:0,woolRed:0,woolBlue:0,carpetRed:0,ladder:0,magmaBlock:0,mushroomBlock:0,clay:0,wool:0,reed:0,mushroom:0,flameCore:0,barbHeart:0,frostCore:0,omenCore:0,bomb:0,potionHp:0,potionSpeed:0,potionNight:0,totemFlame:0,totemBarb:0,totemFrost:0,totemOmen:0,earthCore:0,bookEarth:0,bookPoison:0,enchEarth:0,enchPoison:0,arrowFire:0,arrowEarth:0,arrowFrost:0,arrowPoison:0,huntMap:0},spells:{},selSpell:null,tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},ach:{},buffSpeed:0,buffNight:0,curseT:0,selArrow:'arrow',huntMap:false,explored:{},invCat:'all',cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
+  return {seed:sd,px:x,py:y,sx:x,sy:y,hp:100,food:100,mana:50,robe:0,shieldHp:0,shieldT:0,swiftT:0,healHotT:0,mage:{lv:1,xp:0,prof:{}},inv:{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,arrow:0,gunpowder:0,bullet:0,enchantTable:0,bookshelf:0,torch:0,woodBoat:0,steelBoat:0,chest:0,door:0,roofWood:0,roofStone:0,window:0,lamp:0,fence:0,bookFire:0,bookFrost:0,bookHeal:0,bookBolt:0,enchSharp:0,enchFire:0,enchFrost:0,enchVamp:0,enchThorns:0,enchSwift:0,redBrick:0,mossBrick:0,logBlock:0,stoneSlab:0,sandstone:0,snowBlock:0,iceBlock:0,obsidian:0,clayBrick:0,woolRed:0,woolBlue:0,carpetRed:0,ladder:0,magmaBlock:0,mushroomBlock:0,clay:0,wool:0,reed:0,mushroom:0,flameCore:0,barbHeart:0,frostCore:0,omenCore:0,bomb:0,potionHp:0,potionSpeed:0,potionNight:0,totemFlame:0,totemBarb:0,totemFrost:0,totemOmen:0,earthCore:0,bookEarth:0,bookPoison:0,enchEarth:0,enchPoison:0,arrowFire:0,arrowEarth:0,arrowFrost:0,arrowPoison:0,huntMap:0,potionMana:0},spells:{},selSpell:null,tools:{axe:0,pick:0,sword:0},armor:0,weapon:'melee',weapons:{bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0},ench:{weapon:null,armor:null},boat:null,onBoat:false,time:DAY*.27,st:{},dep:{},terr:{},ach:{},buffSpeed:0,buffNight:0,curseT:0,selArrow:'arrow',huntMap:false,explored:{},invCat:'all',cd:0,hurt:0,swing:0,dead:0,fx:0,fy:1,days:0,pz:0,vz:0,safeT:0};
 }
 function findSpawn(){
   for(let r=0;r<120;r++){
@@ -652,7 +662,7 @@ function load(){
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
     seed=d.seed;chunks.clear();
     const b=baseState(d.seed,d.px,d.py);
-    Object.assign(b,{sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{},invCat:['all','weapon','food','equip','block','material'].includes(d.invCat)?d.invCat:'all'});
+    Object.assign(b,{mana:Number.isFinite(d.mana)?d.mana:undefined,robe:d.robe||0,shieldHp:d.shieldHp||0,shieldT:d.shieldT||0,swiftT:d.swiftT||0,healHotT:0,mage:d.mage||null,sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{},invCat:['all','weapon','food','equip','block','material'].includes(d.invCat)?d.invCat:'all'});
     for(const k in b.inv){const v=b.inv[k];b.inv[k]=Number.isFinite(v)?Math.max(0,Math.floor(v)):0;}
     for(const k in b.tools)b.tools[k]=Math.max(0,Math.min(6,Math.floor(b.tools[k])||0));
     for(const k in b.weapons)b.weapons[k]=Math.max(0,Math.min(3,Math.floor(b.weapons[k])||0));
@@ -660,9 +670,9 @@ function load(){
     b.food=Math.max(0,Math.min(100,b.food));
     if(b.hp>100)b.hp=100;
     for(const k in b.st){const st=b.st[k];
-      if(!st||typeof st!=='object'||typeof st.t!=='string'||!Number.isFinite(st.x)||!Number.isFinite(st.y))delete b.st[k];}
-    for(const k in S)delete S[k];
-    Object.assign(S,b);
+      if(!st||typeof st!=='object'||typeof st.t!=='string'||!Number.isFinite(st.x)||!Number.isFinite(st.y))delete b.st[k];}for(const k in S)delete S[k];
+ Object.assign(S,b);
+ ensureMage(true);
     hits={};shakes={};slimes=[];deer=[];npcs=[];floats=[];arrows=[];
     rebuildFires();
     if(S.hp<=0)respawn(false);
@@ -672,7 +682,7 @@ function load(){
 function save(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all'}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage}));
   }catch(e){}
 }
 
@@ -741,12 +751,14 @@ function updateHud(){
   const hp=Math.max(0,Math.round(S.hp)),fd=Math.max(0,Math.round(S.food));
   $('hpBar').style.width=hp+'%';$('hpNum').textContent=hp;
   $('foodBar').style.width=fd+'%';$('foodNum').textContent=fd;
+ensureMage();const manaMaxV=maxMana(),mn=Math.max(0,Math.round(S.mana||0));
+const mb=$('manaBar');if(mb){mb.style.width=Math.min(100,mn/manaMaxV*100)+'%';$('manaNum').textContent=mn+'/'+manaMaxV;}
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+biomeNameAt(S.px,S.py)+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
+  $('clock').innerHTML='第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+biomeNameAt(S.px,S.py)+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py);
   $('inv').innerHTML=INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).slice(0,9).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join('');
-  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+(learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' (Y释放 U切换)':'');
+  $('toolsLine').textContent='工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+'\n🧙 法师Lv'+mageLv()+' 经验'+Math.floor(S.mage.xp)+'/'+mageXpNext()+(S.robe?' · 👘'+ROBE_DEFS[S.robe].name:'')+(learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' 耗魔'+spellCost(SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]])+' (Y释放 U切换)':'');
   const hl=$('houseLine');if(hl)hl.textContent=houseHudText();
-  const sb=$('spellBtn');if(sb)sb.textContent=learnedSpells().length?SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+'法术':'🔮法术';
+  const sb=$('spellBtn');if(sb)sb.textContent=learnedSpells().length?SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+'法术'+spellCost(SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]]):'🔮法术';
   const i=S.inv,sl=document.querySelectorAll('.slot');
   sl[0].disabled=!(i.wood>=5&&i.stone>=3);
   sl[1].disabled=!(i.wood>=3);
@@ -767,9 +779,16 @@ function updateHud(){
 /* ---------- actions ---------- */
 function hurtPlayer(n,quiet){
   if(S.dead>0||S.hp<=0||(S.safeT||0)>0)return;
-  if(combatState&&rightAct&&!quiet){n=Math.max(1,Math.round(n*.3));floatText(S.px,S.py-.7,'🛡️ 格挡','#aef3ff');spawnP(S.px,S.py,'spark',7);SFX.rock();}
-  const armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8][S.armor||0];
-  if(armorCut&&!quiet){n=Math.max(1,Math.round(n*(1-armorCut)));}
+  if(combatState&&rightAct&&!quiet){n=Math.max(1,Math.round(n*.3));floatText(S.px,S.py-.7,'🛡️ 格挡','#aef3ff');spawnP(S.px,S.py,'spark',7);SFX.rock();} const armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8][S.armor||0];
+let robeCut=S.robe?ROBE_DEFS[S.robe].cut:0;if((S.armor||0)>=4)robeCut*=.5; // heavy armor halves robe physical cut, they still stack
+const guardEn=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].find(e=>e&&e.id==='guard');
+const totalCut=Math.min(.85,1-(1-armorCut)*(1-robeCut)*(1-(guardEn?.05*(guardEn.lv||1):0)));
+if(totalCut&&!quiet){n=Math.max(1,Math.round(n*(1-totalCut)));}
+if(!quiet&&S.shieldHp>0){const ab=Math.min(S.shieldHp,n);S.shieldHp-=ab;n-=ab;
+floatText(S.px,S.py-.75,'🫧 护盾吸收 '+Math.round(ab),'#aef3ff');spawnP(S.px,S.py,'bubble',8);addSpellFx('bubble',S.px,S.py,.5,'140,220,255');
+if(n<=0){S.hurt=Math.max(S.hurt,.12);updateHud();return;}}
+const blessEn=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].find(e=>e&&e.id==='blessing');
+if(blessEn&&!quiet){S.hp=Math.min(100,S.hp+(blessEn.lv||1));spawnP(S.px,S.py,'star',4);}
   const thornEn=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].find(e=>e&&e.id==='thorns');
   if(thornEn&&!quiet){
     let bt=null,bd=2.2;for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
@@ -783,7 +802,7 @@ function clearInventory(){
   for(const k in S.inv)S.inv[k]=0;
   Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,torch:0});
   S.onBoat=false;const bp=document.getElementById('boatPanel');if(bp)bp.remove();
-  S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0};S.ench={weapon:null,armor:null};S.buffSpeed=0;S.buffNight=0;S.curseT=0;S.selArrow='arrow';
+  S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0};S.ench={weapon:null,armor:null};S.robe=0;S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.healHotT=0;S.buffSpeed=0;S.buffNight=0;S.curseT=0;S.selArrow='arrow';
 }
 function validRespawnTile(x,y){
   const b=getB(x,y);
@@ -848,13 +867,13 @@ function respawn(showToast=true){
   }
   if(!sp)sp=randomRespawnPoint();
   S.px=sp.x;S.py=sp.y;if(!bed){S.sx=sp.x;S.sy=sp.y;}
-  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
+  S.hp=100;S.food=100;ensureMage();S.mana=maxMana();S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
   touchCrouch=false;crouching=false;lockTarget=null;btnDestroy=false;destroyTarget=null;combatState=false;
   clearInventory();
   slimes=[];
   updateHud();
   save();
-  if(showToast)toast('你已重生:物资清零,生命和饱食回满'+(Object.values(S.st).some(st=>st.t==='bed')?',在床边醒来':',出生在同一张地图的随机位置'));
+  if(showToast)toast('你已重生:物资清零,生命/饱食/魔法回满,法师等级与已学法术保留'+(Object.values(S.st).some(st=>st.t==='bed')?',在床边醒来':',出生在同一张地图的随机位置'));
 }
 function syncBlkLabel(){const b=$('blkBtn');if(b)b.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';}
 function setMouseMode(destroy){
@@ -870,22 +889,23 @@ function tryJump(){
 }
 const ITEM_ICONS={wood:'🪵',stone:'🪨',berry:'🫐',meat:'🍖',iron:'🔩',grassBlock:'🟩',dirt:'🟫',sand:'🏖️',plank:'🪵',stoneBrick:'🧱',glass:'🪟',stick:'🥢',apple:'🍎',coal:'⚫',gold:'🟡',rawIron:'🪨',craftTable:'🛠️',furnace:'🔥',bed:'🛏️',steel:'⚙️',diamond:'💎',infIngot:'♾️',blastFurnace:'🏭',magicStone:'🔮',string:'🕸️',bandage:'🩹',arrow:'🏹',gunpowder:'🧨',bullet:'🔫',enchantTable:'🔮',bookshelf:'📚',torch:'🕯️',woodBoat:'🛶',steelBoat:'🚢',chest:'📦',door:'🚪',roofWood:'🛖',roofStone:'🏠',window:'🪟',lamp:'🏮',fence:'🚧',bookFire:'📕',bookFrost:'📘',bookHeal:'📗',bookBolt:'📙',enchSharp:'⚔️',enchFire:'🔥',enchFrost:'❄️',enchVamp:'🩸',enchThorns:'🌵',enchSwift:'💨',redBrick:'🧱',mossBrick:'🌿',logBlock:'🪵',stoneSlab:'🪜',sandstone:'🏜️',snowBlock:'❄️',iceBlock:'🧊',obsidian:'⬛',clayBrick:'🟧',woolRed:'🟥',woolBlue:'🟦',carpetRed:'🟥',ladder:'🪜',magmaBlock:'🌋',mushroomBlock:'🍄',clay:'🟤',wool:'🐑',reed:'🌾',mushroom:'🍄',flameCore:'🔥',barbHeart:'❤️',frostCore:'❄️',omenCore:'🔮',bomb:'💣',potionHp:'🧪',potionSpeed:'💨',potionNight:'🌙',totemFlame:'🗿',totemBarb:'🗿',totemFrost:'🗿',totemOmen:'🗿',earthCore:'🪨',bookEarth:'📙',bookPoison:'📗',enchEarth:'🪨',enchPoison:'☠️',arrowFire:'🔥',arrowEarth:'🪨',arrowFrost:'❄️',arrowPoison:'☠️',huntMap:'🗺️'};
 const TOOL_ICONS={axe:'🪓',pick:'⛏️',sword:'🗡️'};
-const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去',bookFire:'魔导士出售,点开学习火球术(Y释放,耗饱食)',bookFrost:'魔导士出售,点开学习冰冻新星',bookHeal:'魔导士出售,点开学习治疗术',bookBolt:'魔导士出售,点开学习闪电链',enchSharp:'站在附魔台旁点开:武器锋利Lv2',enchFire:'站在附魔台旁点开:武器火焰Lv2',enchFrost:'站在附魔台旁点开:武器冰冻Lv2',enchVamp:'站在附魔台旁点开:武器吸血Lv2',enchThorns:'站在附魔台旁点开:铠甲荆棘Lv2',enchSwift:'站在附魔台旁点开:铠甲迅捷Lv2',redBrick:'红砖方块,可放置叠放',mossBrick:'苔石砖方块,古朴建筑',logBlock:'原木方块,树皮+年轮',stoneSlab:'半格台阶,可直接走上去叠放',sandstone:'沙岩方块,沙漠建筑',snowBlock:'雪地方块,破坏雪地获得',iceBlock:'冰块,站上去会滑行',obsidian:'黑曜石,极坚硬方块',clayBrick:'粘土砖方块',woolRed:'红色羊毛方块',woolBlue:'蓝色羊毛方块',carpetRed:'红地毯,平铺可走过',ladder:'梯子,靠墙放下后可攀爬高低差',magmaBlock:'岩浆块,发光发热,站久了烫脚,怪物怕它',mushroomBlock:'蘑菇块,沼泽风情',clay:'沼泽/水边挖地获得,做粘土砖',wool:'蛛丝+草方块纺成,做羊毛/地毯',reed:'沼泽芦苇采集,做地毯/药水',mushroom:'沼泽蘑菇,点开吃掉或做蘑菇块',flameCore:'击败沙漠烈焰虫母掉落,做烈焰鞭/烈焰铠甲',barbHeart:'击败孤高蛮王掉落的大地之心,做蛮王铠甲',frostCore:'击败极寒巫妖掉落,做极寒战锤',omenCore:'击败厄兆法皇掉落的毒核心,做毒法杖/厄兆回旋镖',bomb:'Z切换到炸弹后攻击投掷,范围爆炸',potionHp:'点开或低血按Q:恢复55生命',potionSpeed:'点开:60秒移动+45%',potionNight:'点开:90秒夜里看得清',totemFlame:'在沙漠点开:召唤烈焰虫母',totemBarb:'在高山/雪地/钻石矿旁点开:召唤孤高蛮王',totemFrost:'在雪地/冰湖点开:召唤极寒巫妖',totemOmen:'在沼泽点开:召唤厄兆法皇',earthCore:'击败孤高蛮王掉落,做土法杖',bookEarth:'点开学习土震术(Y释放,石弹震地破甲)',bookPoison:'点开学习毒雾术(Y释放,范围中毒)',enchEarth:'站在附魔台旁点开:武器土附魔(击退破甲)',enchPoison:'站在附魔台旁点开:武器毒附魔(中毒DoT)',arrowFire:'点开选中:弓射火焰箭,燃烧DoT',arrowEarth:'点开选中:弓射土箭,击退破甲',arrowFrost:'点开选中:弓射冰箭,减速冻结',arrowPoison:'点开选中:弓射毒箭,中毒DoT',huntMap:'游行商人出售,屏幕边缘追踪四大Boss'};
+const INV_DESC={wood:'砍树获得,建造和制作的基础材料',stone:'凿石获得,做石墙和熔炉',berry:'浆果丛摘取,吃掉回饱食',meat:'猎鹿获得,大补饱食',iron:'粗铁在熔炉烧成,做铁工具',grassBlock:'破坏草地掉落,可放置/做床',dirt:'破坏森林地面掉落,可放置',sand:'沙滩沙漠掉落,烧玻璃',plank:'木材合成,可放置/做制作台和床',stoneBrick:'石头合成或熔炉烧制,结实方块/做高炉',glass:'沙子合成或烧制,透明方块',stick:'木板合成,做高级工具',apple:'砍树掉落,吃掉回饱食',coal:'凿石/挖山掉落,熔炉和高炉的燃料',gold:'雪地/铁矿掉落,做金工具和无尽锭',rawIron:'挖铁矿获得,熔炉烧成铁',craftTable:'放下后站在旁边解锁高级配方',furnace:'放下后烧铁/玻璃/石砖',bed:'放下后睡觉回血并设重生点',steel:'高炉用铁×4+煤炭×4炼成,做钢工具',diamond:'山地雪地极稀有的钻石矿,铁镐开采',infIngot:'高炉用钻石+钢+金合成,做无尽装备',blastFurnace:'放下后炼钢和合成无尽锭',magicStone:'击败Boss蛮王掉落,蕴含神秘力量',string:'夜行蜘蛛掉落,做绷带',bandage:'按 Q 使用,恢复30点生命',arrow:'弓的弹药,木棍+石头制作',gunpowder:'煤炭+沙子研磨,做子弹',bullet:'枪的弹药,铁+火药批量制作',enchantTable:'只能在房屋遗迹里找到(不能制作),站在旁边附魔,周围摆书架提升等级,可拆走',bookshelf:'只能在房屋遗迹里找到(不能制作),摆在附魔台周围提升附魔等级,可拆走',torch:'木棍+煤炭制作,选中后放置,照明驱怪',woodBoat:'站在水边按 G 放船上船',steelBoat:'快速航行+船舱储物,水边按 G 放船',chest:'选中后放置,按 F/点按打开储物',door:'选中后放置,按 F/点按开关;打开时你能过,怪物过不来',roofWood:'选中后放置在屋子上方,斜面瓦屋顶,可从下面走过',roofStone:'选中后放置在屋子上方,结实的石瓦屋顶,可从下面走过',window:'选中后放置,窗框玻璃透光,挡怪',lamp:'选中后放置,照明驱怪比火把强得多',fence:'选中后放置,挡怪,你可以跳过去',bookFire:'魔导士出售,点开学习火球术(Y释放,耗魔法)',bookFrost:'魔导士出售,点开学习冰冻新星',bookHeal:'魔导士出售,点开学习治疗术',bookBolt:'魔导士出售,点开学习闪电链',enchSharp:'站在附魔台旁点开:武器锋利Lv2',enchFire:'站在附魔台旁点开:武器火焰Lv2',enchFrost:'站在附魔台旁点开:武器冰冻Lv2',enchVamp:'站在附魔台旁点开:武器吸血Lv2',enchThorns:'站在附魔台旁点开:铠甲荆棘Lv2',enchSwift:'站在附魔台旁点开:铠甲迅捷Lv2',redBrick:'红砖方块,可放置叠放',mossBrick:'苔石砖方块,古朴建筑',logBlock:'原木方块,树皮+年轮',stoneSlab:'半格台阶,可直接走上去叠放',sandstone:'沙岩方块,沙漠建筑',snowBlock:'雪地方块,破坏雪地获得',iceBlock:'冰块,站上去会滑行',obsidian:'黑曜石,极坚硬方块',clayBrick:'粘土砖方块',woolRed:'红色羊毛方块',woolBlue:'蓝色羊毛方块',carpetRed:'红地毯,平铺可走过',ladder:'梯子,靠墙放下后可攀爬高低差',magmaBlock:'岩浆块,发光发热,站久了烫脚,怪物怕它',mushroomBlock:'蘑菇块,沼泽风情',clay:'沼泽/水边挖地获得,做粘土砖',wool:'蛛丝+草方块纺成,做羊毛/地毯',reed:'沼泽芦苇采集,做地毯/药水',mushroom:'沼泽蘑菇,点开吃掉或做蘑菇块',flameCore:'击败沙漠烈焰虫母掉落,做烈焰鞭/烈焰铠甲',barbHeart:'击败孤高蛮王掉落的大地之心,做蛮王铠甲',frostCore:'击败极寒巫妖掉落,做极寒战锤',omenCore:'击败厄兆法皇掉落的毒核心,做毒法杖/厄兆回旋镖',bomb:'Z切换到炸弹后攻击投掷,范围爆炸',potionHp:'点开或低血按Q:恢复55生命',potionSpeed:'点开:60秒移动+45%',potionNight:'点开:90秒夜里看得清',totemFlame:'在沙漠点开:召唤烈焰虫母',totemBarb:'在高山/雪地/钻石矿旁点开:召唤孤高蛮王',totemFrost:'在雪地/冰湖点开:召唤极寒巫妖',totemOmen:'在沼泽点开:召唤厄兆法皇',earthCore:'击败孤高蛮王掉落,做土法杖',bookEarth:'点开学习土震术(Y释放,石弹震地破甲)',bookPoison:'点开学习毒雾术(Y释放,范围中毒)',enchEarth:'站在附魔台旁点开:武器土附魔(击退破甲)',enchPoison:'站在附魔台旁点开:武器毒附魔(中毒DoT)',arrowFire:'点开选中:弓射火焰箭,燃烧DoT',arrowEarth:'点开选中:弓射土箭,击退破甲',arrowFrost:'点开选中:弓射冰箭,减速冻结',arrowPoison:'点开选中:弓射毒箭,中毒DoT',huntMap:'游行商人出售,屏幕边缘追踪四大Boss'};
 
 /* ---------- inventory / crafting categories ---------- */
 const INV_CATS=[['all','全部'],['weapon','武器'],['food','食物'],['equip','装备'],['block','方块'],['material','材料']];
 const ITEM_CAT={};
 for(const k of['arrow','bullet','bomb','arrowFire','arrowEarth','arrowFrost','arrowPoison','totemFlame','totemBarb','totemFrost','totemOmen'])ITEM_CAT[k]='weapon';
-for(const k of['berry','meat','apple','mushroom','bandage','potionHp','potionSpeed','potionNight'])ITEM_CAT[k]='food';
+for(const k of['berry','meat','apple','mushroom','bandage','potionHp','potionSpeed','potionNight','potionMana'])ITEM_CAT[k]='food';
 for(const k of['bookFire','bookFrost','bookHeal','bookBolt','bookEarth','bookPoison','enchSharp','enchFire','enchFrost','enchVamp','enchThorns','enchSwift','enchEarth','enchPoison','woodBoat','steelBoat','huntMap'])ITEM_CAT[k]='equip';
 for(const k of['grassBlock','dirt','sand','plank','stoneBrick','glass','craftTable','furnace','bed','blastFurnace','enchantTable','bookshelf','torch','chest','door','roofWood','roofStone','window','lamp','fence','redBrick','mossBrick','logBlock','stoneSlab','sandstone','snowBlock','iceBlock','obsidian','clayBrick','woolRed','woolBlue','carpetRed','ladder','magmaBlock','mushroomBlock'])ITEM_CAT[k]='block';
-function itemCat(k){return ITEM_CAT[k]||'material';}
-function recipeCat(r){
-  if(r.ench)return 'equip';
+function itemCat(k){return ITEM_CAT[k]||'material';}function recipeCat(r){
+ if(r.ench||r.scribeTier||r.pageFor)return 'equip';
+ if(r.tool==='robe')return 'equip';
   if(r.tool)return (r.tool==='axe'||r.tool==='pick'||r.tool==='armor')?'equip':'weapon';
   const k=r.give&&r.give[0];
   if(!k)return 'material';
   if(k==='bandage'||k.indexOf('potion')===0)return 'food';
+ if(k.indexOf('book')===0||k.indexOf('ench')===0||k.indexOf('page')===0)return 'equip';
   if(k==='arrow'||k==='bullet'||k==='bomb'||k==='gunpowder'||k.indexOf('arrow')===0||k.indexOf('totem')===0)return 'weapon';
   if(k==='woodBoat'||k==='steelBoat')return 'equip';
   if(PLACE_DEFS[k])return 'block';
@@ -911,13 +931,17 @@ function renderCatTabs(el){
 let invSig='';
 function renderInvMenu(){
   if(!invOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.weapon,S.weapons,S.ench,S.spells,S.selSpell,invCat(),selBlock,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench')]);
+  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.robe,S.mage,Math.round(S.mana||0),Math.round(S.shieldHp||0),S.weapon,S.weapons,S.ench,S.spells,S.selSpell,invCat(),selBlock,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench')]);
   if(sig===invSig)return;
   invSig=sig;
   $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / 100<br>饱食 '+Math.round(S.food)+' / 100<br>'+
     ['axe','pick','sword'].map(k=>TOOL_ICONS[k]+' '+TOOL_NAMES[k]+':'+TOOL_TIERS[S.tools[k]]).join('<br>')+
-    '<br>🛡️ 铠甲:'+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+
-    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br>🏆 Boss成就 '+Object.keys(S.ach||{}).length+'/4'+'<br><small>按 Z 切换武器</small>'+(learnedSpells().length?'<br>🔮 法术:'+learnedSpells().map(k=>SPELL_DEFS[k].icon+SPELL_DEFS[k].name).join(' ')+'<br><small>Y释放 · U切换 · 当前:'+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+'</small>':'<br><small>法术:石屋+附魔台吸引魔导士,买法术书学习</small>')+
+    '<br>🔵 魔法 '+Math.round(S.mana||0)+' / '+maxMana()+' (回复'+manaRegen().toFixed(1)+'/秒)'+
+'<br>🧙 法师 Lv'+mageLv()+' · 经验 '+Math.floor(S.mage.xp)+' / '+mageXpNext()+
+'<br><small>熟练度 '+Object.entries(S.mage.prof||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>(ELEM_NAMES[k]||k)+Math.floor(v)).join(' ')+'</small>'+
+'<br>🛡️ 铠甲:'+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+
+'<br>👘 法袍:'+(S.robe?ROBE_DEFS[S.robe].name+'(耗魔-'+Math.round(ROBE_DEFS[S.robe].costCut*100)+'% 法伤+'+Math.round(ROBE_DEFS[S.robe].dmgUp*100)+'%)':'无')+
+    '<br>⚔️ 武器:'+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name+(S.ench.weapon2?'+'+S.ench.weapon2.name:''):'')+'<br>🏆 Boss成就 '+Object.keys(S.ach||{}).length+'/4'+'<br><small>按 Z 切换武器</small>'+(learnedSpells().length?'<br>🔮 法术:'+learnedSpells().map(k=>SPELL_DEFS[k].icon+SPELL_DEFS[k].name).join(' ')+'<br><small>Y释放(耗魔法) · U切换 · 当前:'+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+'</small>':'<br><small>法术:石屋+附魔台吸引魔导士,用魔法石买初/中级书;完整法术表在书页下方</small>')+
     (()=>{const ei=enchantInfo();return ei?'<br>🔮 附魔台:等级'+ei.lv+'(书架'+ei.shelf+'/8 营火'+ei.fire+' 法阵方块'+ei.fancy+'/4) 消耗魔法石×'+ei.cost+(ei.next?'<br><small>'+ei.next+'</small>':'<br><small>高级双附魔已解锁</small>'):'';})();
   renderCatTabs($('invTabs'));
   const tab=invCat();
@@ -956,7 +980,10 @@ function renderInvMenu(){
       makeSlot('🛡️','铠甲·'+ARMOR_TIERS[S.armor||0],null,(S.armor||0)>0,()=>{
         toast((S.armor||0)>0?'穿着'+ARMOR_TIERS[S.armor]+'铠甲,减伤'+[0,12,28,36,46,58,70,76,80][S.armor]+'%':'还没有铠甲,在制作面板里做');
       },'铠甲(制作面板升级)');
-      for(const k of['axe','pick'])makeSlot(TOOL_ICONS[k],TOOL_NAMES[k]+'·'+TOOL_TIERS[S.tools[k]],null,S.tools[k]>0,()=>{
+      makeSlot('👘','法袍·'+(S.robe?ROBE_DEFS[S.robe].name:'无'),null,(S.robe||0)>0,()=>{
+toast(S.robe?ROBE_DEFS[S.robe].name+':耗魔-'+Math.round(ROBE_DEFS[S.robe].costCut*100)+'% 法伤+'+Math.round(ROBE_DEFS[S.robe].dmgUp*100)+'% 魔法上限+'+ROBE_DEFS[S.robe].manaUp+',可与铠甲叠穿':'还没有法袍,制作面板做或找魔导士买');
+},'法袍(与铠甲叠穿,重甲减半其物理减伤)');
+for(const k of['axe','pick'])makeSlot(TOOL_ICONS[k],TOOL_NAMES[k]+'·'+TOOL_TIERS[S.tools[k]],null,S.tools[k]>0,()=>{
         toast(TOOL_NAMES[k]+':'+TOOL_TIERS[S.tools[k]]+(k==='axe'?',左键砍树':',左键凿石挖矿'));
       },'工具(制作面板升级)');
     }
@@ -969,7 +996,7 @@ function renderInvMenu(){
       const hint=$('invHint');if(hint)hint.textContent=n+':'+(INV_DESC[k]||'');
       if(BOOK_SPELL[k]){learnSpellBook(k);}
       else if(ENCH_BOOK[k]){useEnchBook(k);}
-      else if(k==='potionHp'||k==='potionSpeed'||k==='potionNight'){usePotion(k);}
+      else if(k==='potionHp'||k==='potionSpeed'||k==='potionNight'||k==='potionMana'){usePotion(k);}
       else if(k.indexOf('totem')===0){useTotem(k);}
       else if(k==='arrow'||k.indexOf('arrow')===0&&k!=='arrow'){
         S.selArrow=k;toast('🏹 弓箭切换为:'+n+' ×'+(S.inv[k]||0)+'(Z切到弓射击)');SFX.ui();invSig='';updateHud();save();
@@ -994,7 +1021,8 @@ function renderInvMenu(){
     gridEl.appendChild(d);
     }
   }
-  const box=$('invCraft');box.innerHTML='';
+  renderSpellBook();
+ const box=$('invCraft');box.innerHTML='';
   let lastRCat='';
   for(const r of RECIPES.filter(r=>tab==='all'||recipeCat(r)===tab)){
     const rc=r.cat||'🛠️ 基础与工具';
@@ -1002,11 +1030,30 @@ function renderInvMenu(){
     const owned=!!r.tool&&ownedTier(r)>=r.tier;
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
-    btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r);
+    btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r)||scribeLocked(r);
     btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':r.req==='blast'?'需要高炉附近':r.req==='ench'?'需要附魔台附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
     btn.addEventListener('click',()=>craftTool(r));
     box.appendChild(btn);
   }
+}
+function renderSpellBook(){
+const el=$('spellBook');if(!el)return;
+ensureMage();
+let h='<details><summary style="cursor:pointer;font-weight:700;font-size:14px;letter-spacing:.1em">🔮 法术与附魔全表 · 法师Lv'+mageLv()+' (点开看31法术/17附魔与获取方式)</summary><h3>中级需Lv3 高级需Lv7,旧存档已学法术不受限</h3>';
+for(const tier of [1,2,3]){
+h+='<div style="font-weight:700;margin:6px 0 4px">'+['','初级','中级','高级'][tier]+'法术</div><div class="spellGrid">';
+for(const k of SPELL_ORDER.filter(x=>SPELL_DEFS[x].tier===tier)){
+const d=SPELL_DEFS[k],learned=!!(S.spells&&S.spells[k]),book=SPELL_BOOK[k];
+h+='<div class="spellCell'+(learned?' learned':'')+'">'+d.icon+' <b>'+d.name+'</b> '+(learned?'✅已学':(S.inv[book]>0?'📖有书×'+S.inv[book]:''))+'<small>'+ELEM_NAMES[d.elem]+' · 耗魔'+spellCost(d)+' · '+d.desc+'</small><small>获取:'+d.src+'</small></div>';
+}
+h+='</div>';
+}
+h+='<div style="font-weight:700;margin:8px 0 4px">✨ 附魔书(每种初/中/高级,站在附魔台旁使用)</div><div class="spellGrid">';
+for(const e of ENCHANTS){
+h+='<div class="spellCell">'+e.icon+' <b>'+e.name+'</b> '+(e.slot==='armor'?'铠甲/法袍':'武器')+'<small>'+e.desc+'(Lv1/2/3随书等级)</small><small>获取:初/中魔导士魔法石购 · 高级Boss掉对应属性/附魔台抄写 · 遗迹宝箱随机中级</small></div>';
+}
+h+='</div><small>培养:施法+经验(初4/中8/高14)+属性熟练度,法杖命中+1;升级魔法上限+6、法伤+3%、耗魔-1.5%(封顶-30%)。残页:怪物稀有掉,3张+魔法石在制作台合成中级书。抄写:附魔台旁制作面板,魔法石+核心,书架结构决定可抄等级(初任意/中书架≥4/高书架≥8+营火+法阵方块)。</small></details>';
+el.innerHTML=h;
 }
 function closeInvMenu(){invOpen=false;invSig='';const m=$('invMenu');if(m)m.hidden=true;}
 function toggleInvMenu(){
@@ -1257,20 +1304,29 @@ const WEAPON_DEFS={
   hammer:{name:'战锤',icon:'🔨',tiers:['','石锤','铁战锤','极寒战锤']},
   boomerang:{name:'回旋镖',icon:'🪃',tiers:['','木回旋镖','厄兆回旋镖']},
   bomb:{name:'炸弹',icon:'💣',tiers:['','炸弹']},
-  staffFire:{name:'火法杖',icon:'🔥',tiers:['','火法杖']},
-  staffEarth:{name:'土法杖',icon:'🪨',tiers:['','土法杖']},
-  staffFrost:{name:'冰法杖',icon:'❄️',tiers:['','冰法杖']},
-  staffPoison:{name:'毒法杖',icon:'☠️',tiers:['','毒法杖']}
+  staffFire:{name:'火法杖',icon:'🔥',tiers:['','火法杖','烈焰法杖','虫母法杖']},
+  staffEarth:{name:'土法杖',icon:'🪨',tiers:['','土法杖','大地法杖','蛮王法杖']},
+  staffFrost:{name:'冰法杖',icon:'❄️',tiers:['','冰法杖','极寒法杖','巫妖法杖']},
+  staffPoison:{name:'毒法杖',icon:'☠️',tiers:['','毒法杖','剧毒法杖','法皇法杖']}
 };
 const ENCHANTS=[
-  {id:'sharp',name:'锋利',desc:'武器伤害+2'},
-  {id:'fire',name:'火焰',desc:'点燃敌人持续掉血'},
-  {id:'frost',name:'冰冻',desc:'减速敌人'},
-  {id:'vamp',name:'吸血',desc:'命中回血'},
-  {id:'thorns',name:'荆棘',desc:'受击反伤附近敌人'},
-  {id:'swift',name:'迅捷',desc:'移动速度+18%'},
-  {id:'earth',name:'大地',desc:'击退敌人并破甲(后续伤害+3)'},
-  {id:'poison',name:'剧毒',desc:'命中使敌人中毒持续掉血'}
+{id:'sharp',name:'锋利',icon:'⚔️',slot:'weapon',desc:'武器伤害+2/级'},
+{id:'fire',name:'火焰',icon:'🔥',slot:'weapon',elem:'fire',desc:'点燃敌人持续掉血'},
+{id:'frost',name:'冰冻',icon:'❄️',slot:'weapon',elem:'frost',desc:'减速/冻结敌人'},
+{id:'earth',name:'大地',icon:'🪨',slot:'weapon',elem:'earth',desc:'击退并破甲(后续伤害+3)'},
+{id:'poison',name:'剧毒',icon:'☠️',slot:'weapon',elem:'poison',desc:'命中使敌人中毒DoT'},
+{id:'bolt',name:'雷电',icon:'⚡',slot:'weapon',elem:'bolt',desc:'命中电弧跳跃附近敌人'},
+{id:'arcane',name:'奥术',icon:'🔮',slot:'weapon',elem:'arcane',desc:'法术/法杖伤害+12%/级,命中回魔'},
+{id:'nature',name:'自然',icon:'🌿',slot:'weapon',elem:'nature',desc:'藤蔓缠绕减速敌人'},
+{id:'shadow',name:'暗影',icon:'🌑',slot:'weapon',elem:'shadow',desc:'额外暗影伤害,夜里更强'},
+{id:'holy',name:'神圣',icon:'✨',slot:'weapon',elem:'holy',desc:'命中回血,对亡灵类更痛'},
+{id:'wind',name:'疾风',icon:'🌪️',slot:'weapon',elem:'wind',desc:'击退敌人并短暂加速'},
+{id:'vamp',name:'吸血',icon:'🩸',slot:'weapon',desc:'命中回血'},
+{id:'thorns',name:'荆棘',icon:'🌵',slot:'armor',desc:'受击反伤附近敌人'},
+{id:'swift',name:'迅捷',icon:'💨',slot:'armor',desc:'移动速度+18%'},
+{id:'mana',name:'魔力',icon:'🔵',slot:'armor',desc:'魔法上限+15/级,回复+0.8/秒/级'},
+{id:'guard',name:'守护',icon:'🛡️',slot:'armor',desc:'额外减伤5%/级'},
+{id:'blessing',name:'祝福',icon:'💚',slot:'armor',desc:'受击时恢复生命'}
 ];
 function weaponName(){
   const w=S.weapon||'melee';
@@ -1312,7 +1368,15 @@ function killMonsterInner(e){
   else if(e.kind==='spider'){const sn=1+(Math.random()<.5?1:0);S.inv.string=(S.inv.string||0)+sn;floatText(e.x,e.y-.8,'+'+sn+' 蛛丝','#e6e6fa');}
   else if(e.kind==='ghost'){S.inv.berry+=2;floatText(e.x,e.y-.8,'+2 浆果(水鬼掉落)','#aef3ff');}
   else if(e.kind==='vine'){S.inv.string=(S.inv.string||0)+2;floatText(e.x,e.y-.8,'+2 蛛丝(藤蔓)','#a8f0c0');}
-  slimes.splice(i,1);updateHud();save();
+  if(isBoss(e))gainMageXp(30);
+else{
+const pageByKind={firebug:'pageFire',frostling:'pageFrost',swampling:'pagePoison',skeleton:'pageBolt',spider:'pageShadow',ghost:'pageFrost',vine:'pageNature',zombie:'pageEarth'};
+const pk=pageByKind[e.kind];
+if(pk&&Math.random()<(e.kind==='firebug'||e.kind==='frostling'||e.kind==='swampling'?.35:.14)){S.inv[pk]=(S.inv[pk]||0)+1;floatText(e.x,e.y-1.1,'📄 +1 '+(INV_NAME_MAP[pk]||pk),'#e6c8ff');}
+else if(Math.random()<.05){const pages=['pageFire','pageEarth','pageFrost','pagePoison','pageArcane','pageHeal','pageSwift','pageShield','pageBolt'];const rp=pages[Math.floor(Math.random()*pages.length)];S.inv[rp]=(S.inv[rp]||0)+1;floatText(e.x,e.y-1.1,'📄 +1 '+(INV_NAME_MAP[rp]||rp),'#e6c8ff');}
+if(Math.random()<.04){S.inv.potionMana=(S.inv.potionMana||0)+1;floatText(e.x,e.y-1.35,'🧪 +1 魔法药水','#aef3ff');}
+}
+slimes.splice(i,1);updateHud();save();
 }
 function vibrate(ms){try{if(isTouch&&navigator.vibrate)navigator.vibrate(ms);}catch(_){}}
 function applyElemHit(e,a){
@@ -1320,7 +1384,15 @@ function applyElemHit(e,a){
   if(a.elem==='fire'){e.burnT=3.2;spawnP(e.x,e.y,'flame',10);floatText(e.x,e.y-.85,'🔥 燃烧','#ffb060');}
   else if(a.elem==='frost'){e.slowT=3;if(Math.random()<.45)e.freezeT=1.1;spawnP(e.x,e.y,'frost',10);floatText(e.x,e.y-.85,'❄️ 冰冻','#aef3ff');}
   else if(a.elem==='poison'){e.poisonT=5;spawnP(e.x,e.y,'poison',10);floatText(e.x,e.y-.85,'☠️ 中毒','#b8f0a8');}
-  else if(a.elem==='earth'){
+  else if(a.elem==='bolt'){spawnP(e.x,e.y,'spark',12);floatText(e.x,e.y-.85,'⚡ 麻痹','#ffe27a');e.slowT=Math.max(e.slowT||0,1.2);}
+else if(a.elem==='nature'){e.slowT=Math.max(e.slowT||0,3.5);spawnP(e.x,e.y,'leaf',12);floatText(e.x,e.y-.85,'🌿 缠绕','#a8f0c0');}
+else if(a.elem==='shadow'){spawnP(e.x,e.y,'star',8);floatText(e.x,e.y-.85,'🌑 暗影','#c792ff');}
+else if(a.elem==='holy'){spawnP(e.x,e.y,'star',12);floatText(e.x,e.y-.85,'✨ 神圣','#fff6c0');}
+else if(a.elem==='wind'){spawnP(e.x,e.y,'splash',8);floatText(e.x,e.y-.85,'🌪️ 击退','#dff6ff');
+const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
+if(!isBoss(e)&&!collide(e.x+dx/d*1.1,e.y+dy/d*1.1,.28)){e.x+=dx/d*1.1;e.y+=dy/d*1.1;}}
+else if(a.elem==='arcane'){spawnP(e.x,e.y,'star',10);floatText(e.x,e.y-.85,'🔮 奥术','#e6c8ff');}
+else if(a.elem==='earth'){
     e.armorBreakT=5;spawnP(e.x,e.y,'dust',10);floatText(e.x,e.y-.85,'🪨 破甲击退','#ffd9a0');
     const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
     if(!isBoss(e)&&!collide(e.x+dx/d*.75,e.y+dy/d*.75,.28)){e.x+=dx/d*.75;e.y+=dy/d*.75;}
@@ -1338,9 +1410,15 @@ function damageMonster(e,dmg){
     if(en.id==='fire')e.burnT=2+(en.lv||1);
     if(en.id==='frost')e.slowT=1.5+(en.lv||1);
     if(en.id==='vamp')S.hp=Math.min(100,S.hp+(en.lv||1));
-    if(en.id==='earth'){e.armorBreakT=4+(en.lv||1);spawnP(e.x,e.y,'dust',6);}
-    if(en.id==='poison'){e.poisonT=3+(en.lv||1)*1.5;spawnP(e.x,e.y,'poison',6);}
-  }
+    if(en.id==='earth'){e.armorBreakT=4+(en.lv||1);spawnP(e.x,e.y,'dust',6);} if(en.id==='poison'){e.poisonT=3+(en.lv||1)*1.5;spawnP(e.x,e.y,'poison',6);}
+if(en.id==='bolt'){spawnP(e.x,e.y,'spark',6);const o=slimes.find(q=>q!==e&&Math.hypot(q.x-e.x,q.y-e.y)<3.2);if(o){o.hp-=2*(en.lv||1);floatText(o.x,o.y-.7,'⚡-'+2*(en.lv||1),'#ffe27a');if(o.hp<=0)killMonster(o);}}
+if(en.id==='nature'){e.slowT=Math.max(e.slowT||0,1.5+(en.lv||1));spawnP(e.x,e.y,'leaf',6);}
+if(en.id==='shadow'){const sd=(en.lv||1)*(dayInfo().dark>.45?3:2);e.hp-=sd;floatText(e.x,e.y-.85,'🌑-'+sd,'#c792ff');}
+if(en.id==='holy'){S.hp=Math.min(100,S.hp+(en.lv||1));if(e.kind==='zombie'||e.kind==='skeleton'||e.kind==='ghost')e.hp-=3*(en.lv||1);spawnP(e.x,e.y,'star',6);}
+if(en.id==='wind'){S.swiftT=Math.max(S.swiftT||0,1.2+(en.lv||1)*.6);const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;if(!isBoss(e)&&!collide(e.x+dx/d*.6,e.y+dy/d*.6,.28)){e.x+=dx/d*.6;e.y+=dy/d*.6;}}
+if(en.id==='arcane'){ensureMage();S.mana=Math.min(maxMana(),(S.mana||0)+(en.lv||1));}
+}
+if(e.hp<=0&&slimes.includes(e)){killMonster(e);return;}
   const en=ens[0];
   floatText(e.x,e.y-.5,'-'+dmg,en?'#e6c8ff':'#ffd0c8');
   if(e.hp<=0)killMonster(e);
@@ -1378,18 +1456,18 @@ function shootWeapon(){
     S.inv[sel]--;cd=.45;dmg=2+tier*2;speed=14;life=1.1;SFX.swing();
     elem={arrowFire:'fire',arrowEarth:'earth',arrowFrost:'frost',arrowPoison:'poison'}[sel]||null;
     if(elem)dmg+=2;
-    if(sel!=='arrow'&&S.inv[sel]<1){toast('属性箭用完了,切回普通箭');S.selArrow='arrow';}
-  }else if(w.startsWith('staff')&&w!=='staff'){
-    if(S.food<4){toast('饱食太低,法杖需要消耗饱食');S.cd=.4;return true;}
-    S.food-=3;cd=.55;dmg=13;speed=12;life=1.2;SFX.berry();
-    elem={staffFire:'fire',staffEarth:'earth',staffFrost:'frost',staffPoison:'poison'}[w];
+    if(sel!=='arrow'&&S.inv[sel]<1){toast('属性箭用完了,切回普通箭');S.selArrow='arrow';}}else if(w.startsWith('staff')&&w!=='staff'){
+elem={staffFire:'fire',staffEarth:'earth',staffFrost:'frost',staffPoison:'poison'}[w];
+const mc=staffManaCost(w,tier);
+if((S.mana||0)<mc){toast('魔法不够挥法杖(需'+mc+'),等蓝条回复或喝魔法药水');S.cd=.4;return true;}
+S.mana-=mc;cd=.55;dmg=Math.round((10+tier*4)*spellDmgMul(elem));speed=12;life=1.2;SFX.berry();gainMageXp(1,elem,true);
   }else if(w==='gun'){
     if(S.inv.bullet<1){toast('没有子弹了,按 C 用铁+火药做子弹');S.cd=.4;return true;}
     S.inv.bullet--;cd=tier===1?.5:tier===2?.28:.9;dmg=tier===1?5:tier===2?6:14;speed=26;life=tier===3?1.2:.8;
-    SFX.rockBreak();floatText(S.px+S.fx,S.py+S.fy-.6,'💥','#ffd65c');
-  }else if(w==='staff'){
-    if(S.food<4){toast('饱食太低,法杖需要消耗饱食');S.cd=.4;return true;}
-    S.food-=3;cd=.55;dmg=tier===1?7:tier===2?11:16;speed=11;life=1.2;SFX.berry();
+    SFX.rockBreak();floatText(S.px+S.fx,S.py+S.fy-.6,'💥','#ffd65c');}else if(w==='staff'){
+const mc=staffManaCost(w,tier);
+if((S.mana||0)<mc){toast('魔法不够挥法杖(需'+mc+'),等蓝条回复或喝魔法药水');S.cd=.4;return true;}
+S.mana-=mc;cd=.55;dmg=Math.round((tier===1?7:tier===2?11:16)*spellDmgMul('arcane'));speed=11;life=1.2;SFX.berry();gainMageXp(1,'arcane',true);
   }else return false;
   S.cd=cd;S.swing=w==='gun'?.22:w==='bow'?.3:.32;swingDur=S.swing;
   if(w==='gun'){spawnP(S.px+S.fx,S.py+S.fy,'flame',5);spawnP(S.px-S.fy*.3,S.py+S.fx*.3,'spark',2);}
@@ -1587,6 +1665,8 @@ function selectPlace(kind){
 function eatBest(){
   if(S.dead>0||!running||invOpen||chestOpen||mapOpen)return;
   if(S.hp<=50&&(S.inv.potionHp||0)>=1){usePotion('potionHp');return;}
+ensureMage();
+if((S.mana||0)<maxMana()*.25&&(S.inv.potionMana||0)>=1&&(learnedSpells().length||Object.keys(S.weapons||{}).some(k=>k.startsWith('staff')&&S.weapons[k]>0))){usePotion('potionMana');return;}
   if(S.hp<=65&&(S.inv.bandage||0)>=1){S.inv.bandage--;S.hp=Math.min(100,S.hp+30);SFX.eat();playAnim('eat',.7,'bandage');toast('用了绷带 +30生命');floatText(S.px,S.py-.8,'+30 ❤️','#ffb3c1');updateHud();save();return;}
   if(S.food>=98){toast('已经吃饱了');return;}
   if(S.inv.meat>=1)craft(6);
@@ -1714,7 +1794,13 @@ function lootTreasureInner(st){
     else if(g<.86)upWeapon('gun',2,'🔫 步枪');
     else upWeapon('staff',1,'🪄 魔法法杖');
   }
-  addInv('magicStone',1+(Math.random()<.5?1:0),'魔法石');
+  {const midBooks=SPELL_ORDER.filter(k=>SPELL_DEFS[k].tier===2&&!(S.spells&&S.spells[k]));
+const pool=midBooks.length?midBooks:SPELL_ORDER.filter(k=>SPELL_DEFS[k].tier===2);
+const bk=SPELL_BOOK[pool[Math.floor(Math.random()*pool.length)]];
+addInv(bk,1,(INV_NAME_MAP[bk]||bk)+'(中级法术书)');
+if(Math.random()<.45){const es=ENCHANTS[Math.floor(Math.random()*ENCHANTS.length)];const ek=enchBookItem(es.id,2);addInv(ek,1,(INV_NAME_MAP[ek]||ek)+'(中级附魔书)');}
+if(Math.random()<.6)addInv('potionMana',1,'魔法药水');}
+addInv('magicStone',1+(Math.random()<.5?1:0),'魔法石');
   addInv('diamond',1+Math.floor(Math.random()*3),'钻石');
   addInv('gold',2+Math.floor(Math.random()*4),'金');
   if(Math.random()<.5)addInv('arrow',12,'箭');else addInv('bullet',10,'子弹');
@@ -1778,18 +1864,236 @@ function checkTreasureGuards(){
 }
 /* ---------- modular houses, NPC visitors, trade & spells ---------- */
 let houseCache={player:null,near:[],list:[],wallNear:0},houseT=.2,npcT=1.2,prevHouseTier=0,openTradeNpc=null,spellCd=0;
+
+/* ---------- mage system: spells, enchants, progression (法师体系版) ---------- */
+const ELEM_NAMES={fire:'火',earth:'土',frost:'冰',poison:'毒',arcane:'奥术',heal:'治疗',swift:'迅捷',shield:'护盾',bolt:'雷电',nature:'自然',shadow:'暗影',holy:'神圣',wind:'风'};
+const ELEM_COL={fire:'255,150,70',earth:'230,200,150',frost:'160,230,255',poison:'150,240,140',arcane:'210,170,255',heal:'150,240,180',swift:'170,240,255',shield:'140,220,255',bolt:'255,226,122',nature:'150,230,150',shadow:'170,130,255',holy:'255,240,170',wind:'210,245,255'};
+const ELEM_CORE={fire:'flameCore',earth:'earthCore',frost:'frostCore',poison:'omenCore'};
+const SRC1='魔导士1魔法石购/残页合成/附魔台抄写';
+const SRC2='魔导士2魔法石购/遗迹宝箱随机/残页×3合成/附魔台抄写(书架≥4)';
+const SRC3='对应Boss掉落/附魔台抄写(书架≥8+营火+法阵)';
 const SPELL_DEFS={
-  fire:{name:'火球术',icon:'🔥',food:6,desc:'火球伤害14+燃烧+溅射'},
-  frost:{name:'冰冻新星',icon:'❄️',food:5,desc:'周围4格伤害6+减速4秒'},
-  heal:{name:'治疗术',icon:'💚',food:8,desc:'恢复35生命'},
-  bolt:{name:'闪电链',icon:'⚡',food:10,desc:'闪电伤害18并跳跃2个敌人'},
-  earth:{name:'土震术',icon:'🪨',food:7,desc:'石弹伤害16+震地溅射+破甲击退'},
-  poison:{name:'毒雾术',icon:'☠️',food:7,desc:'周围5格敌人中毒DoT+伤害5'}
+fire1:{name:'火苗术',icon:'🔥',elem:'fire',tier:1,mana:8,dmg:8,kind:'proj',desc:'小火苗伤害8+燃烧',src:SRC1},
+fire:{name:'火球术',icon:'🔥',elem:'fire',tier:2,mana:18,dmg:14,kind:'proj',aoe:1.9,desc:'火球伤害14+燃烧+溅射',src:'烈焰虫母掉/魔导士2魔法石/宝箱/残页/抄写'},
+fire3:{name:'烈焰陨星',icon:'☄️',elem:'fire',tier:3,mana:38,dmg:34,kind:'meteor',desc:'陨星砸向最强敌人,范围34+燃烧',src:'烈焰虫母掉高级书/'+SRC3},
+earth1:{name:'石弹术',icon:'🪨',elem:'earth',tier:1,mana:8,dmg:9,kind:'proj',desc:'石弹伤害9+击退破甲',src:SRC1},
+earth:{name:'土震术',icon:'🪨',elem:'earth',tier:2,mana:18,dmg:16,kind:'proj',aoe:1.8,desc:'石弹伤害16+震地溅射+破甲击退',src:'孤高蛮王掉/魔导士2魔法石/宝箱/残页/抄写'},
+earth3:{name:'大地壁垒',icon:'🧱',elem:'earth',tier:3,mana:34,dmg:22,kind:'wall',desc:'升起土墙推开敌人+震地22+护盾',src:'孤高蛮王掉高级书/'+SRC3},
+frost1:{name:'冰锥术',icon:'🧊',elem:'frost',tier:1,mana:8,dmg:8,kind:'proj',desc:'冰锥伤害8+减速冻结',src:SRC1},
+frost:{name:'冰冻新星',icon:'❄️',elem:'frost',tier:2,mana:16,dmg:7,kind:'nova',r:4.2,desc:'周围4格伤害7+减速冻结',src:'极寒巫妖掉/魔导士2魔法石/宝箱/残页/抄写'},
+frost3:{name:'极寒领域',icon:'🌨️',elem:'frost',tier:3,mana:36,dmg:18,kind:'nova',r:6,desc:'周围6格伤害18+强冻结',src:'极寒巫妖掉高级书/'+SRC3},
+poison1:{name:'毒针术',icon:'☠️',elem:'poison',tier:1,mana:8,dmg:7,kind:'proj',desc:'毒针伤害7+中毒DoT',src:SRC1},
+poison:{name:'毒雾术',icon:'☠️',elem:'poison',tier:2,mana:17,dmg:6,kind:'cloud',r:5.2,desc:'毒雾范围中毒DoT+伤害',src:'厄兆法皇掉/魔导士2魔法石/宝箱/残页/抄写'},
+poison3:{name:'厄兆瘟疫',icon:'🦠',elem:'poison',tier:3,mana:36,dmg:14,kind:'cloud',r:6.5,desc:'大范围瘟疫毒雾持续伤害',src:'厄兆法皇掉高级书/'+SRC3},
+arcane1:{name:'奥术飞弹',icon:'🔮',elem:'arcane',tier:1,mana:9,dmg:9,kind:'missiles',n:1,desc:'追踪飞弹伤害9',src:SRC1},
+arcane2:{name:'奥术爆发',icon:'💜',elem:'arcane',tier:2,mana:20,dmg:9,kind:'missiles',n:3,desc:'3枚追踪飞弹各9',src:SRC2},
+arcane3:{name:'奥术湮灭',icon:'🌌',elem:'arcane',tier:3,mana:42,dmg:13,kind:'missiles',n:5,desc:'5枚追踪飞弹各13',src:SRC3},
+heal1:{name:'微光治疗',icon:'💚',elem:'heal',tier:1,mana:10,dmg:0,kind:'heal',heal:18,desc:'恢复18生命',src:SRC1},
+heal:{name:'治疗术',icon:'💚',elem:'heal',tier:2,mana:20,dmg:0,kind:'heal',heal:35,desc:'恢复35生命',src:SRC2},
+heal3:{name:'生命绽放',icon:'🌸',elem:'heal',tier:3,mana:40,dmg:0,kind:'heal',heal:70,desc:'恢复70+持续回血光柱',src:SRC3},
+swift1:{name:'疾风步',icon:'💨',elem:'swift',tier:1,mana:8,dmg:0,kind:'swift',dur:6,up:.3,desc:'6秒移速+30%',src:SRC1},
+swift2:{name:'迅捷之风',icon:'🌪️',elem:'swift',tier:2,mana:16,dmg:0,kind:'swift',dur:10,up:.45,desc:'10秒移速+45%',src:SRC2},
+swift3:{name:'时空疾驰',icon:'⏩',elem:'swift',tier:3,mana:32,dmg:0,kind:'swift',dur:14,up:.65,desc:'14秒移速+65%+短暂无敌加速',src:SRC3},
+shield1:{name:'魔法护盾',icon:'🫧',elem:'shield',tier:1,mana:10,dmg:0,kind:'shield',shield:20,desc:'护盾吸收20伤害',src:SRC1},
+shield2:{name:'奥术屏障',icon:'🔷',elem:'shield',tier:2,mana:20,dmg:0,kind:'shield',shield:45,desc:'护盾吸收45伤害',src:SRC2},
+shield3:{name:'不灭结界',icon:'💎',elem:'shield',tier:3,mana:40,dmg:0,kind:'shield',shield:95,desc:'护盾吸收95伤害',src:SRC3},
+bolt1:{name:'电弧术',icon:'⚡',elem:'bolt',tier:1,mana:9,dmg:10,kind:'bolt',chain:1,desc:'电弧伤害10',src:SRC1},
+bolt:{name:'闪电链',icon:'⚡',elem:'bolt',tier:2,mana:22,dmg:18,kind:'bolt',chain:3,desc:'闪电18并跳跃2个敌人',src:SRC2},
+bolt3:{name:'雷霆万钧',icon:'🌩️',elem:'bolt',tier:3,mana:42,dmg:30,kind:'bolt',chain:5,desc:'雷霆30并跳跃4个敌人',src:SRC3},
+nature1:{name:'藤蔓缠绕',icon:'🌿',elem:'nature',tier:1,mana:8,dmg:6,kind:'proj',desc:'(自然预览)伤害6+缠绕减速',src:SRC1},
+shadow1:{name:'暗影箭',icon:'🌑',elem:'shadow',tier:1,mana:9,dmg:11,kind:'proj',desc:'(暗影预览)伤害11,夜里更强',src:SRC1},
+holy1:{name:'圣光弹',icon:'✨',elem:'holy',tier:1,mana:9,dmg:9,kind:'proj',desc:'(神圣预览)伤害9+命中回血',src:SRC1},
+wind1:{name:'风刃术',icon:'🍃',elem:'wind',tier:1,mana:8,dmg:8,kind:'proj',desc:'(风预览)伤害8+强击退',src:SRC1}
 };
-const SPELL_ORDER=['fire','frost','earth','poison','heal','bolt'];
-const BOOK_SPELL={bookFire:'fire',bookFrost:'frost',bookHeal:'heal',bookBolt:'bolt',bookEarth:'earth',bookPoison:'poison'};
-const ENCH_BOOK={enchSharp:'sharp',enchFire:'fire',enchFrost:'frost',enchVamp:'vamp',enchThorns:'thorns',enchSwift:'swift',enchEarth:'earth',enchPoison:'poison'};
+const SPELL_ORDER=Object.keys(SPELL_DEFS);
+const LEGACY_BOOK={fire:'bookFire',frost:'bookFrost',heal:'bookHeal',bolt:'bookBolt',earth:'bookEarth',poison:'bookPoison'};
+const SPELL_BOOK={};const BOOK_SPELL={};
+for(const k of SPELL_ORDER){const bk=LEGACY_BOOK[k]||('bk_'+k);SPELL_BOOK[k]=bk;BOOK_SPELL[bk]=k;}
+function enchBookItem(id,lv){
+const legacy={sharp:'enchSharp',fire:'enchFire',frost:'enchFrost',vamp:'enchVamp',thorns:'enchThorns',swift:'enchSwift',earth:'enchEarth',poison:'enchPoison'};
+const cap=id[0].toUpperCase()+id.slice(1);
+if(lv===2)return legacy[id]||('ench'+cap);
+return 'ench'+cap+lv;
+}
+const ENCH_BOOK={};
+for(const e of ENCHANTS)for(const lv of [1,2,3])ENCH_BOOK[enchBookItem(e.id,lv)]={id:e.id,lv};
+const PAGE_ELEMS=['fire','earth','frost','poison','arcane','heal','swift','shield','bolt','nature','shadow'];
+const PAGE_ITEM={};for(const el of PAGE_ELEMS)PAGE_ITEM[el]='page'+el[0].toUpperCase()+el.slice(1);
+const ROBE_DEFS=[null,
+{name:'学徒法袍',costCut:.08,dmgUp:.08,manaUp:10,regen:.4,cut:.05,col:'#5f3a99'},
+{name:'奥术法袍',costCut:.16,dmgUp:.16,manaUp:20,regen:.8,cut:.08,col:'#4a2d8a'},
+{name:'大法师法袍',costCut:.25,dmgUp:.28,manaUp:35,regen:1.3,cut:.12,col:'#2d1b5e'},
+{name:'星界法袍',costCut:.35,dmgUp:.40,manaUp:50,regen:2,cut:.16,col:'#1b1040'}];
+/* register generated items into inventory tables */
+(function(){
+const addItem=(k,name,icon,desc,cat)=>{
+if(!INV_NAMES.some(([x])=>x===k))INV_NAMES.push([k,name]);
+ITEM_ICONS[k]=icon;INV_DESC[k]=desc;ITEM_CAT[k]=cat||'equip';INV_NAME_MAP[k]=name;
+};
+for(const k of SPELL_ORDER){const d=SPELL_DEFS[k];
+addItem(SPELL_BOOK[k],d.name+'书',d.icon,['','初级','中级','高级'][d.tier]+ELEM_NAMES[d.elem]+'法术书,点开学习(Y释放耗魔'+d.mana+')。获取:'+d.src);}
+for(const e of ENCHANTS)for(const lv of [1,2,3]){
+addItem(enchBookItem(e.id,lv),e.name+'附魔书·'+['','初','中','高'][lv],e.icon,'站在附魔台旁点开:'+(e.slot==='armor'?'铠甲/法袍':'武器')+e.name+' Lv'+lv+'('+e.desc+')。获取:'+(lv===3?'Boss掉对应属性/附魔台抄写(书架≥8+营火+法阵)':lv===2?'魔导士2魔法石/遗迹宝箱随机/抄写(书架≥4)':'魔导士1魔法石/抄写'));}
+for(const el of PAGE_ELEMS)addItem(PAGE_ITEM[el],ELEM_NAMES[el]+'残页','📄','怪物稀有掉落,集齐3张+魔法石×1在制作台合成中级'+ELEM_NAMES[el]+'法术书','equip');
+addItem('potionMana','魔法药水','🧪','点开或低魔按Q:恢复60魔法','food');
+})();
 function learnedSpells(){return SPELL_ORDER.filter(k=>S.spells&&S.spells[k]);}
+function ensureMage(fromLoad){
+if(!S.inv)S.inv={};
+for(const [k] of INV_NAMES)if(!Number.isFinite(S.inv[k]))S.inv[k]=0;
+if(!S.mage||typeof S.mage!=='object'){
+const learned=Object.keys(S.spells||{}).filter(k=>S.spells[k]).length;
+S.mage={lv:fromLoad?Math.min(10,1+learned):1,xp:0,prof:{}};
+}
+S.mage.lv=Math.max(1,Math.min(20,Math.floor(S.mage.lv)||1));
+S.mage.xp=Math.max(0,+S.mage.xp||0);
+if(!S.mage.prof||typeof S.mage.prof!=='object')S.mage.prof={};
+S.robe=Math.max(0,Math.min(4,Math.floor(S.robe)||0));
+S.shieldHp=Math.max(0,+S.shieldHp||0);S.shieldT=Math.max(0,+S.shieldT||0);
+S.swiftT=Math.max(0,+S.swiftT||0);S.healHotT=Math.max(0,+S.healHotT||0);
+if(!Number.isFinite(S.mana))S.mana=maxMana();
+S.mana=Math.max(0,Math.min(maxMana(),S.mana));
+}
+function mageLv(){return (S.mage&&S.mage.lv)||1;}
+function mageXpNext(){return 40+(mageLv()-1)*35;}
+function manaEnchLv(){const e=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].find(x=>x&&x.id==='mana');return e?(e.lv||1):0;}
+function maxMana(){return Math.round(50+(mageLv()-1)*6+(S.robe?ROBE_DEFS[S.robe].manaUp:0)+manaEnchLv()*15);}
+function manaRegen(){return 2.2+(mageLv()-1)*.08+(S.robe?ROBE_DEFS[S.robe].regen:0)+manaEnchLv()*.8;}
+function spellCost(def){
+ensureMageLight();
+const cut=Math.min(.65,Math.min(.30,(mageLv()-1)*.015)+(S.robe?ROBE_DEFS[S.robe].costCut:0));
+return Math.max(2,Math.round(def.mana*(1-cut)));
+}
+function ensureMageLight(){if(!S.mage)S.mage={lv:1,xp:0,prof:{}};if(!S.mage.prof)S.mage.prof={};}
+function spellDmgMul(elem){
+ensureMageLight();
+const arc=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].find(x=>x&&x.id==='arcane');
+const prof=Math.min(.25,((S.mage.prof[elem]||0)/10)*.01);
+return 1+(mageLv()-1)*.03+(S.robe?ROBE_DEFS[S.robe].dmgUp:0)+prof+(arc?.12*(arc.lv||1):0);
+}
+function staffManaCost(w,tier){
+const base=w==='staff'?4:5;
+const cut=Math.min(.65,Math.min(.30,(mageLv()-1)*.015)+(S.robe?ROBE_DEFS[S.robe].costCut:0));
+return Math.max(2,Math.round((base+(tier-1))*(1-cut)));
+}
+function gainMageXp(n,elem,quiet){
+ensureMageLight();
+if(elem)S.mage.prof[elem]=(S.mage.prof[elem]||0)+n;
+if(mageLv()>=20)return;
+S.mage.xp+=n;
+while(S.mage.xp>=mageXpNext()&&mageLv()<20){
+S.mage.xp-=mageXpNext();S.mage.lv++;
+S.mana=Math.min(maxMana(),(S.mana||0)+20);
+toast('🧙 法师升级!Lv'+mageLv()+' 魔法上限'+maxMana()+' 法伤+3% 耗魔-1.5%'+(mageLv()===3?' · 解锁中级法术学习':mageLv()===7?' · 解锁高级法术学习':''));
+floatText(S.px,S.py-1.2,'🧙 法师 Lv'+mageLv()+'!','#e6c8ff');
+spawnP(S.px,S.py,'star',30);addRing(S.px,S.py,1.6,'210,170,255');addSpellFx('rune',S.px,S.py,1,'210,170,255');
+SFX.chest();vibrate(40);
+}
+if(!quiet&&n>=4)floatText(S.px,S.py-1,'🧙 +'+n+' 法师经验','#cdb4ff');
+}
+function scribeLocked(r){
+if(!r.scribeTier)return false;
+const ei=enchantInfo();
+return !ei||ei.lv<r.scribeTier;
+}
+/* spell fx: beams / pillars / bubbles / rune circles / clouds / walls / meteors / book pages */
+let spellFx=[];
+function addSpellFx(kind,x,y,dur,col,extra){
+if(spellFx.length>40)spellFx.shift();
+spellFx.push(Object.assign({kind,x,y,t:0,dur:dur||.6,col:col||'210,170,255'},extra||{}));
+}
+function updateSpellFx(dt){
+for(let i=spellFx.length-1;i>=0;i--){const f=spellFx[i];f.t+=dt;
+if(f.kind==='cloud'){
+f.tick=(f.tick||0)-dt;
+if(Math.random()<dt*14)spawnP(f.x+(Math.random()-.5)*f.r*1.5,f.y+(Math.random()-.5)*f.r*1.5,'poison',2);
+if(f.tick<=0){f.tick=.7;
+for(const e of [...slimes])if(Math.hypot(e.x-f.x,e.y-f.y)<f.r){e.poisonT=Math.max(e.poisonT||0,3);damageMonster(e,f.dmg);}}
+}
+if(f.kind==='wall'){
+for(const e of [...slimes]){const d=Math.hypot(e.x-f.x,e.y-f.y);
+if(d<f.r&&!isBoss(e)){const dx=(e.x-f.x)/(d||1),dy=(e.y-f.y)/(d||1);
+if(!collide(e.x+dx*dt*3,e.y+dy*dt*3,.28)){e.x+=dx*dt*3;e.y+=dy*dt*3;}}}
+if(Math.random()<dt*10)spawnP(f.x+(Math.random()-.5)*3,f.y+(Math.random()-.5)*3,'dust',2);
+}
+if(f.t>=f.dur){
+if(f.kind==='meteor'){
+spawnP(f.x,f.y,'flame',36);spawnP(f.x,f.y,'dust',20);addRing(f.x,f.y,2.4,'255,150,70');shakeT=Math.max(shakeT,.35);SFX.explosion();vibrate(50);
+floatText(f.x,f.y-.8,'☄️ 陨星!','#ffb060');
+for(const e of [...slimes]){const d=Math.hypot(e.x-f.x,e.y-f.y);
+if(d<2.6){e.burnT=4;damageMonster(e,Math.max(8,Math.round(f.dmg*(1-d/3.4))));}}
+}
+spellFx.splice(i,1);
+}}
+}
+function drawSpellFx(isoX,isoY,t){
+for(const f of spellFx){
+const k=Math.min(1,f.t/f.dur);
+const gx=isoX(f.x,f.y),gy=isoY(f.x,f.y,getH(Math.floor(f.x),Math.floor(f.y)));
+if(f.kind==='beam'&&f.pts){
+ctx.lineCap='round';
+for(let pass=0;pass<2;pass++){
+ctx.strokeStyle=pass?'rgba(255,255,255,'+(.95*(1-k))+')':'rgba('+f.col+','+(.8*(1-k))+')';
+ctx.lineWidth=pass?1.6:4.5;
+ctx.beginPath();
+f.pts.forEach((pt,i)=>{
+const px=isoX(pt[0],pt[1]),py=isoY(pt[0],pt[1],getH(Math.floor(pt[0]),Math.floor(pt[1])))-TS*.55;
+const jx=i&&i<f.pts.length-1?Math.sin(t*40+i*7+f.x)*TS*.09:0;
+if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px+jx,py+Math.cos(t*34+i*5)*TS*.06);
+});
+ctx.stroke();
+}
+}else if(f.kind==='pillar'){
+const a=.55*(1-k)+.15;
+const grad=ctx.createLinearGradient(gx,gy-TS*2.6,gx,gy);
+grad.addColorStop(0,'rgba('+f.col+',0)');grad.addColorStop(1,'rgba('+f.col+','+a+')');
+ctx.fillStyle=grad;
+ctx.beginPath();ctx.ellipse(gx,gy,TS*.55,TS*.26,0,0,6.283);ctx.fill();
+ctx.fillRect(gx-TS*.4,gy-TS*2.6,TS*.8,TS*2.6);
+ctx.strokeStyle='rgba('+f.col+','+(.8*(1-k))+')';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.ellipse(gx,gy,TS*(.4+k*.5),TS*(.2+k*.25),0,0,6.283);ctx.stroke();
+}else if(f.kind==='bubble'){
+const r=TS*(.62+.08*Math.sin(t*6));
+ctx.fillStyle='rgba('+f.col+',.14)';ctx.beginPath();ctx.arc(gx,gy-TS*.25,r,0,6.283);ctx.fill();
+ctx.strokeStyle='rgba('+f.col+','+(.75*(1-k*.5))+')';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.arc(gx,gy-TS*.25,r,0,6.283);ctx.stroke();
+ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;
+ctx.beginPath();ctx.arc(gx,gy-TS*.25,r*.82,-2.4,-1.5);ctx.stroke();
+}else if(f.kind==='rune'||f.kind==='page'){
+ctx.strokeStyle='rgba('+f.col+','+(.85*(1-k))+')';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.ellipse(gx,gy+TS*.12,TS*.85,TS*.4,0,0,6.283);ctx.stroke();
+ctx.beginPath();ctx.ellipse(gx,gy+TS*.12,TS*.6,TS*.28,0,0,6.283);ctx.stroke();
+const runes='✦✧ᚱᚨᚾᛖ';
+ctx.font='700 '+Math.round(TS*.3)+'px '+FONT;ctx.textAlign='center';
+for(let i=0;i<6;i++){const a=t*2.6+i*1.047;
+ctx.fillStyle='rgba('+f.col+','+(.95*(1-k))+')';
+ctx.fillText(f.kind==='page'?'📄':runes[i%runes.length],gx+Math.cos(a)*TS*.85,gy+TS*.12+Math.sin(a)*TS*.4-TS*(.15+k*.5));}
+if(f.kind==='page'){ctx.font=Math.round(TS*.7)+'px sans-serif';ctx.globalAlpha=1-k;ctx.fillText('📖',gx,gy-TS*(.7+k*.6));ctx.globalAlpha=1;}
+}else if(f.kind==='cloud'){
+ctx.fillStyle='rgba(110,220,90,'+(.13+.05*Math.sin(t*3))+')';
+ctx.beginPath();ctx.ellipse(gx,gy,TS*.82*f.r,TS*.41*f.r,0,0,6.283);ctx.fill();
+ctx.strokeStyle='rgba(150,240,140,.55)';ctx.lineWidth=2;
+ctx.beginPath();ctx.ellipse(gx,gy,TS*.82*f.r,TS*.41*f.r,0,0,6.283);ctx.stroke();
+}else if(f.kind==='wall'){
+const rise=Math.min(1,k*3);
+for(let i=-2;i<=2;i++){
+const wx=f.x+f.px*i*.85,wy=f.y+f.py*i*.85;
+const px=isoX(wx,wy),py=isoY(wx,wy,getH(Math.floor(wx),Math.floor(wy)));
+const h=TS*1.4*rise*(1-Math.abs(i)*.13);
+poly([[px-TS*.34,py],[px,py-TS*.17],[px,py-h],[px-TS*.34,py-h+TS*.17]],'#8a7a66');
+poly([[px+TS*.34,py],[px,py-TS*.17],[px,py-h],[px+TS*.34,py-h+TS*.17]],'#a89478');
+poly([[px-TS*.34,py-h+TS*.17],[px,py-h-TS*.17],[px+TS*.34,py-h+TS*.17],[px,py-h]],'#c2b096');
+}
+}else if(f.kind==='meteor'){
+ctx.strokeStyle='rgba(255,120,40,.9)';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.ellipse(gx,gy,TS*1.7,TS*.85,0,0,6.283);ctx.stroke();
+const mx=gx-TS*2.2*(1-k),my=gy-TS*3.2*(1-k);
+circ(mx,my,TS*.3,'rgba(255,120,40,.4)');circ(mx,my,TS*.19,'#ff8a3c');circ(mx,my,TS*.09,'#ffe9a8');
+seg(mx,my,mx-TS*.9*(1-k+.3),my-TS*1.2*(1-k+.3),TS*.12,'rgba(255,150,70,.55)');
+}
+}
+}
+
 function houseBarrierKind(st){
   if(!st)return null;
   if(st.t==='wall')return 'wood';
@@ -1986,31 +2290,32 @@ const MERCHANT_GOODS=[
   {item:'torch',n:3,price:1,desc:'照明驱怪'},
   {item:'huntMap',n:1,price:8,desc:'🗺️ 讨伐地图:屏幕边缘追踪四大Boss位置+距离(按N大地图标记)'}
 ];
-const MAGE_GOODS=[
-  {staff:1,name:'🪄 魔法法杖',price:6,desc:'魔法弹伤害7,耗饱食'},
-  {staff:2,name:'🪄 奥术法杖',price:12,desc:'魔法弹伤害11,耗饱食'},
-  {item:'bookFire',n:1,price:5,desc:'背包点开学火球术(Y释放)'},
-  {item:'bookFrost',n:1,price:5,desc:'背包点开学冰冻新星'},
-  {item:'bookHeal',n:1,price:4,desc:'背包点开学治疗术'},
-  {item:'bookBolt',n:1,price:8,desc:'背包点开学闪电链'},
-  {item:'enchSharp',n:1,price:6,desc:'附魔台旁在背包使用:武器锋利Lv2'},
-  {item:'enchFire',n:1,price:6,desc:'附魔台旁使用:武器火焰Lv2'},
-  {item:'enchFrost',n:1,price:6,desc:'附魔台旁使用:武器冰冻Lv2'},
-  {item:'enchVamp',n:1,price:8,desc:'附魔台旁使用:武器吸血Lv2'},
-  {item:'enchThorns',n:1,price:5,desc:'附魔台旁使用:铠甲荆棘Lv2'},
-  {item:'enchSwift',n:1,price:5,desc:'附魔台旁使用:铠甲迅捷Lv2'},
-  {item:'bookEarth',n:1,price:6,desc:'背包点开学土震术(Y释放)'},
-  {item:'bookPoison',n:1,price:6,desc:'背包点开学毒雾术(Y释放)'},
-  {item:'enchEarth',n:1,price:6,desc:'附魔台旁使用:武器大地Lv2'},
-  {item:'enchPoison',n:1,price:6,desc:'附魔台旁使用:武器剧毒Lv2'},
-  {item:'magicStone',n:1,price:4,desc:'附魔材料(蛮王也掉,附魔/基础法杖用)'}
+const MAGE_GOODS=(()=>{
+const g=[
+{staff:1,name:'🪄 魔法法杖',price:2,cur:'magicStone',desc:'魔法弹伤害7,耗魔法(不再耗饱食)'},
+{staff:2,name:'🪄 奥术法杖',price:4,cur:'magicStone',desc:'魔法弹伤害11,耗魔法'},
+{robe:1,name:'👘 学徒法袍',price:2,cur:'magicStone',desc:'耗魔-8% 法伤+8% 魔法上限+10,可与铠甲叠穿'},
+{robe:2,name:'👘 奥术法袍',price:5,cur:'magicStone',desc:'耗魔-16% 法伤+16% 魔法上限+20'},
+{item:'potionMana',n:2,price:1,cur:'magicStone',desc:'魔法药水×2,回60魔法(低魔按Q)'}
 ];
+for(const k of SPELL_ORDER){const d=SPELL_DEFS[k];if(d.tier>2)continue;
+g.push({item:SPELL_BOOK[k],n:1,price:d.tier,cur:'magicStone',desc:['','初级','中级'][d.tier]+'法术书:背包点开学'+d.name+'(耗魔'+d.mana+(d.tier===2?',需法师Lv3':'')+')'});}
+for(const e of ENCHANTS)for(const lv of [1,2]){
+g.push({item:enchBookItem(e.id,lv),n:1,price:lv,cur:'magicStone',desc:'附魔台旁使用:'+(e.slot==='armor'?'铠甲/法袍':'武器')+e.name+' Lv'+lv});}
+g.push({item:'magicStone',n:1,price:4,desc:'附魔/抄写/法杖材料(用金买,Boss也掉)'});
+return g;
+})();
 function goodOwned(g){
-  if(g.item==='huntMap')return !!S.huntMap;
-  if(g.staff)return (S.weapons.staff||0)>=g.staff;
-  if(g.item&&BOOK_SPELL[g.item])return !!(S.spells&&S.spells[BOOK_SPELL[g.item]])||(S.inv[g.item]||0)>0;
-  return false;
+if(g.item==='huntMap')return !!S.huntMap;
+if(g.staff)return (S.weapons.staff||0)>=g.staff;
+if(g.robe)return (S.robe||0)>=g.robe;
+if(g.item&&BOOK_SPELL[g.item])return !!(S.spells&&S.spells[BOOK_SPELL[g.item]])||(S.inv[g.item]||0)>0;
+if(g.item&&ENCH_BOOK[g.item])return (S.inv[g.item]||0)>0;
+return false;
 }
+function goodCur(g){return g.cur||'gold';}
+function goodCurIcon(g){return goodCur(g)==='magicStone'?'🔮':'🟡';}
+function goodCurName(g){return goodCur(g)==='magicStone'?'魔法石':'金';}
 function openTrade(npc){
   openTradeNpc=npc;
   npc.tx=npc.x;npc.ty=npc.y;
@@ -2022,26 +2327,27 @@ function renderTrade(){
   if(!npc)return;
   const mage=npc.kind==='mage';
   const goods=mage?MAGE_GOODS:MERCHANT_GOODS;
-  let h='<p style="text-align:center;font-size:13px;margin:6px 0">'+(mage?'「石屋配附魔台,好品味。法术与附魔,明码标价。」':'「好房子!走南闯北,就缺个落脚处。看看货吧。」')+'<br>你有 <b>🟡 金 ×'+(S.inv.gold||0)+'</b> · 点商品购买 · Esc 关闭</p>';
+  let h='<p style="text-align:center;font-size:13px;margin:6px 0">'+(mage?'「石屋配附魔台,好品味。法术与附魔用魔法石交易,高级书去找Boss或自己抄写。」':'「好房子!走南闯北,就缺个落脚处。看看货吧。」')+'<br>你有 <b>🟡 金 ×'+(S.inv.gold||0)+'</b> · <b>🔮 魔法石 ×'+(S.inv.magicStone||0)+'</b> · 点商品购买 · Esc 关闭</p>';
   goods.forEach((g,i)=>{
     const name=g.name||((ITEM_ICONS[g.item]||'')+' '+(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:''));
     const owned=goodOwned(g);
-    const dis=owned||(S.inv.gold||0)<g.price;
+    const dis=owned||(S.inv[goodCur(g)]||0)<g.price;
     const have=g.item&&!BOOK_SPELL[g.item]&&!ENCH_BOOK[g.item]?' · 现有'+(S.inv[g.item]||0):'';
-    h+='<button data-buy="'+i+'" '+(dis?'disabled':'')+' style="display:flex;justify-content:space-between;gap:8px;width:100%;margin:4px 0;padding:9px 12px;border-radius:9px;border:1px solid #8a6844;background:'+(dis?'#e3d3ae':'#fff8e6')+';cursor:'+(dis?'default':'pointer')+';font-family:inherit;color:#4a3520;text-align:left;opacity:'+(dis?.55:1)+'"><span><b>'+name+'</b><br><small>'+g.desc+have+'</small></span><b style="white-space:nowrap">'+(owned?'已拥有':'🟡 '+g.price+' 金')+'</b></button>';
+    h+='<button data-buy="'+i+'" '+(dis?'disabled':'')+' style="display:flex;justify-content:space-between;gap:8px;width:100%;margin:4px 0;padding:9px 12px;border-radius:9px;border:1px solid #8a6844;background:'+(dis?'#e3d3ae':'#fff8e6')+';cursor:'+(dis?'default':'pointer')+';font-family:inherit;color:#4a3520;text-align:left;opacity:'+(dis?.55:1)+'"><span><b>'+name+'</b><br><small>'+g.desc+have+'</small></span><b style="white-space:nowrap">'+(owned?'已拥有':goodCurIcon(g)+' '+g.price+' '+goodCurName(g))+'</b></button>';
   });
   const panel=bookPanel(mage?'🧙 魔导士':'🧺 游行商人',h);
   panel.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyGood(goods[+b.dataset.buy]));
 }
 function buyGood(g){
-  if(!g||goodOwned(g))return;
-  if((S.inv.gold||0)<g.price){toast('金不够,需要 '+g.price+' 金(挖铁矿/雪地有机会掉金)');return;}
-  S.inv.gold-=g.price;
-  let label;
-  if(g.staff){
-    S.weapons.staff=g.staff;S.weapon='staff';
-    label=g.name;
-  }else{
+  if(!g||goodOwned(g))return;if((S.inv[goodCur(g)]||0)<g.price){toast(goodCurName(g)+'不够,需要 '+g.price+' '+goodCurName(g)+(goodCur(g)==='magicStone'?'(击败Boss/遗迹宝箱获得)':'(挖铁矿/雪地有机会掉金)'));return;}
+S.inv[goodCur(g)]-=g.price;
+  let label;if(g.staff){
+S.weapons.staff=g.staff;S.weapon='staff';
+label=g.name;
+}else if(g.robe){
+S.robe=g.robe;ensureMage();S.mana=Math.min(maxMana(),(S.mana||0)+ROBE_DEFS[g.robe].manaUp);
+label=g.name;
+}else{
     S.inv[g.item]=(S.inv[g.item]||0)+(g.n||1);
     if(g.item==='huntMap'){S.huntMap=true;setTimeout(()=>toast('🗺️ 讨伐地图生效:屏幕边缘箭头指向四大Boss,按N看大地图'),60);}
     label=(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:'');
@@ -2051,103 +2357,156 @@ function buyGood(g){
   SFX.chest();vibrate(20);
   updateHud();save();renderTrade();
 }
+
 function learnSpellBook(k){
-  const key=BOOK_SPELL[k],def=SPELL_DEFS[key];
-  if((S.inv[k]||0)<1){toast('没有'+def.name+'书,找魔导士买');return;}
-  if(S.spells&&S.spells[key]){toast('已经学会'+def.name+'了');return;}
-  S.inv[k]--;
-  if(!S.spells)S.spells={};
-  S.spells[key]=true;S.selSpell=key;
-  toast('✨ 学会'+def.icon+def.name+'!'+def.desc+' · 按 Y 释放(耗饱食'+def.food+'),U 切换法术');
-  floatText(S.px,S.py-.9,def.icon+' '+def.name,'#e6c8ff');playAnim('enchant',1,k);
-  SFX.chest();invSig='';updateHud();save();
+const key=BOOK_SPELL[k],def=SPELL_DEFS[key];
+if((S.inv[k]||0)<1){toast('没有'+def.name+'书,获取:'+def.src);return;}
+if(S.spells&&S.spells[key]){toast('已经学会'+def.name+'了(多余的书可留着/存箱子)');return;}
+const needLv=def.tier===3?7:def.tier===2?3:1;
+if(mageLv()<needLv){toast('🧙 '+def.name+'是'+['','初级','中级','高级'][def.tier]+'法术,需要法师Lv'+needLv+'(现Lv'+mageLv()+'),先施法/挥法杖涨经验');return;}
+S.inv[k]--;
+if(!S.spells)S.spells={};
+S.spells[key]=true;S.selSpell=key;
+gainMageXp(def.tier*3,def.elem,true);
+toast('✨ 学会'+def.icon+def.name+'!'+def.desc+' · 按 Y 释放(耗魔法'+spellCost(def)+'),U 切换法术');
+floatText(S.px,S.py-.9,def.icon+' '+def.name,'#e6c8ff');playAnim('enchant',1.2,k);
+spawnP(S.px,S.py,'star',26);addRing(S.px,S.py,1.3,ELEM_COL[def.elem]);
+addSpellFx('page',S.px,S.py,1.2,ELEM_COL[def.elem]);
+addSpellFx('rune',S.px,S.py,1.2,ELEM_COL[def.elem]);
+SFX.chest();invSig='';updateHud();save();
 }
 function useEnchBook(k){
-  const id=ENCH_BOOK[k],en=ENCHANTS.find(e=>e.id===id);
-  if((S.inv[k]||0)<1){toast('没有这本附魔书,找魔导士买');return;}
-  if(!enchantInfo()){toast('需要站在附魔台旁边才能用附魔书');return;}
-  const armorEffect=id==='thorns'||id==='swift';
-  if(armorEffect&&!(S.armor>0)){toast('先有一套铠甲再附魔');return;}
-  S.inv[k]--;
-  if(armorEffect){S.ench.armor={id:en.id,name:en.name,lv:2};delete S.ench.armor2;}
-  else{S.ench.weapon={id:en.id,name:en.name,lv:2};delete S.ench.weapon2;}
-  toast('✨ 附魔书生效:'+(armorEffect?'铠甲':'武器')+' '+en.name+' Lv2('+en.desc+')');
-  floatText(S.px,S.py-.9,'✨ '+en.name+' Lv2','#e6c8ff');playAnim('enchant',1,k);
-  SFX.chest();invSig='';updateHud();save();
+const info=ENCH_BOOK[k],en=ENCHANTS.find(e=>e.id===info.id);
+if((S.inv[k]||0)<1){toast('没有这本附魔书,找魔导士用魔法石买或附魔台抄写');return;}
+if(!enchantInfo()){toast('需要站在附魔台旁边才能用附魔书');return;}
+const armorEffect=en.slot==='armor';
+if(armorEffect&&!(S.armor>0)&&!(S.robe>0)){toast('先有一套铠甲或法袍再附魔');return;}
+S.inv[k]--;
+if(armorEffect){S.ench.armor={id:en.id,name:en.name,lv:info.lv};delete S.ench.armor2;}
+else{S.ench.weapon={id:en.id,name:en.name,lv:info.lv};delete S.ench.weapon2;}
+ensureMage();
+toast('✨ 附魔书生效:'+(armorEffect?'铠甲/法袍':'武器')+' '+en.icon+en.name+' Lv'+info.lv+'('+en.desc+')');
+floatText(S.px,S.py-.9,'✨ '+en.name+' Lv'+info.lv,'#e6c8ff');playAnim('enchant',1.1,k);
+spawnP(S.px,S.py,'star',24);
+addSpellFx('rune',S.px,S.py,1.1,ELEM_COL[en.elem]||'210,170,255');
+gainMageXp(2,en.elem,true);
+SFX.chest();invSig='';updateHud();save();
 }
 function cycleSpell(){
-  if(!running||S.dead>0)return;
-  const list=learnedSpells();
-  if(!list.length){toast('还没学会法术:石屋里放附魔台,魔导士会来卖法术书');return;}
-  const i=list.indexOf(S.selSpell);
-  S.selSpell=list[(i+1)%list.length];
-  const d=SPELL_DEFS[S.selSpell];
-  toast('🔮 当前法术:'+d.icon+d.name+'('+d.desc+',耗饱食'+d.food+') 按 Y 释放');
-  SFX.ui();updateHud();save();
+if(!running||S.dead>0)return;
+const list=learnedSpells();
+if(!list.length){toast('还没学会法术:石屋里放附魔台,魔导士会来用魔法石卖初/中级法术书');return;}
+const i=list.indexOf(S.selSpell);
+S.selSpell=list[(i+1)%list.length];
+const d=SPELL_DEFS[S.selSpell];
+toast('🔮 当前法术:'+d.icon+d.name+'('+d.desc+',耗魔法'+spellCost(d)+') 按 Y 释放');
+SFX.ui();updateHud();save();
+}
+function aimAtEnemy(range,cone){
+let tx=S.fx,ty=S.fy,bd=range,bt=null;
+for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>(cone===undefined?.3:cone)){bd=d;bt=e;}}
+if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
+return {tx,ty,bt};
 }
 function castSpell(){
-  if(!running||S.dead>0||invOpen||chestOpen||spellCd>0)return;
-  const list=learnedSpells();
-  if(!list.length){toast('还没学会法术:石屋+附魔台吸引魔导士,买法术书在背包点开学习');return;}
-  const key=S.selSpell&&S.spells[S.selSpell]?S.selSpell:list[0];
-  S.selSpell=key;
-  const def=SPELL_DEFS[key];
-  if(S.food<def.food){toast('饱食不够释放'+def.name+'(需'+def.food+'),先吃东西');return;}
-  if(key==='heal'&&S.hp>=100){toast('生命已满,不用治疗');return;}
-  let targets=[];
-  if(key==='bolt'){
-    let pool=[...slimes].filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<10.5);
-    let from={x:S.px,y:S.py};
-    for(let i=0;i<3&&pool.length;i++){
-      pool.sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y));
-      const t=pool.shift();
-      if(Math.hypot(t.x-from.x,t.y-from.y)>(i?4.5:10.5))break;
-      targets.push(t);from=t;
-    }
-    if(!targets.length){toast('附近没有敌人,闪电无处可劈');return;}
-  }
-  if(key==='frost'){
-    targets=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<4.2);
-    if(!targets.length){toast('周围4格没有敌人,别浪费冰冻新星');return;}
-  }
-  S.food-=def.food;spellCd=.85;S.swing=.34;swingDur=.34;atkKind='staff';
-  addRing(S.px,S.py,key==='frost'||key==='poison'?2.6:1.1,key==='fire'?'255,150,70':key==='frost'?'160,230,255':key==='heal'?'150,240,180':key==='bolt'?'255,226,122':key==='poison'?'150,240,140':'230,200,150');
-  if(key==='fire'){
-    let tx=S.fx,ty=S.fy,bd=13,bt=null;
-    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
-      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
-    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
-    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*12,vy:ty*12,t:1.25,friendly:true,dmg:14,kind:'spellFire',spell:'fire'});
-    floatText(S.px+tx,S.py+ty-.7,'🔥 火球术','#ffb060');
-    SFX.rockBreak();
-  }else if(key==='frost'){
-    for(const e of [...targets]){e.slowT=4;floatText(e.x,e.y-.8,'❄️ 冰冻','#aef3ff');damageMonster(e,6);}
-    for(let i=0;i<8;i++){const a=i/8*6.2832;floatText(S.px+Math.cos(a)*2.2,S.py+Math.sin(a)*2.2-.5,'❄️','#aef3ff');}
-    SFX.berry();
-  }else if(key==='heal'){
-    S.hp=Math.min(100,S.hp+35);
-    floatText(S.px,S.py-.9,'💚 +35 生命','#a8f0c0');
-    SFX.eat();
-  }else if(key==='earth'){
-    let tx=S.fx,ty=S.fy,bd=13,bt=null;
-    for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
-      if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>.3){bd=d;bt=e;}}
-    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
-    arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*11,vy:ty*11,t:1.25,friendly:true,dmg:16,kind:'spellEarth',spell:'earth',elem:'earth'});
-    floatText(S.px+tx,S.py+ty-.7,'🪨 土震术','#ffd9a0');spawnP(S.px,S.py,'dust',10);
-    SFX.rockBreak();shakeT=Math.max(shakeT,.15);
-  }else if(key==='poison'){
-    const targets2=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<5.2);
-    for(const e of [...targets2]){e.poisonT=6;floatText(e.x,e.y-.8,'☠️ 中毒','#b8f0a8');damageMonster(e,5);}
-    spawnP(S.px,S.py,'poison',30);
-    floatText(S.px,S.py-.9,'☠️ 毒雾术','#b8f0a8');
-    SFX.berry();
-  }else if(key==='bolt'){
-    targets.forEach((e,i)=>{floatText(e.x,e.y-.9,'⚡ 闪电','#ffe27a');damageMonster(e,i?11:18);});
-    SFX.rockBreak();vibrate(30);
-  }
-  updateHud();save();
+if(!running||S.dead>0||invOpen||chestOpen||spellCd>0)return;
+ensureMage();
+const list=learnedSpells();
+if(!list.length){toast('还没学会法术:石屋+附魔台吸引魔导士,用魔法石买法术书在背包点开学习');return;}
+const key=S.selSpell&&S.spells[S.selSpell]?S.selSpell:list[0];
+S.selSpell=key;
+const def=SPELL_DEFS[key],cost=spellCost(def);
+if((S.mana||0)<cost){toast('魔法不够释放'+def.name+'(需'+cost+',现'+Math.floor(S.mana)+'),等蓝条回复或喝魔法药水');return;}
+if(def.kind==='heal'&&S.hp>=100&&def.tier<3){toast('生命已满,不用治疗');return;}
+let targets=[];
+if(def.kind==='bolt'){
+let pool=[...slimes].filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<10.5);
+let from={x:S.px,y:S.py};
+for(let i=0;i<def.chain&&pool.length;i++){
+pool.sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y));
+const t=pool.shift();
+if(Math.hypot(t.x-from.x,t.y-from.y)>(i?4.5:10.5))break;
+targets.push(t);from=t;
 }
+if(!targets.length){toast('附近没有敌人,闪电无处可劈');return;}
+}
+if(def.kind==='nova'){
+targets=slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<def.r);
+if(!targets.length){toast('周围'+Math.round(def.r)+'格没有敌人,别浪费'+def.name);return;}
+}
+S.mana-=cost;spellCd=def.tier===3?1.25:def.tier===2?.85:.55;S.swing=.34;swingDur=.34;atkKind='staff';
+const mul=spellDmgMul(def.elem),dmg=Math.max(1,Math.round(def.dmg*mul));
+addRing(S.px,S.py,def.kind==='nova'||def.kind==='cloud'?def.r*.62:1.1,ELEM_COL[def.elem]);
+addSpellFx('rune',S.px,S.py,.7,ELEM_COL[def.elem]);
+gainMageXp(def.tier===3?14:def.tier===2?8:4,def.elem);
+const pKind={fire:'flame',frost:'frost',poison:'poison',earth:'dust',heal:'star',bolt:'spark',nature:'leaf',swift:'splash',shield:'bubble'}[def.elem]||'star';
+spawnP(S.px,S.py,pKind,def.tier*8);
+if(def.kind==='proj'||def.kind==='missiles'){
+const n=def.n||1;
+for(let i=0;i<n;i++){
+const a=aimAtEnemy(13);
+const spread=n>1?(i-(n-1)/2)*.22:0;
+const ca=Math.cos(spread),sa=Math.sin(spread);
+const tx=a.tx*ca-a.ty*sa,ty=a.tx*sa+a.ty*ca;
+let d=dmg;
+if(def.elem==='shadow'&&dayInfo().dark>.45)d=Math.round(d*1.4);
+arrows.push({x:S.px+tx*.5,y:S.py+ty*.5,vx:tx*12,vy:ty*12,t:1.3,friendly:true,dmg:d,
+kind:def.elem==='fire'?'spellFire':def.elem==='earth'?'spellEarth':'spellProj',spell:key,elem:def.elem,aoe:def.aoe||0,homing:def.kind==='missiles'});
+}
+floatText(S.px+S.fx,S.py+S.fy-.7,def.icon+' '+def.name,'#e6c8ff');
+SFX.rockBreak();
+}else if(def.kind==='meteor'){
+const pool=[...slimes].filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<12).sort((a,b)=>b.hp-a.hp);
+const tx=pool.length?pool[0].x:S.px+S.fx*5,ty=pool.length?pool[0].y:S.py+S.fy*5;
+addSpellFx('meteor',tx,ty,.75,ELEM_COL.fire,{dmg});
+floatText(S.px,S.py-.9,'☄️ 烈焰陨星','#ffb060');SFX.rockBreak();
+}else if(def.kind==='nova'){
+for(const e of [...targets]){e.slowT=def.tier===3?6:4;if(def.tier===3||Math.random()<.5)e.freezeT=def.tier===3?2.2:1.1;
+floatText(e.x,e.y-.8,'❄️ 冻结','#aef3ff');spawnP(e.x,e.y,'frost',12);damageMonster(e,dmg);}
+for(let i=0;i<10;i++){const a=i/10*6.2832;floatText(S.px+Math.cos(a)*def.r*.55,S.py+Math.sin(a)*def.r*.55-.5,'❄️','#aef3ff');}
+addSpellFx('pillar',S.px,S.py,.6,ELEM_COL.frost);
+SFX.berry();
+}else if(def.kind==='cloud'){
+const a=aimAtEnemy(9,-.2);
+const cx=a.bt?a.bt.x:S.px+a.tx*3,cy=a.bt?a.bt.y:S.py+a.ty*3;
+addSpellFx('cloud',cx,cy,def.tier===3?6:4.5,ELEM_COL.poison,{r:def.r,dmg:Math.max(2,Math.round(dmg*.45))});
+floatText(cx,cy-.9,def.icon+' '+def.name,'#b8f0a8');SFX.berry();
+}else if(def.kind==='wall'){
+const a=aimAtEnemy(10,-.2);
+const cx=S.px+a.tx*2.2,cy=S.py+a.ty*2.2;
+addSpellFx('wall',cx,cy,5,ELEM_COL.earth,{r:2.6,px:-a.ty,py:a.tx});
+for(const e of [...slimes])if(Math.hypot(e.x-cx,e.y-cy)<3){e.armorBreakT=6;spawnP(e.x,e.y,'dust',14);damageMonster(e,dmg);}
+S.shieldHp=Math.min(140,(S.shieldHp||0)+25);S.shieldT=Math.max(S.shieldT||0,10);
+floatText(cx,cy-.9,'🧱 大地壁垒 +护盾25','#ffd9a0');shakeT=Math.max(shakeT,.25);SFX.rockBreak();
+}else if(def.kind==='heal'){
+const amt=Math.round(def.heal*(1+(mageLv()-1)*.02+(S.robe?ROBE_DEFS[S.robe].dmgUp*.5:0)));
+S.hp=Math.min(100,S.hp+amt);
+if(def.tier===3)S.healHotT=8;
+addSpellFx('pillar',S.px,S.py,1.1,ELEM_COL.heal);
+spawnP(S.px,S.py,'star',26);
+floatText(S.px,S.py-.9,'💚 +'+amt+' 生命','#a8f0c0');SFX.eat();
+}else if(def.kind==='swift'){
+S.swiftT=Math.max(S.swiftT||0,def.dur);S.swiftUp=def.up;
+if(def.tier===3)S.safeT=Math.max(S.safeT||0,1.2);
+addSpellFx('rune',S.px,S.py,.9,ELEM_COL.swift);
+floatText(S.px,S.py-.9,def.icon+' '+def.name+' 移速+'+Math.round(def.up*100)+'%','#aef3ff');SFX.berry();
+}else if(def.kind==='shield'){
+const amt=Math.round(def.shield*mul);
+S.shieldHp=Math.min(160,(S.shieldHp||0)+amt);S.shieldT=Math.max(S.shieldT||0,18);
+addSpellFx('bubble',S.px,S.py,1,ELEM_COL.shield);
+spawnP(S.px,S.py,'bubble',20);
+floatText(S.px,S.py-.9,'🫧 护盾 +'+amt,'#aef3ff');SFX.berry();
+}else if(def.kind==='bolt'){
+const pts=[[S.px,S.py],...targets.map(e=>[e.x,e.y])];
+addSpellFx('beam',S.px,S.py,.45,ELEM_COL.bolt,{pts});
+targets.forEach((e,i)=>{floatText(e.x,e.y-.9,'⚡ 闪电','#ffe27a');spawnP(e.x,e.y,'spark',16);e.slowT=Math.max(e.slowT||0,1);
+damageMonster(e,Math.max(4,Math.round(dmg*(i?0.62:1))));});
+SFX.rockBreak();vibrate(30);
+}
+updateHud();save();
+}
+
 function sleepInBed(){
   if(!running||S.dead>0)return;
   let bed=null,bd=2.6;
@@ -2161,7 +2520,7 @@ function sleepInBed(){
   if(di.dark>.35){
     const dayStart=Math.floor(S.time/DAY)*DAY;
     S.time=dayStart+DAY+DAY*.27;
-    S.hp=100;S.food=Math.max(S.food,60);slimes=[];for(const k in bossCds)bossCds[k]=Math.max(bossCds[k],150);bossCd=Math.max(bossCd,150);playAnim('sleep',1.5);
+    S.hp=100;S.food=Math.max(S.food,60);ensureMage();S.mana=maxMana();slimes=[];for(const k in bossCds)bossCds[k]=Math.max(bossCds[k],150);bossCd=Math.max(bossCd,150);playAnim('sleep',1.5);
     toast('睡了一觉,天亮了,生命回满,重生点已设在床边');
   }else{
     if((S.restCd||0)>S.time){toast('刚休息过,重生点已设在床边,晚上再来睡觉吧');}
@@ -2315,8 +2674,8 @@ const RECIPES=[
   {id:'gun1',tool:'gun',tier:1,name:'🔫 手枪',cost:{iron:5,wood:2},desc:'伤害5,射速中',req:'table'},
   {id:'gun2',tool:'gun',tier:2,name:'🔫 步枪',cost:{steel:5,wood:2},desc:'伤害6,射速快',req:'blast'},
   {id:'gun3',tool:'gun',tier:3,name:'🎯 狙击枪',cost:{steel:4,diamond:2},desc:'伤害14,射程远',req:'blast'},
-  {id:'staff1',tool:'staff',tier:1,name:'🪄 魔法法杖',cost:{stick:2,magicStone:1},desc:'魔法弹伤害7,耗饱食',req:'table'},
-  {id:'staff2',tool:'staff',tier:2,name:'🪄 奥术法杖',cost:{gold:3,magicStone:2},desc:'魔法弹伤害11,耗饱食',req:'table'},
+  {id:'staff1',tool:'staff',tier:1,name:'🪄 魔法法杖',cost:{stick:2,magicStone:1},desc:'魔法弹伤害7,耗魔法',req:'table'},
+  {id:'staff2',tool:'staff',tier:2,name:'🪄 奥术法杖',cost:{gold:3,magicStone:2},desc:'魔法弹伤害11,耗魔法',req:'table'},
   {id:'enchWeapon',ench:'weapon',name:'✨ 附魔武器',cost:{magicStone:1},desc:'附魔台旁:锋利/火焰/冰冻/吸血',req:'ench'},
   {id:'woodBoat',give:['woodBoat',1],name:'🛶 木船',cost:{plank:6,stick:2},desc:'水边按G放船上船,航行一般',req:'table'},
   {id:'steelBoat',give:['steelBoat',1],name:'🚢 钢铁船',cost:{steel:6,iron:4,plank:4},desc:'航行快+船舱储物+撞击伤害',req:'blast'},
@@ -2353,17 +2712,40 @@ const RECIPES=[
   {id:'armor7',cat:'👑 Boss装备',tool:'armor',tier:7,name:'👑 蛮王铠甲',cost:{barbHeart:1,steel:4},desc:'减伤76%',req:'blast'},
   {id:'hammer3',cat:'👑 Boss装备',tool:'hammer',tier:3,name:'❄️ 极寒战锤',cost:{frostCore:1,steel:4},desc:'震地伤害17+冰冻减速',req:'blast'},
   {id:'boomerang2',cat:'👑 Boss装备',tool:'boomerang',tier:2,name:'🔮 厄兆回旋镖',cost:{omenCore:1,diamond:2},desc:'伤害9,来回穿透',req:'blast'},
-  {id:'staff3',cat:'👑 Boss装备',tool:'staff',tier:3,name:'🔮 厄兆法杖',cost:{omenCore:1,gold:3,magicStone:1},desc:'魔法弹伤害16,耗饱食',req:'blast'},
-  {id:'staffFire',cat:'👑 Boss装备',tool:'staffFire',tier:1,name:'🔥 火法杖',cost:{flameCore:1,stick:2,magicStone:1},desc:'火弹伤害13+燃烧DoT,耗饱食',req:'table'},
-  {id:'staffEarth',cat:'👑 Boss装备',tool:'staffEarth',tier:1,name:'🪨 土法杖',cost:{earthCore:1,stick:2,magicStone:1},desc:'石弹伤害13+击退破甲,耗饱食',req:'table'},
-  {id:'staffFrost',cat:'👑 Boss装备',tool:'staffFrost',tier:1,name:'❄️ 冰法杖',cost:{frostCore:1,stick:2,magicStone:1},desc:'冰弹伤害13+减速冻结,耗饱食',req:'table'},
-  {id:'staffPoison',cat:'👑 Boss装备',tool:'staffPoison',tier:1,name:'☠️ 毒法杖',cost:{omenCore:1,stick:2,magicStone:1},desc:'毒弹伤害13+中毒DoT,耗饱食',req:'table'},
+  {id:'staff3',cat:'👑 Boss装备',tool:'staff',tier:3,name:'🔮 厄兆法杖',cost:{omenCore:1,gold:3,magicStone:1},desc:'魔法弹伤害16,耗魔法',req:'blast'},
+  {id:'staffFire',cat:'👑 Boss装备',tool:'staffFire',tier:1,name:'🔥 火法杖',cost:{flameCore:1,stick:2,magicStone:1},desc:'火弹伤害13+燃烧DoT,耗魔法',req:'table'},
+  {id:'staffEarth',cat:'👑 Boss装备',tool:'staffEarth',tier:1,name:'🪨 土法杖',cost:{earthCore:1,stick:2,magicStone:1},desc:'石弹伤害13+击退破甲,耗魔法',req:'table'},
+  {id:'staffFrost',cat:'👑 Boss装备',tool:'staffFrost',tier:1,name:'❄️ 冰法杖',cost:{frostCore:1,stick:2,magicStone:1},desc:'冰弹伤害13+减速冻结,耗魔法',req:'table'},
+  {id:'staffPoison',cat:'👑 Boss装备',tool:'staffPoison',tier:1,name:'☠️ 毒法杖',cost:{omenCore:1,stick:2,magicStone:1},desc:'毒弹伤害13+中毒DoT,耗魔法',req:'table'},
   {id:'arrowFire',cat:'🏹 属性箭',give:['arrowFire',8],name:'🔥 火焰箭 ×8',cost:{arrow:8,coal:2},desc:'背包点开选中,燃烧DoT'},
   {id:'arrowEarth',cat:'🏹 属性箭',give:['arrowEarth',8],name:'🪨 土箭 ×8',cost:{arrow:8,stone:2},desc:'背包点开选中,击退破甲'},
   {id:'arrowFrost',cat:'🏹 属性箭',give:['arrowFrost',8],name:'❄️ 冰箭 ×8',cost:{arrow:8,iceBlock:1},desc:'背包点开选中,减速冻结'},
   {id:'arrowPoison',cat:'🏹 属性箭',give:['arrowPoison',8],name:'☠️ 毒箭 ×8',cost:{arrow:8,mushroom:2},desc:'背包点开选中,中毒DoT'}
 ];
-const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉',glass:'玻璃',clay:'粘土',wool:'羊毛',reed:'芦苇',mushroom:'蘑菇',flameCore:'烈焰核心',barbHeart:'蛮王之心',frostCore:'极寒核心',omenCore:'厄兆核心',berry:'浆果',apple:'苹果',snowBlock:'雪块',iceBlock:'冰块',obsidian:'黑曜石',stoneBrick:'石砖',earthCore:'大地核心',flameCore:'烈焰核心',frostCore:'极寒核心',omenCore:'毒核心'};
+RECIPES.push(
+{id:'potionMana',cat:'🧪 药水',give:['potionMana',1],name:'🧪 魔法药水',cost:{berry:2,magicStone:1,glass:1},desc:'恢复60魔法,低魔按Q',req:'table'},
+{id:'robe1',cat:'👘 法袍',tool:'robe',tier:1,name:'👘 学徒法袍',cost:{wool:3,string:4,magicStone:1},desc:'耗魔-8% 法伤+8% 魔法上限+10,与铠甲叠穿',req:'table'},
+{id:'robe2',cat:'👘 法袍',tool:'robe',tier:2,name:'👘 奥术法袍',cost:{wool:4,gold:3,magicStone:2},desc:'耗魔-16% 法伤+16% 魔法上限+20',req:'table'},
+{id:'robe3',cat:'👘 法袍',tool:'robe',tier:3,name:'👘 大法师法袍',cost:{wool:4,diamond:3,magicStone:3},desc:'耗魔-25% 法伤+28% 魔法上限+35',req:'ench'},
+{id:'robe4',cat:'👘 法袍',tool:'robe',tier:4,name:'🌌 星界法袍',cost:{infIngot:2,magicStone:4,flameCore:1,frostCore:1},desc:'耗魔-35% 法伤+40% 魔法上限+50',req:'blast'}
+);
+for(const [w,core,names] of [['staffFire','flameCore',['烈焰法杖','虫母法杖']],['staffEarth','earthCore',['大地法杖','蛮王法杖']],['staffFrost','frostCore',['极寒法杖','巫妖法杖']],['staffPoison','omenCore',['剧毒法杖','法皇法杖']]]){
+RECIPES.push({id:w+'2',cat:'🪄 法杖强化',tool:w,tier:2,name:'🪄 '+names[0],cost:{[core]:1,gold:3,magicStone:2},desc:'属性弹伤害18+元素效果,耗魔法',req:'table'});
+RECIPES.push({id:w+'3',cat:'🪄 法杖强化',tool:w,tier:3,name:'🪄 '+names[1],cost:{[core]:2,diamond:2,magicStone:3},desc:'属性弹伤害22+元素效果,耗魔法',req:'blast'});
+}
+for(const el of PAGE_ELEMS){
+const mid=SPELL_ORDER.find(k=>SPELL_DEFS[k].elem===el&&SPELL_DEFS[k].tier===2);
+if(mid)RECIPES.push({id:'page_'+el,cat:'📄 残页合成',pageFor:el,give:[SPELL_BOOK[mid],1],name:'📄 合成'+SPELL_DEFS[mid].name+'书',cost:{[PAGE_ITEM[el]]:3,magicStone:1},desc:'残页×3+魔法石合成中级法术书',req:'table'});
+}
+for(const k of SPELL_ORDER){const d=SPELL_DEFS[k];const core=ELEM_CORE[d.elem];
+const cost=core?{magicStone:d.tier, [core]:1}:{magicStone:d.tier+1,gold:d.tier};
+RECIPES.push({id:'scribe_'+k,cat:'📜 附魔台抄写',scribeTier:d.tier,give:[SPELL_BOOK[k],1],name:'📜 抄写'+d.name+'书',cost,desc:['','初级抄写','中级抄写(书架≥4)','高级抄写(书架≥8+营火+法阵)'][d.tier]+',魔法石+'+(core?'核心':'金'),req:'ench'});
+}
+for(const e of ENCHANTS)for(const lv of [1,2,3]){const core=ELEM_CORE[e.elem];
+const cost=core?{magicStone:lv,[core]:1}:{magicStone:lv+1,gold:lv};
+RECIPES.push({id:'scribeEnch_'+e.id+lv,cat:'📜 附魔台抄写',scribeTier:lv,give:[enchBookItem(e.id,lv),1],name:'📜 抄写'+e.name+'附魔书·'+['','初','中','高'][lv],cost,desc:['','初级抄写','中级抄写(书架≥4)','高级抄写(书架≥8+营火+法阵)'][lv]+',魔法石+'+(core?'核心':'金'),req:'ench'});
+}
+const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块',stoneBrick:'石砖',steel:'钢',diamond:'钻石',infIngot:'无尽锭',string:'蛛丝',magicStone:'魔法石',arrow:'箭',gunpowder:'火药',bullet:'子弹',meat:'鹿肉',glass:'玻璃',clay:'粘土',wool:'羊毛',reed:'芦苇',mushroom:'蘑菇',flameCore:'烈焰核心',barbHeart:'蛮王之心',frostCore:'极寒核心',omenCore:'厄兆核心',berry:'浆果',apple:'苹果',snowBlock:'雪块',iceBlock:'冰块',obsidian:'黑曜石',stoneBrick:'石砖',earthCore:'大地核心',flameCore:'烈焰核心',frostCore:'极寒核心',omenCore:'毒核心',pageFire:'火残页',pageEarth:'土残页',pageFrost:'冰残页',pagePoison:'毒残页',pageArcane:'奥术残页',pageHeal:'治疗残页',pageSwift:'迅捷残页',pageShield:'护盾残页',pageBolt:'雷电残页',pageNature:'自然残页',pageShadow:'暗影残页'};
 const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'},
 redBrick:{name:'红砖',hp:42,top:'#b0523f',front:'#96422f'},mossBrick:{name:'苔石砖',hp:42,top:'#7d8f6d',front:'#66755c'},logBlock:{name:'原木',hp:24,top:'#c9a86a',front:'#6e4a29'},stoneSlab:{name:'石台阶',hp:26,top:'#a8adb3',front:'#83898f'},sandstone:{name:'沙岩',hp:30,top:'#e3cf9e',front:'#cbb27e'},snowBlock:{name:'雪块',hp:8,top:'#ffffff',front:'#dce8f2'},iceBlock:{name:'冰块',hp:14,top:'#bfe9f7',front:'#8fcbe8'},obsidian:{name:'黑曜石',hp:110,top:'#35264d',front:'#241735'},clayBrick:{name:'粘土砖',hp:34,top:'#c47a52',front:'#a55f3d'},woolRed:{name:'红羊毛',hp:10,top:'#d64545',front:'#b53434'},woolBlue:{name:'蓝羊毛',hp:10,top:'#4a7fd6',front:'#3863b3'},carpetRed:{name:'红地毯',hp:5,top:'#c23b3b',front:'#9e2c2c'},magmaBlock:{name:'岩浆块',hp:46,top:'#7a2d16',front:'#5c2010'},mushroomBlock:{name:'蘑菇块',hp:16,top:'#c95a4a',front:'#e8d8c0'}};
 const BLOCK_KINDS=Object.keys(BLOCKS);
@@ -2396,7 +2778,7 @@ function renderCraftPanel(){
     const owned=!!r.tool&&ownedTier(r)>=r.tier;
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
-    btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r);
+    btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r)||scribeLocked(r);
     btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':r.req==='blast'?'需要高炉附近':r.req==='ench'?'需要附魔台附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
     btn.addEventListener('click',()=>craftTool(r));
     panel.appendChild(btn);
@@ -2404,6 +2786,7 @@ function renderCraftPanel(){
 }
 function ownedTier(r){
   if(r.tool==='armor')return S.armor||0;
+if(r.tool==='robe')return S.robe||0;
   if(r.tool&&S.weapons&&r.tool in S.weapons)return S.weapons[r.tool]||0;
   return r.tool?S.tools[r.tool]:0;
 }
@@ -2431,17 +2814,18 @@ function enchantInfo(){
 function craftTool(r){
   if(S.dead>0||!running)return;
   if(r.tool&&ownedTier(r)>=r.tier){toast('已经有'+r.name+'了');return;}
-  if(r.ench==='armor'&&!(S.armor>0)){toast('先制作一套铠甲再附魔');return;}
+  if(r.ench==='armor'&&!(S.armor>0)&&!(S.robe>0)){toast('先制作一套铠甲或法袍再附魔');return;}
   let enchInfo=null;
   if(r.ench){enchInfo=enchantInfo();if(!enchInfo){toast('需要站在附魔台旁边才能附魔');return;}
     if(S.inv.magicStone<enchInfo.cost){toast('附魔等级'+enchInfo.lv+'需要魔法石×'+enchInfo.cost);return;}}
   if(recipeLocked(r)){toast('需要站在'+(r.req==='table'?'制作台':r.req==='blast'?'高炉':r.req==='ench'?'附魔台':'熔炉')+'旁边才能做');return;}
+if(r.scribeTier&&scribeLocked(r)){const ei=enchantInfo();toast('📜 抄写'+['','初级','中级','高级'][r.scribeTier]+'书需要附魔台结构等级'+r.scribeTier+(ei?'(现等级'+ei.lv+',书架'+ei.shelf+'/8 营火'+ei.fire+' 法阵'+ei.fancy+'/4)':''));return;}
   if(!canAfford(r.cost)){toast('材料不够:'+costText(r.cost));return;}
   for(const [k,n] of Object.entries(r.cost))S.inv[k]-=n;
   if(r.give)S.inv[r.give[0]]=(S.inv[r.give[0]]||0)+r.give[1];
   else if(r.ench){
     S.inv.magicStone-=(enchInfo.cost-1); // base cost 1 already deducted
-    const pool=r.ench==='weapon'?ENCHANTS.filter(e=>['sharp','fire','frost','vamp','earth','poison'].includes(e.id)):ENCHANTS.filter(e=>['thorns','swift','sharp'].includes(e.id));
+    const pool=r.ench==='weapon'?ENCHANTS.filter(e=>e.slot==='weapon'):ENCHANTS.filter(e=>e.slot==='armor');
     const en=pool[Math.floor(Math.random()*pool.length)];
     S.ench[r.ench]={id:en.id,name:en.name,lv:enchInfo.lv};
     let msg='✨ '+['','初级','中级','高级'][enchInfo.lv]+'附魔成功:'+en.name+' Lv'+enchInfo.lv+'('+en.desc+')';
@@ -2454,10 +2838,12 @@ function craftTool(r){
     toast(msg);
   }
   else if(r.tool==='armor')S.armor=r.tier;
+else if(r.tool==='robe'){S.robe=r.tier;ensureMage();S.mana=Math.min(maxMana(),(S.mana||0)+ROBE_DEFS[r.tier].manaUp);}
   else if(S.weapons&&r.tool in S.weapons){S.weapons[r.tool]=r.tier;S.weapon=r.tool;}
   else S.tools[r.tool]=r.tier;
   SFX.wall();
-  if(r.ench)playAnim('enchant',1.15,'magicStone');else playAnim('craft',.55);
+  if(r.ench||r.scribeTier){playAnim('enchant',1.15,'magicStone');addSpellFx('rune',S.px,S.py,1,'210,170,255');if(r.scribeTier)gainMageXp(3,null,true);}
+else playAnim('craft',.55);
   toast(r.name+'制作完成');
   craftSig='';invSig='';updateHud();save();
 }
@@ -2966,6 +3352,14 @@ function update(dt){
   for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0)floats.splice(i,1);}
   S.safeT=Math.max(0,(S.safeT||0)-dt);
   S.buffSpeed=Math.max(0,(S.buffSpeed||0)-dt);
+ensureMage();
+if(S.dead<=0){const nearFire=nearestFire(S.px,S.py,3.5,true),nearEnch=nearStation('ench');
+S.mana=Math.min(maxMana(),(S.mana||0)+manaRegen()*dt*(nearFire||nearEnch?1.8:1));
+if(S.swiftT>0){S.swiftT-=dt;if(Math.random()<dt*16)spawnP(S.px,S.py,'splash',1);}
+if(S.shieldT>0){S.shieldT-=dt;if(S.shieldT<=0)S.shieldHp=0;else if(Math.random()<dt*3)spawnP(S.px,S.py,'bubble',1);}
+if(S.healHotT>0){S.healHotT-=dt;S.hp=Math.min(100,S.hp+dt*3);if(Math.random()<dt*8)spawnP(S.px,S.py,'star',1);}
+}
+updateSpellFx(dt);
   S.buffNight=Math.max(0,(S.buffNight||0)-dt);
   landT=Math.max(0,landT-dt);shakeT=Math.max(0,shakeT-dt);
   if(actAnim.t>0)actAnim.t=Math.max(0,actAnim.t-dt);
@@ -2995,7 +3389,7 @@ function update(dt){
   const pSt=stAt(Math.floor(S.px),Math.floor(S.py));
   const onIce=pBiome===11||(pSt&&pSt.t==='block'&&pSt.kind==='iceBlock');
   if(S.slowT>0)S.slowT-=dt;
-  const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9?.58:1)*((S.buffSpeed>0)?1.45:1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
+  const sp=4.4*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9?.58:1)*((S.buffSpeed>0)?1.45:1)*((S.swiftT>0)?1+(S.swiftUp||.3):1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
   if(pBiome===9&&!S.onBoat){
     poisonT+=dt;
     if(poisonT>4){poisonT=0;hurtPlayer(2,true);floatText(S.px,S.py-.8,'☠️ 沼泽毒雾','#b8f0a8');spawnP(S.px,S.py,'poison',8);}
@@ -3218,7 +3612,10 @@ function update(dt){
       if(Math.random()<dt*22)spawnP(a.x,a.y,'star',1);
     }
     if(a.kind==='bomb'){a.z=Math.max(0,(a.z||1)-dt*1.15);if(Math.random()<dt*18)spawnP(a.x,a.y,'smoke',1);}
-    if(a.elem&&Math.random()<dt*26)spawnP(a.x,a.y,a.elem==='fire'?'flame':a.elem==='frost'?'frost':a.elem==='poison'?'poison':'dust',1);
+    if(a.elem&&Math.random()<dt*30)spawnP(a.x,a.y,a.elem==='fire'?'flame':a.elem==='frost'?'frost':a.elem==='poison'?'poison':a.elem==='earth'?'dust':a.elem==='bolt'?'spark':a.elem==='nature'?'leaf':a.elem==='heal'?'star':'star',1);
+if(a.homing){let bt=null,bd=9;for(const e of slimes){const d=Math.hypot(e.x-a.x,e.y-a.y);if(d<bd){bd=d;bt=e;}}
+if(bt){const d=Math.hypot(bt.x-a.x,bt.y-a.y)||1,sp=Math.hypot(a.vx,a.vy)||12;
+a.vx+=((bt.x-a.x)/d*sp-a.vx)*Math.min(1,dt*6);a.vy+=((bt.y-a.y)/d*sp-a.vy)*Math.min(1,dt*6);}}
     a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;
     if(a.friendly){
       if(a.kind==='bomb'&&(a.t<=0||a.z<=0)){explodeBomb(a.x,a.y,a.dmg||20);arrows.splice(i,1);continue;}
@@ -3227,10 +3624,19 @@ function update(dt){
         if(a.kind==='boomerang'&&a.hitSet&&a.hitSet.includes(e))continue;
         if(Math.hypot(a.x-e.x,a.y-e.y)<(isBoss(e)?.85:.5)){
           damageMonster(e,a.dmg||3);
-          applyElemHit(e,a);
-          if(a.spell==='fire'){e.burnT=3;floatText(e.x,e.y-.9,'🔥 燃烧','#ffb060');for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.9){o.burnT=2;damageMonster(o,7);}}
-          if(a.spell==='earth'){spawnP(e.x,e.y,'dust',18);shakeT=Math.max(shakeT,.2);
-            for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<1.8){o.armorBreakT=5;damageMonster(o,8);}}
+          applyElemHit(e,a);if(a.spell&&SPELL_DEFS[a.spell]){
+const sd=SPELL_DEFS[a.spell];
+spawnP(e.x,e.y,sd.elem==='fire'?'flame':sd.elem==='frost'?'frost':sd.elem==='poison'?'poison':sd.elem==='earth'?'dust':'star',18);
+addRing(e.x,e.y,sd.aoe?1.4:.8,ELEM_COL[sd.elem]);
+if(sd.elem==='fire')e.burnT=3;
+if(sd.elem==='frost'){e.slowT=3;e.freezeT=Math.max(e.freezeT||0,1);}
+if(sd.elem==='poison')e.poisonT=5;
+if(sd.elem==='earth'){e.armorBreakT=5;shakeT=Math.max(shakeT,.2);}
+if(sd.elem==='holy')S.hp=Math.min(100,S.hp+3);
+if(sd.aoe)for(const o of [...slimes])if(o!==e&&Math.hypot(o.x-e.x,o.y-e.y)<sd.aoe){
+if(sd.elem==='fire')o.burnT=2;if(sd.elem==='earth')o.armorBreakT=5;
+damageMonster(o,Math.max(3,Math.round((a.dmg||7)*.5)));}
+}
           if(a.kind==='boomerang'){if(a.hitSet)a.hitSet.push(e);}
           else hit=true;
           break;
@@ -3399,10 +3805,10 @@ function ambientFx(dt){
 
 /* ---------- four bosses ---------- */
 const BOSS_DEFS={
-  boss:{name:'孤高蛮王',icon:'👑',hp:175,dmg:26,speed:1.12,particle:'dust',biomes:[5,6,11],bar:'linear-gradient(90deg,#c0392b,#e74c3c,#f39c12)',drops:[['magicStone',2],['barbHeart',1],['earthCore',1],['bookEarth',1],['enchEarth',1],['diamond',3],['gold',3]],dropText:'🔮魔法石×2 ❤️大地之心 🪨大地核心 📙土法术书 ✨土附魔书 💎×3 🟡×3',warn:'⚠️ 高山传来咆哮——孤高蛮王出现了!'},
-  bossFlame:{name:'烈焰虫母',icon:'🔥',hp:150,dmg:20,speed:1.35,particle:'flame',biomes:[7,10],bar:'linear-gradient(90deg,#e85d10,#ff8a3c,#ffd65c)',drops:[['flameCore',1],['bookFire',1],['enchFire',1],['gold',3],['coal',4]],dropText:'🔥烈焰核心 📕火法术书 ✨火焰附魔书 🟡×3 ⚫×4',warn:'⚠️ 沙漠地面隆起——烈焰虫母钻出来了!'},
-  bossFrost:{name:'极寒巫妖',icon:'❄️',hp:145,dmg:18,speed:1.25,particle:'frost',biomes:[6,11],bar:'linear-gradient(90deg,#2f7fc9,#59d6f2,#e8fbff)',drops:[['frostCore',1],['bookFrost',1],['enchFrost',1],['diamond',2],['iceBlock',4]],dropText:'❄️极寒核心 📘冰法术书 ✨冰附魔书 💎×2 🧊×4',warn:'⚠️ 寒风刺骨——极寒巫妖降临雪地!'},
-  bossOmen:{name:'厄兆法皇',icon:'🔮',hp:165,dmg:19,speed:1.15,particle:'poison',biomes:[9],bar:'linear-gradient(90deg,#4a2d7a,#8a5ac9,#8fe36a)',drops:[['omenCore',1],['bookPoison',1],['enchPoison',1],['magicStone',1],['mushroom',4]],dropText:'☠️毒核心 📗毒法术书 ✨毒附魔书 🔮魔法石 🍄×4',warn:'⚠️ 沼泽毒雾翻涌——厄兆法皇现身!'}
+  boss:{name:'孤高蛮王',icon:'👑',hp:175,dmg:26,speed:1.12,particle:'dust',biomes:[5,6,11],bar:'linear-gradient(90deg,#c0392b,#e74c3c,#f39c12)',drops:[['magicStone',2],['barbHeart',1],['earthCore',1],['bookEarth',1],['bk_earth3',1],['enchEarth3',1],['potionMana',2],['diamond',3],['gold',3]],dropText:'🔮魔法石×2 ❤️大地之心 🪨大地核心 📙土震术书+大地壁垒高级书 ✨大地附魔书·高 💎×3',warn:'⚠️ 高山传来咆哮——孤高蛮王出现了!'},
+  bossFlame:{name:'烈焰虫母',icon:'🔥',hp:150,dmg:20,speed:1.35,particle:'flame',biomes:[7,10],bar:'linear-gradient(90deg,#e85d10,#ff8a3c,#ffd65c)',drops:[['flameCore',1],['bookFire',1],['bk_fire3',1],['enchFire3',1],['potionMana',1],['gold',3],['coal',4]],dropText:'🔥烈焰核心 📕火球术书+烈焰陨星高级书 ✨火焰附魔书·高 🟡×3',warn:'⚠️ 沙漠地面隆起——烈焰虫母钻出来了!'},
+  bossFrost:{name:'极寒巫妖',icon:'❄️',hp:145,dmg:18,speed:1.25,particle:'frost',biomes:[6,11],bar:'linear-gradient(90deg,#2f7fc9,#59d6f2,#e8fbff)',drops:[['frostCore',1],['bookFrost',1],['bk_frost3',1],['enchFrost3',1],['potionMana',1],['diamond',2],['iceBlock',4]],dropText:'❄️极寒核心 📘冰冻新星书+极寒领域高级书 ✨冰冻附魔书·高 💎×2',warn:'⚠️ 寒风刺骨——极寒巫妖降临雪地!'},
+  bossOmen:{name:'厄兆法皇',icon:'🔮',hp:165,dmg:19,speed:1.15,particle:'poison',biomes:[9],bar:'linear-gradient(90deg,#4a2d7a,#8a5ac9,#8fe36a)',drops:[['omenCore',1],['bookPoison',1],['bk_poison3',1],['enchPoison3',1],['potionMana',2],['magicStone',1],['mushroom',4]],dropText:'☠️毒核心 📗毒雾术书+厄兆瘟疫高级书 ✨剧毒附魔书·高 🔮魔法石',warn:'⚠️ 沼泽毒雾翻涌——厄兆法皇现身!'}
 };
 let bossCds={boss:0,bossFlame:0,bossFrost:0,bossOmen:0};
 function isBoss(e){return !!e&&!!BOSS_DEFS[e.kind];}
@@ -3454,10 +3860,13 @@ function useTotem(item){
 function usePotion(k){
   if((S.inv[k]||0)<1){toast('没有这瓶药水,先在制作面板里做');return;}
   if(k==='potionHp'&&S.hp>=100){toast('生命已满,不用喝');return;}
+ensureMage();
+if(k==='potionMana'&&(S.mana||0)>=maxMana()-5){toast('魔法已满,不用喝');return;}
   S.inv[k]--;
   if(k==='potionHp'){S.hp=Math.min(100,S.hp+55);floatText(S.px,S.py-.9,'🧪 +55 生命','#ffb3c1');spawnP(S.px,S.py,'star',14);}
   else if(k==='potionSpeed'){S.buffSpeed=60;floatText(S.px,S.py-.9,'🧪 速度+45% 60秒','#aef3ff');spawnP(S.px,S.py,'splash',14);}
-  else{S.buffNight=90;floatText(S.px,S.py-.9,'🧪 夜视 90秒','#e6c8ff');spawnP(S.px,S.py,'star',14);}
+  else if(k==='potionMana'){S.mana=Math.min(maxMana(),(S.mana||0)+60);floatText(S.px,S.py-.9,'🧪 +60 魔法','#aef3ff');spawnP(S.px,S.py,'bubble',16);addSpellFx('rune',S.px,S.py,.8,'140,220,255');}
+else{S.buffNight=90;floatText(S.px,S.py-.9,'🧪 夜视 90秒','#e6c8ff');spawnP(S.px,S.py,'star',14);}
   SFX.eat();playAnim('eat',.7,k);invSig='';updateHud();save();
 }
 function explodeBomb(x,y,dmg){
@@ -4532,11 +4941,26 @@ function drawPlayer(sx,sy,t,shadowY){
     ell(sx+face*TS*.2,shY+TS*.02,TS*.11,TS*.08,ARMOR_COL[armorTier]);
     seg(sx-TS*.15,shY+TS*.14,sx+TS*.15,shY+TS*.14,2,'rgba(255,255,255,.35)');
     circ(sx,shY+TS*.24,TS*.045,shade(ARMOR_COL[armorTier],1.25));
-  }
-  if(S.ench&&(S.ench.armor||S.ench.weapon)){
-    ctx.strokeStyle='rgba(199,146,255,'+(.45+.3*Math.sin(t*5))+')';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(sx,sy-TS*.18,TS*.42,TS*.55,0,0,6.283);ctx.stroke();
-  }
+  }if(S.robe){const rc=ROBE_DEFS[S.robe].col,rcD=shade(rc,.65);
+poly([[sx-TS*.24,shY+TS*.02],[sx,sy+TS*.36-bob],[sx-TS*.32,sy+TS*.36-bob]],rcD);
+poly([[sx+TS*.24,shY+TS*.02],[sx,sy+TS*.36-bob],[sx+TS*.32,sy+TS*.36-bob]],rc);
+poly([[sx-TS*.13,shY+TS*.06],[sx+TS*.13,shY+TS*.06],[sx,sy+TS*.32-bob]],shade(rc,1.35));
+for(let i=0;i<4;i++)circ(sx+(i%2?TS*.12:-TS*.12),shY+TS*(.22+i*.13),TS*.022,'#ffe9a8');
+seg(sx-TS*.18,hipY-TS*.03,sx+TS*.18,hipY-TS*.03,TS*.06,'#c9a227');
+circ(sx,hipY-TS*.03,TS*.045,'#7fe7ff');
+}
+if(S.ench&&(S.ench.armor||S.ench.weapon)){
+ctx.strokeStyle='rgba(199,146,255,'+(.45+.3*Math.sin(t*5))+')';ctx.lineWidth=2;
+ctx.beginPath();ctx.ellipse(sx,sy-TS*.18,TS*.42,TS*.55,0,0,6.283);ctx.stroke();
+}
+if(S.shieldHp>0){
+const br=TS*(.66+.05*Math.sin(t*5));
+ctx.fillStyle='rgba(120,210,255,.13)';ctx.beginPath();ctx.arc(sx,sy-TS*.2,br,0,6.283);ctx.fill();
+ctx.strokeStyle='rgba(140,220,255,.8)';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.arc(sx,sy-TS*.2,br,0,6.283);ctx.stroke();
+ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
+ctx.beginPath();ctx.arc(sx,sy-TS*.2,br*.84,-2.4,-1.5);ctx.stroke();
+}
   if(front&&!armorTier){poly([[sx-TS*.08,shY-TS*.02],[sx+TS*.08,shY-TS*.02],[sx,shY+TS*.09]],skin);}
   seg(sx-TS*.14,shY+TS*.16,sx-TS*.13,hipY-TS*.06,2,'rgba(255,255,255,.18)');
   // head: face, hair, eyes (hidden from behind), ears, nose
@@ -4561,6 +4985,13 @@ function drawPlayer(sx,sy,t,shadowY){
     ell(sx-TS*.13+ex,headY+TS*.09,TS*.04,TS*.025,'rgba(240,130,110,.45)');
     ell(sx+TS*.13+ex,headY+TS*.09,TS*.04,TS*.025,'rgba(240,130,110,.45)');
   }
+  if(S.robe>=2){const hc=ROBE_DEFS[S.robe].col;
+ell(sx,headY-TS*.14,TS*.3,TS*.07,shade(hc,.7));
+poly([[sx-TS*.19,headY-TS*.15],[sx+TS*.19,headY-TS*.15],[sx+face*TS*.3,headY-TS*.6],[sx+face*TS*.08,headY-TS*.5]],hc);
+circ(sx+face*TS*.29,headY-TS*.58,TS*.04,'#ffe9a8');
+circ(sx-TS*.07,headY-TS*.3,TS*.025,'#ffe9a8');circ(sx+TS*.08,headY-TS*.42,TS*.02,'#ffe9a8');
+seg(sx-TS*.19,headY-TS*.17,sx+TS*.19,headY-TS*.17,TS*.055,'#c9a227');
+}
   // front arm + held tool, swing arc
   const toolKind=['spear','bow','gun','staff','whip','hammer','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison'].includes(S.weapon)?S.weapon:
     S.tools.sword>=Math.max(S.tools.axe,S.tools.pick)&&S.tools.sword>0?'sword':S.tools.axe>=S.tools.pick?'axe':'pick';
@@ -5178,7 +5609,13 @@ function render(t){
       ctx.fillStyle='rgba(255,120,40,.35)';ctx.beginPath();ctx.arc(gx-vx*2,gy-vy*2,TS*.2,0,6.283);ctx.fill();
       ctx.fillStyle='#ff8a3c';ctx.beginPath();ctx.arc(gx,gy,TS*.15,0,6.283);ctx.fill();
       ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(gx,gy,TS*.07,0,6.283);ctx.fill();
-    }else if(a.kind==='staff'){
+    }else if(a.kind==='spellProj'){
+const col={arcane:'#c792ff',bolt:'#ffe27a',nature:'#8fe36a',shadow:'#7a4fd0',holy:'#fff0aa',wind:'#dff6ff'}[a.elem]||'#e6c8ff';
+ctx.fillStyle='rgba(210,170,255,.3)';ctx.beginPath();ctx.arc(gx-vx*1.8,gy-vy*1.8,TS*.17,0,6.283);ctx.fill();
+circ(gx,gy,TS*.12,col);circ(gx,gy,TS*.055,'#fff');
+ctx.font=Math.round(TS*.3)+'px sans-serif';ctx.textAlign='center';
+ctx.fillText({arcane:'🔮',bolt:'⚡',nature:'🌿',shadow:'🌑',holy:'✨',wind:'🍃'}[a.elem]||'✦',gx,gy-TS*.14);
+}else if(a.kind==='staff'){
       ctx.fillStyle='rgba(199,146,255,.35)';ctx.beginPath();ctx.arc(gx-vx*1.6,gy-vy*1.6,TS*.16,0,6.283);ctx.fill();
       ctx.fillStyle='#e6c8ff';ctx.beginPath();ctx.arc(gx,gy,TS*.11,0,6.283);ctx.fill();
       ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(gx,gy,TS*.05,0,6.283);ctx.fill();
@@ -5217,6 +5654,7 @@ function render(t){
     }
   }
   drawParticles(isoX,isoY,t);
+  drawSpellFx(isoX,isoY,t);
   for(const rg of ringsFx){
     const k=rg.t/rg.dur,cx=isoX(rg.x,rg.y),cy=isoY(rg.x,rg.y,getH(Math.floor(rg.x),Math.floor(rg.y)))+TS*.1;
     ctx.strokeStyle='rgba('+rg.col+','+(0.75*(1-k))+')';ctx.lineWidth=3.5*(1-k)+1;
@@ -5569,7 +6007,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{if(S.px!==undefined)save();});
 
-window.__wilds={S,itemCat,recipeCat,invCat,setInvCat,INV_NAMES,ITEM_ICONS,spawnTileOk,losBlocked,playAnim,spawnDrop,get dropsFx(){return dropsFx;},get actAnim(){return actAnim;},get npcs(){return npcs;},get slimes(){return slimes;},get arrows(){return arrows;},get particles(){return particles;},get hazards(){return hazards;},get houseCache(){return houseCache;},findHouses,analyzeHouseAt,castSpell,cycleSpell,openTrade,spawnNpc,tryNpcVisit,updateNpcs,spawnBoss,summonBoss,bossTarget,openBigMap,closeBigMap,drawBigMap,updateBossTrack,biomeAt,getB,objAt,act,usePotion,applyElemHit,damageMonster,RECIPES,BLOCKS,PLACE_DEFS,WEAPON_DEFS,BOSS_DEFS,spawnP};
+window.__wilds={S,itemCat,recipeCat,invCat,setInvCat,INV_NAMES,ITEM_ICONS,spawnTileOk,losBlocked,playAnim,spawnDrop,get dropsFx(){return dropsFx;},get actAnim(){return actAnim;},get npcs(){return npcs;},get slimes(){return slimes;},get arrows(){return arrows;},get particles(){return particles;},get hazards(){return hazards;},get houseCache(){return houseCache;},findHouses,analyzeHouseAt,castSpell,cycleSpell,openTrade,spawnNpc,tryNpcVisit,updateNpcs,spawnBoss,summonBoss,bossTarget,openBigMap,closeBigMap,drawBigMap,updateBossTrack,biomeAt,getB,objAt,act,usePotion,applyElemHit,damageMonster,RECIPES,BLOCKS,PLACE_DEFS,WEAPON_DEFS,BOSS_DEFS,spawnP,SPELL_DEFS,SPELL_ORDER,SPELL_BOOK,ENCHANTS,ENCH_BOOK,ROBE_DEFS,MAGE_GOODS,ensureMage,maxMana,spellCost,learnSpellBook,useEnchBook,gainMageXp,get spellFx(){return spellFx;},addSpellFx,updateHud,save,load};
 /* ---------- boot ---------- */
 if('ontouchstart' in window||(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){
   isTouch=true;app.classList.add('touch');
