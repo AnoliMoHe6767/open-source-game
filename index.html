@@ -730,7 +730,7 @@ function act(){
   if(best.k==='slime'||best.k==='deer'){
     const e=best.e,dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
     const dmg=1+S.tools.sword;
-    e.hp-=dmg;e.aggro=true;
+    e.hp-=dmg;e.aggro=true;e.returning=false;
     SFX.swing();
     if(best.k==='deer')(e.hp<=0?SFX.deerDie:SFX.deerHit)();else(e.hp<=0?SFX.slimeDie:SFX.slimeHit)();
     if(!collide(e.x+dx/d*.7,e.y+dy/d*.7,.28)){e.x+=dx/d*.7;e.y+=dy/d*.7;}
@@ -823,6 +823,7 @@ function eatBest(){
   else toast('没有食物了,去摘浆果或打猎吧');
 }
 function placeSelected(){
+  if(combatState){toast('⚔️ 战斗状态中不能放置,左键攻击右键格挡');return;}
   if(S.dead>0||!running||invOpen)return;
   if(BLOCKS[selBlock])placeBlock();
   else if(selBlock==='fire')craft(1);
@@ -1472,9 +1473,10 @@ function update(dt){
     if((e.kind!=='boss'&&d>40)||e.hp<=0){slimes.splice(i,1);continue;}
     if(e.hx===undefined){e.hx=e.x;e.hy=e.y;}
     const aggroRange=e.kind==='boss'?17:12,leashRange=e.kind==='boss'?25:19;
-    if(!e.aggro&&d<aggroRange)e.aggro=true;
+    if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
+    if(!e.aggro&&!e.returning&&d<aggroRange)e.aggro=true;
     if(e.aggro&&(d>leashRange||Math.hypot(e.x-e.hx,e.y-e.hy)>32)){
-      e.aggro=false;
+      e.aggro=false;e.returning=true;
       if(e.kind==='boss'){e.hp=e.maxHp;toast('蛮王放弃追击,回到了钻石矿旁');}
     }
     if(di.dark<.15&&(e.kind==='slime'||e.kind==='zombie'||!e.kind))e.hp-=dt*.8;
