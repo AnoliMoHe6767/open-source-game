@@ -278,6 +278,7 @@ function load(){
     Object.assign(S,b);
     hits={};shakes={};slimes=[];deer=[];floats=[];
     rebuildFires();
+    if(S.hp<=0)respawn(false);
     return true;
   }catch(e){return false;}
 }
@@ -335,14 +336,56 @@ function hurtPlayer(n){
   S.hp-=n;S.hurt=.4;
   if(S.hp<=0)die();
 }
-function die(){
-  S.hp=0;S.dead=3;
-  S.inv.wood=Math.floor(S.inv.wood/2);S.inv.stone=Math.floor(S.inv.stone/2);
-  slimes=[];
+function validRespawnTile(x,y){
+  const b=getB(x,y);
+  if(b!==3&&b!==4)return false;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const bb=getB(x+dx,y+dy),o=objAt(x+dx,y+dy);
+    if(bb<2||o===1||o===2)return false;
+    const st=S.st[(x+dx)+','+(y+dy)];
+    if(st&&st.t==='wall')return false;
+  }
+  return true;
 }
-function respawn(){
-  S.px=S.sx;S.py=S.sy;S.hp=60;S.food=60;
-  toast('你在出生点醒来,背包里的木材和石头少了一半');
+function randomRespawnPoint(){
+  const deathX=S.px,deathY=S.py;
+  // Same seed/map: pick a safe grass/forest tile well away from where the player died.
+  for(let attempt=0;attempt<600;attempt++){
+    const angle=Math.random()*Math.PI*2;
+    const dist=40+Math.random()*90;
+    const cx=Math.round(deathX+Math.cos(angle)*dist);
+    const cy=Math.round(deathY+Math.sin(angle)*dist);
+    for(let r=0;r<=18;r++){
+      const steps=Math.max(1,r*6);
+      for(let i=0;i<steps;i++){
+        const a=i/steps*Math.PI*2;
+        const x=Math.round(cx+Math.cos(a)*r),y=Math.round(cy+Math.sin(a)*r);
+        if(Math.hypot(x+.5-deathX,y+.5-deathY)<30)continue;
+        if(validRespawnTile(x,y))return {x:x+.5,y:y+.5};
+      }
+    }
+  }
+  const sp=findSpawn();
+  if(Math.hypot(sp.x-deathX,sp.y-deathY)>=10)return sp;
+  return {x:S.sx,y:S.sy};
+}
+function die(){
+  if(S.dead>0)return;
+  S.hp=0;S.dead=3;
+  S.inv={wood:0,stone:0,berry:0,meat:0};
+  slimes=[];
+  updateHud();
+  save();
+}
+function respawn(showToast=true){
+  const sp=randomRespawnPoint();
+  S.px=sp.x;S.py=sp.y;S.sx=sp.x;S.sy=sp.y;
+  S.hp=100;S.food=100;S.hurt=0;S.cd=0;S.swing=0;
+  S.inv={wood:0,stone:0,berry:0,meat:0};
+  slimes=[];
+  updateHud();
+  save();
+  if(showToast)toast('你已重生:物资清零,生命和饱食回满,出生在同一张地图的随机位置');
 }
 function act(){
   if(S.dead>0||S.cd>0)return;
@@ -748,7 +791,8 @@ function render(t){
   if(S.hurt>0){ctx.fillStyle='rgba(200,30,30,'+Math.min(.35,S.hurt)+')';ctx.fillRect(0,0,W,H);}
   if(S.dead>0){
     ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);
-    ctx.fillStyle='#fff';ctx.font='700 26px '+FONT;ctx.textAlign='center';ctx.fillText('你倒下了……',W/2,H/2);
+    ctx.fillStyle='#fff';ctx.font='700 26px '+FONT;ctx.textAlign='center';ctx.fillText('你倒下了……',W/2,H/2-14);
+    ctx.font='15px '+FONT;ctx.fillText('物资清零 · 即将在同一张地图随机重生',W/2,H/2+18);
   }
 }
 let miniT=0;
