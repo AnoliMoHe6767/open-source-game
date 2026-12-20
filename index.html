@@ -204,9 +204,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左右分工版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(蹲伏潜行版)</p>
       <dl class="keys" id="keysPC">
-        <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
+        <dt>WASD / 方向键</dt><dd>移动,Shift 加速奔跑,Ctrl 蹲下潜行(怪物很难发现你),空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
         <dt>鼠标右键</dt><dd>放置或破坏,由底部「放置/破坏」按钮切换(X 也可切换);被蛮王追击进入战斗状态时右键改为格挡</dd>
         <dt>J / F</dt><dd>砍树、凿石、摘浆果、攻击(按住连续)</dd>
@@ -351,7 +351,7 @@ function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
 /* ---------- state ---------- */
 const S={};
 let hits={},shakes={},slimes=[],deer=[],floats=[],fires=[],arrows=[],bossCd=0,combatState=false,leftAct=false;
-let running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
+let crouching=false,running=false,hasSave=false,spawnT=0,saveT=0,destroyMode=false,invOpen=false,prevGroundH=null,selBlock='plank',deathAt=0;
 
 function objAt(x,y){
   if(getB(x,y)===8)return 0;
@@ -1425,10 +1425,11 @@ function update(dt){
   const m=Math.hypot(ix,iy);
   if(m>1){ix/=m;iy/=m;}
   const mag=Math.min(1,m);
-  const sprint=(K.ShiftLeft||K.ShiftRight)&&mag>.1;
+  crouching=!!(K.ControlLeft||K.ControlRight);
+  const sprint=(K.ShiftLeft||K.ShiftRight)&&mag>.1&&!crouching;
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
   const inShallow=getB(Math.floor(S.px),Math.floor(S.py))===1;
-  const sp=4.4*(sprint?1.55:1)*(inShallow?.55:1);
+  const sp=4.4*(sprint?1.55:crouching?.45:1)*(inShallow?.55:1);
   const p={x:S.px,y:S.py};
   if(!playerCollide(p.x+ix*sp*dt,p.y))p.x+=ix*sp*dt;
   if(!playerCollide(p.x,p.y+iy*sp*dt))p.y+=iy*sp*dt;
@@ -1487,9 +1488,10 @@ function update(dt){
     e.cd=Math.max(0,e.cd-dt);e.ph+=dt;
     if((e.kind!=='boss'&&d>40)||e.hp<=0){slimes.splice(i,1);continue;}
     if(e.hx===undefined){e.hx=e.x;e.hy=e.y;}
-    const aggroRange=e.kind==='boss'?17:12,leashRange=e.kind==='boss'?25:19;
+    const aggroRange=crouching?(e.kind==='boss'?6:3.5):(e.kind==='boss'?17:12),leashRange=e.kind==='boss'?25:19;
     if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
     if(!e.aggro&&!e.returning&&d<aggroRange)e.aggro=true;
+    if(e.aggro&&crouching&&d>(e.kind==='boss'?9:6)){e.aggro=false;e.returning=true;if(e.kind==='boss')e.hp=e.maxHp;}
     if(e.aggro&&(d>leashRange||Math.hypot(e.x-e.hx,e.y-e.hy)>32)){
       e.aggro=false;e.returning=true;
       if(e.kind==='boss'){e.hp=e.maxHp;toast('蛮王放弃追击,回到了钻石矿旁');}
@@ -1730,10 +1732,11 @@ function drawPlayer(sx,sy,t,shadowY){
     const a=Math.atan2(S.fy,S.fx)+(k-.5)*1.4;
     ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(a)*TS*.9,sy+Math.sin(a)*TS*.9);ctx.stroke();
   }
-  const hurt=S.hurt>0&&Math.floor(t*30)%2===0;
-  ctx.fillStyle=hurt?'#ff7b72':'#2f62c9';ctx.beginPath();ctx.arc(sx,sy,TS*.3,0,6.283);ctx.fill();
-  ctx.fillStyle=hurt?'#ffd0c8':'#f2c9a0';ctx.beginPath();ctx.arc(sx+S.fx*TS*.08,sy-TS*.14+S.fy*TS*.05,TS*.2,0,6.283);ctx.fill();
-  ctx.fillStyle='#3a2a1a';ctx.beginPath();ctx.arc(sx+S.fx*TS*.1,sy-TS*.2+S.fy*TS*.04,TS*.2,3.4,6.02);ctx.fill();
+  const hurt=S.hurt>0&&Math.floor(t*30)%2===0,cy=crouching?TS*.14:0;
+  ctx.fillStyle=hurt?'#ff7b72':'#2f62c9';ctx.beginPath();ctx.ellipse(sx,sy+cy,TS*.32,TS*(crouching?.2:.3),0,0,6.283);ctx.fill();
+  ctx.fillStyle=hurt?'#ffd0c8':'#f2c9a0';ctx.beginPath();ctx.arc(sx+S.fx*TS*.08,sy-TS*.14+cy+S.fy*TS*.05,TS*.2,0,6.283);ctx.fill();
+  ctx.fillStyle='#3a2a1a';ctx.beginPath();ctx.arc(sx+S.fx*TS*.1,sy-TS*.2+cy+S.fy*TS*.04,TS*.2,3.4,6.02);ctx.fill();
+  if(crouching){ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='bold '+Math.round(TS*.3)+'px sans-serif';ctx.textAlign='center';ctx.fillText('🤫',sx,sy-TS*.55);}
 }
 function drawSlime(sx,sy,e,t){
   const bn=Math.abs(Math.sin(t*6+e.ph))*TS*.14;
