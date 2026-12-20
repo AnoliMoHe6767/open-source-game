@@ -204,7 +204,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左键攻击右键切换版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(智能锁定版)</p>
       <dl class="keys" id="keysPC">
         <dt>WASD / 方向键</dt><dd>移动,Shift 奔跑,空格跳跃</dd>
         <dt>鼠标左键</dt><dd>攻击/采集,朝鼠标方向</dd>
@@ -658,7 +658,21 @@ function toggleInvMenu(){
   SFX.ui();
 }
 function destroyAct(){
-  const tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  let tx=Math.floor(S.px+S.fx*1.05),ty=Math.floor(S.py+S.fy*1.05);
+  // Smart targeting: if a tree/rock/ore/structure is near the aim tile,
+  // hit that instead of digging the ground beside it.
+  {
+    const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+    let bestD=1.35,bx=null,by=null;
+    for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+      const o=objAt(x,y);
+      if(!S.st[x+','+y]&&!(o===1||o===2||o===3||o===6||o===7))continue;
+      const d=Math.hypot(x+.5-ax,y+.5-ay);
+      if(d<bestD){bestD=d;bx=x;by=y;}
+    }
+    if(bx!==null){tx=bx;ty=by;}
+  }
+  const k=tx+','+ty;
   const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword);
   const st=S.st[k];
   if(st){
@@ -717,11 +731,12 @@ function destroyAct(){
 function act(){
   if(S.dead>0||S.cd>0)return;
   S.cd=.32;S.swing=.18;
-  let best=null,bd=1.9;
+  let best=null,bd=2.3;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
-  for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}
+  if(!best){bd=1.9;for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}}
+  if(!best)bd=1.9;
   const x0=Math.floor(S.px-2),x1=Math.floor(S.px+2),y0=Math.floor(S.py-2),y1=Math.floor(S.py+2);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  if(!best||best.k==='deer')for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const o=objAt(x,y);
     if(!(o>=1&&o<=3||o===6||o===7))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
@@ -1529,7 +1544,7 @@ function update(dt){
   const bb=$('bossBar');
   if(bb){bb.hidden=!boss;if(boss)$('bossHp').style.width=Math.max(0,boss.hp/(boss.maxHp||120)*100)+'%';}
   AU.boss=!!boss&&boss.aggro;
-  combatState=!!boss&&boss.aggro&&S.dead<=0;
+  combatState=S.dead<=0&&((!!boss&&boss.aggro)||slimes.some(e=>e.aggro&&Math.hypot(e.x-S.px,e.y-S.py)<5));
   const ct=$('combatTag');
   if(ct){ct.hidden=!combatState;if(combatState)ct.textContent=rightAct?'🛡️ 格挡中 · 伤害大幅降低':'⚔️ 战斗状态 · 左键攻击 · 右键格挡';}
   for(let i=deer.length-1;i>=0;i--){
