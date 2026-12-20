@@ -58,7 +58,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #bottomBar button{padding:12px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(20,32,24,.85);color:var(--fg);font:700 15px var(--font);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
 #bottomBar button.active{border-color:var(--accent);background:rgba(242,184,75,.9);color:#2b1c05}
 @media (max-width:480px){#bottomBar{gap:6px}#bottomBar button{padding:11px 13px;font-size:14px}}
-#actionMenu{position:absolute;z-index:36;left:50%;bottom:74px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:56vh;overflow:auto;padding:10px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto}
+#actionMenu{display:none!important;position:absolute;z-index:36;left:50%;bottom:74px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:56vh;overflow:auto;padding:10px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto}
 #actionMenu[hidden]{display:none}
 #actionMenu .rec.active{border-color:var(--accent);background:rgba(242,184,75,.3)}
 .slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:8px 8px 7px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-family:var(--font);cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -178,13 +178,14 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
   <div id="intro">
     <div class="card">
       <h1>无尽荒野</h1>
-      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(整格放置修复版)</p>
+      <p class="sub">每次开局都会生成一张新地图,向任何方向走都不会到头。白天采集和打猎,天黑前生好营火。(左键放置右键破坏版)</p>
       <dl class="keys" id="keysPC">
         <dt>W A S D / 方向键</dt><dd>移动,按住 Shift 奔跑</dd>
         <dt>空格</dt><dd>跳跃,可以跳上高一格的地形、跳过木墙</dd>
-        <dt>J / 鼠标点击</dt><dd>砍树、凿石、摘浆果、攻击</dd>
+        <dt>鼠标左键 / 右键</dt><dd>左键放置选中的方块/建筑,右键按住破坏;朝鼠标方向操作</dd>
+        <dt>J</dt><dd>砍树、凿石、摘浆果、攻击</dd>
         <dt>E</dt><dd>打开背包菜单,看物品、工具和制作配方</dd>
-        <dt>底部四个按钮</dt><dd>放置(营火/墙/TNT/方块/制作台/熔炉/床)、破坏、制作、背包;吃东西在背包里点食物(快捷键仍可用)</dd>
+        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包,就这四个;在背包里点方块/制作台/熔炉/床选中要放的东西,点食物吃东西,V 切换放置种类</dd>
         <dt>R</dt><dd>在床边睡觉:夜里睡到天亮并回满生命,床会成为重生点</dd>
         <dt>C</dt><dd>打开制作面板,做斧、镐、剑</dd>
         <dt>X</dt><dd>开关破坏模式:面对草地、木墙、石墙等方块,按 J/点击即可破坏,破坏地面会掉落对应方块</dd>
@@ -194,7 +195,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
       <dl class="keys" id="keysTouch" hidden>
         <dt>左侧滑动</dt><dd>移动,按住屏幕任意位置出现摇杆</dd>
         <dt>黄色按钮</dt><dd>砍树、凿石、摘浆果、攻击;绿色按钮跳跃,右上角 🎒 打开背包</dd>
-        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;吃东西在背包里点食物</dd>
+        <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西</dd>
       </dl>
       <p class="tip">夜里史莱姆会从黑暗中出现,营火的光圈能把它们挡在外面,还能慢慢回血。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿,需要石镐。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。</p>
       <div class="audio">
@@ -475,7 +476,7 @@ function updateHud(){
   sl[5].disabled=!(i.meat>=1);
   if(sl[6])sl[6].disabled=false;
   if(sl[7]){sl[7].disabled=false;sl[7].classList.toggle('active',destroyMode);sl[7].setAttribute('aria-pressed',destroyMode?'true':'false');}
-  if(sl[8]){sl[8].disabled=false;sl[8].querySelector('.n').textContent=BLOCKS[selBlock].name;sl[8].querySelector('.c').textContent='×'+(S.inv[selBlock]||0)+' 放方块';}
+  const mp=$('menuPlace');if(mp)mp.textContent='🧱 放置·'+PLACE_DEFS[selBlock].name;
   renderCraftPanel();
   renderInvMenu();
   if(actionOpen)renderActionMenu();
@@ -533,7 +534,7 @@ function die(){
   SFX.die();
   S.hp=0;S.dead=3;S.pz=0;S.vz=0;S.safeT=0;
   closeCraftPanel();closeInvMenu();closeActionMenu();destroyMode=false;
-  for(const k in K)K[k]=false;pointerAct=false;btnAct=false;joy.x=joy.y=0;
+  for(const k in K)K[k]=false;rightAct=false;btnAct=false;joy.x=joy.y=0;
   clearInventory();
   slimes=[];
   updateHud();
@@ -583,10 +584,10 @@ function renderInvMenu(){
   for(const [k,n] of INV_NAMES){
     const d=document.createElement('div');
     d.className='invSlot';d.title=n;
-    if(BLOCKS[k]&&k===selBlock)d.style.borderColor='var(--accent)';
+    if(PLACE_DEFS[k]&&k===selBlock)d.style.borderColor='var(--accent)';
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
-      if(BLOCKS[k]){selBlock=k;invSig='';toast('选中方块:'+n+',按 B 放置');SFX.ui();updateHud();}
+      if(PLACE_DEFS[k]){selBlock=k;invSig='';toast('选中放置:'+n+',左键或放置按钮放下');SFX.ui();updateHud();}
       else if(k==='apple'||k==='berry'||k==='meat'){
         if(S.inv[k]<1){toast('没有'+n);return;}
         if(S.food>=98){toast('已经很饱了');return;}
@@ -676,7 +677,7 @@ function destroyAct(){
 function act(){
   if(S.dead>0||S.cd>0)return;
   S.cd=.32;S.swing=.18;
-  if(destroyMode){destroyAct();return;}
+  if(destroyMode||rightAct){destroyAct();return;}
   let best=null,bd=1.9;
   for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'slime',e};}}
   for(const e of deer){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best={k:'deer',e};}}
@@ -757,10 +758,21 @@ function place(type){
   S.st[k]={t:type,x:tx,y:ty,hp,fuse:type==='tnt'?3:undefined};rebuildFires();return true;
 }
 function cycleBlock(){
-  const i=BLOCK_KINDS.indexOf(selBlock);
-  selBlock=BLOCK_KINDS[(i+1)%BLOCK_KINDS.length];
-  toast('选中方块:'+BLOCKS[selBlock].name+' ×'+(S.inv[selBlock]||0)+'(B 放置)');
+  const i=PLACE_KINDS.indexOf(selBlock);
+  selBlock=PLACE_KINDS[(i+1)%PLACE_KINDS.length];
+  toast('选中放置:'+PLACE_DEFS[selBlock].name+'(左键/B 放置)');
   SFX.ui();updateHud();
+}
+function placeSelected(){
+  if(S.dead>0||!running||invOpen)return;
+  if(BLOCKS[selBlock])placeBlock();
+  else if(selBlock==='fire')craft(1);
+  else if(selBlock==='wall')craft(2);
+  else if(selBlock==='stoneWall')craft(3);
+  else if(selBlock==='tnt')craft(4);
+  else if(selBlock==='craftTable')placeStation('table');
+  else if(selBlock==='furnace')placeStation('furnace');
+  else if(selBlock==='bed')placeStation('bed');
 }
 function placeBlock(){
   if(S.dead>0||!running||invOpen)return;
@@ -918,6 +930,8 @@ const RECIPES=[
 const COST_NAMES={wood:'木',stone:'石',iron:'铁',plank:'木板',stick:'棍',sand:'沙',gold:'金',coal:'煤',rawIron:'粗铁',grassBlock:'草方块'};
 const BLOCKS={grassBlock:{name:'草方块',hp:10,top:'#6aa84f',front:'#7a5a3a'},dirt:{name:'泥土',hp:10,top:'#8a6844',front:'#6e5233'},sand:{name:'沙子',hp:8,top:'#e4d29c',front:'#c9b078'},plank:{name:'木板',hp:20,top:'#c49a5e',front:'#a87c44'},stoneBrick:{name:'石砖',hp:40,top:'#9aa0a6',front:'#767c82'},glass:{name:'玻璃',hp:6,top:'rgba(190,230,240,.75)',front:'rgba(160,210,225,.55)'}};
 const BLOCK_KINDS=Object.keys(BLOCKS);
+const PLACE_DEFS={plank:{name:'木板'},grassBlock:{name:'草方块'},dirt:{name:'泥土'},sand:{name:'沙子'},stoneBrick:{name:'石砖'},glass:{name:'玻璃'},fire:{name:'营火'},wall:{name:'木墙'},stoneWall:{name:'石墙'},tnt:{name:'TNT'},craftTable:{name:'制作台'},furnace:{name:'熔炉'},bed:{name:'床'}};
+const PLACE_KINDS=Object.keys(PLACE_DEFS);
 let craftOpen=false,craftSig='';
 function costText(cost){return Object.entries(cost).map(([k,n])=>COST_NAMES[k]+n).join(' ');}
 function canAfford(cost){return Object.entries(cost).every(([k,n])=>(S.inv[k]||0)>=n);}
@@ -1166,7 +1180,7 @@ function audioBoot(){
 }
 
 /* ---------- input ---------- */
-const K={};let joy={x:0,y:0},joyId=null,joyO=null,pointerAct=false,btnAct=false,isTouch=false;
+const K={};let joy={x:0,y:0},joyId=null,joyO=null,rightAct=false,btnAct=false,isTouch=false;
 window.addEventListener('keydown',e=>{
   if(!running)return;
   K[e.code]=true;
@@ -1175,7 +1189,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyX'&&!e.repeat)toggleDestroyMode();
   if(e.code==='KeyE'&&!e.repeat)toggleInvMenu();
   if(e.code==='Space'&&!e.repeat)tryJump();
-  if(e.code==='KeyB'&&!e.repeat)placeBlock();
+  if(e.code==='KeyB'&&!e.repeat)placeSelected();
   if(e.code==='KeyV'&&!e.repeat)cycleBlock();
   if(e.code==='KeyR'&&!e.repeat)sleepInBed();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
@@ -1183,7 +1197,7 @@ window.addEventListener('keydown',e=>{
   if(m&&!e.repeat)craft(+m[2]);
 });
 window.addEventListener('keyup',e=>{K[e.code]=false;});
-window.addEventListener('blur',()=>{for(const k in K)K[k]=false;pointerAct=false;btnAct=false;});
+window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;btnAct=false;});
 cv.addEventListener('pointerdown',e=>{
   if(!running)return;
   if(e.pointerType==='touch'){
@@ -1196,11 +1210,21 @@ cv.addEventListener('pointerdown',e=>{
     $('stickKnob').style.transform='translate(0,0)';
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
   }else{
-    pointerAct=true;
+    const r=app.getBoundingClientRect();
+    const dx=e.clientX-r.left-W/2,dy=e.clientY-r.top-H/2,d=Math.hypot(dx,dy);
+    if(d>12){S.fx=dx/d;S.fy=dy/d;}
+    if(e.button===2){rightAct=true;act();}
+    else if(e.button===0)placeSelected();
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
   }
 });
 cv.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch'&&rightAct){
+    const r=app.getBoundingClientRect();
+    const dx=e.clientX-r.left-W/2,dy=e.clientY-r.top-H/2,d=Math.hypot(dx,dy);
+    if(d>12){S.fx=dx/d;S.fy=dy/d;}
+    return;
+  }
   if(e.pointerId!==joyId||!joyO)return;
   const dx=e.clientX-joyO.x,dy=e.clientY-joyO.y,d=Math.hypot(dx,dy),max=48;
   const m=Math.min(1,d/max);
@@ -1210,7 +1234,7 @@ cv.addEventListener('pointermove',e=>{
 });
 function endPtr(e){
   if(e.pointerId===joyId){joyId=null;joyO=null;joy.x=joy.y=0;$('stickBase').style.display='none';}
-  else if(e.pointerType!=='touch')pointerAct=false;
+  else if(e.pointerType!=='touch')rightAct=false;
 }
 cv.addEventListener('pointerup',endPtr);
 cv.addEventListener('pointercancel',endPtr);
@@ -1222,7 +1246,7 @@ actBtn.addEventListener('pointercancel',()=>{btnAct=false;});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryJump();});
 $('bagBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleInvMenu();});
 $('invClose').addEventListener('click',closeInvMenu);
-$('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();toggleActionMenu();});
+$('menuPlace').addEventListener('pointerdown',e=>{e.preventDefault();placeSelected();});
 $('menuDestroy').addEventListener('pointerdown',e=>{e.preventDefault();toggleDestroyMode();});
 $('menuCraft').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleCraftPanel();});
 $('menuBag').addEventListener('pointerdown',e=>{e.preventDefault();closeActionMenu();toggleInvMenu();});
@@ -1232,7 +1256,7 @@ document.querySelectorAll('.slot').forEach(b=>{
   }else if(b.id==='destroyBtn'){
     b.addEventListener('pointerdown',e=>{e.preventDefault();toggleDestroyMode();});
   }else if(b.id==='blockBtn'){
-    b.addEventListener('pointerdown',e=>{e.preventDefault();placeBlock();});
+    b.addEventListener('pointerdown',e=>{e.preventDefault();placeSelected();});
   }else{
     b.addEventListener('click',()=>craft(+b.dataset.i));
   }
@@ -1313,7 +1337,7 @@ function update(dt){
   else if(S.food>40&&S.hp<100)S.hp=Math.min(100,S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5)&&S.hp<100)S.hp=Math.min(100,S.hp+dt*2);
 
-  if(K.KeyJ||pointerAct||btnAct)act();
+  if(K.KeyJ||rightAct||btnAct)act();
 
   for(const key in S.st){
     const st=S.st[key];
@@ -1697,7 +1721,7 @@ function openMenu(){
   closeCraftPanel();closeInvMenu();closeActionMenu();destroyMode=false;
   SFX.ui();audioMenu(true);AU.tension=false;
   running=false;joy.x=joy.y=0;joyId=null;$('stickBase').style.display='none';
-  for(const k in K)K[k]=false;pointerAct=false;btnAct=false;
+  for(const k in K)K[k]=false;rightAct=false;btnAct=false;
   save();
   startBtn.textContent='继续冒险';newBtn.hidden=false;resetArm();
   intro.hidden=false;
