@@ -1755,7 +1755,7 @@ const actBtn=$('actBtn');
 let actPressT=0,actPressT2=0;
 actBtn.addEventListener('pointerdown',e=>{e.preventDefault();btnAct=true;act();
   actPressT=setTimeout(()=>{if(!longHintShown){longHintShown=true;toast('长按攻击按钮切换武器');}},380);
-  actPressT2=setTimeout(()=>{cycleWeapon();vibrate(25);},800);
+  actPressT2=setTimeout(()=>{if(!lockTarget){cycleWeapon();vibrate(25);}},800);
   try{actBtn.setPointerCapture(e.pointerId);}catch(_){}});
 actBtn.addEventListener('pointerup',()=>{btnAct=false;clearTimeout(actPressT);clearTimeout(actPressT2);});
 actBtn.addEventListener('pointercancel',()=>{btnAct=false;clearTimeout(actPressT);clearTimeout(actPressT2);});
