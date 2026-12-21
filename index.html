@@ -12073,10 +12073,10 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
       ['👑 召唤蛮王(原地领地)',()=>bossTp('boss')],
     ]);
     section('宠物/坐骑/联机',[
-      ['🐺 小狼',()=>{S.pet={kind:'wolf',name:'小狼',lv:5,mode:'follow'};petEnt={x:S.px+1,y:S.py+1,ph:0};save();toast('🧪 小狼已获得');closePanel();}],
-      ['🦉 猫头鹰',()=>{S.pet={kind:'owl',name:'猫头鹰',lv:5,mode:'follow'};petEnt={x:S.px+1,y:S.py+1,ph:0};save();closePanel();}],
-      ['🐴 野马坐骑',()=>{S.mount={kind:'horse',name:'野马'};mountEnt={x:S.px-1.5,y:S.py+1,ph:0};S.inv.saddle=99;save();toast('🧪 野马已获得,靠近按F/K骑乘');closePanel();}],
-      ['🦌 灵鹿坐骑',()=>{S.mount={kind:'deerM',name:'灵鹿'};mountEnt={x:S.px-1.5,y:S.py+1,ph:0};save();closePanel();}],
+      ['🐺 小狼',()=>{S.pet={kind:'wolf',name:'小狼',lv:5,mode:'follow'};save();toast('🧪 小狼已获得');closePanel();}],
+      ['🦉 猫头鹰',()=>{S.pet={kind:'owl',name:'猫头鹰',lv:5,mode:'follow'};save();closePanel();}],
+      ['🐴 野马坐骑',()=>{S.mount={kind:'horse',name:'野马'};S.inv.saddle=99;save();toast('🧪 野马已获得,靠近按F/K骑乘');closePanel();}],
+      ['🦌 灵鹿坐骑',()=>{S.mount={kind:'deerM',name:'灵鹿'};save();closePanel();}],
       ['🌐 联机面板',()=>{closePanel();openMp();}],
     ]);
     const hh=document.createElement('h3');hh.textContent='✅ 测试清单(逐项打勾)';
