@@ -7830,7 +7830,7 @@ let last=performance.now(),deathWatch=0,mapDrawT=0;
 function frame(now){
   requestAnimationFrame(frame);
   const rawDt=(now-last)/1000;
-  const dt=Math.min(.05,rawDt);last=now;
+  const dt=Math.max(0,Math.min(.05,rawDt));last=now;
   PERF.frame++;fcClear();
   if(running&&rawDt>0&&rawDt<.25){
     PERF.ema=PERF.ema*.95+rawDt*1000*.05;
@@ -9444,7 +9444,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['角 色 培 养 版','MINIMAL DURABILITY EDITION'];
+const CHAR_VER=['流 畅 优 化 版','SMOOTH PERFORMANCE EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
