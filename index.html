@@ -20,7 +20,7 @@
   color-scheme:dark;
 }
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #app{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--bg)}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* 手机角度感应:系统锁方向时用 CSS 旋转整个游戏根容器(尺寸交换) */
@@ -1776,9 +1776,16 @@ function flushSave(){
 /* ---------- size ---------- */
 let W=0,H=0,DPR=1,TS=36;
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,PERF.level>=2?1:PERF.level===1?1.2:PERF.level<0?((typeof isTouch!=='undefined'&&isTouch)?2.5:3):(typeof isTouch!=='undefined'&&isTouch)?1.5:2);
+  const _touchLike=(typeof isTouch!=='undefined'&&isTouch)
+    ||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||'')
+    ||(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+  const _cap=_touchLike?(PERF.level>=2?1.6:PERF.level===1?2:PERF.level<0?3:2.6)
+                       :(PERF.level>=2?1.25:PERF.level===1?1.5:PERF.level<0?3:2);
+  DPR=Math.min(window.devicePixelRatio||1,_cap);
   W=app.clientWidth;H=app.clientHeight;
+  if(W>0)DPR=Math.max(.5,Math.round(W*DPR)/W);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  try{ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}catch(e){}
   lightCv.width=cv.width;lightCv.height=cv.height;
   TS=Math.round(Math.max(26,Math.min(46,Math.round(Math.min(W,H)/15)))*((typeof zoomF!=='undefined'&&zoomF)||1));
   if(W>H*1.4)TS=Math.max(22,Math.round(TS*.9)); /* 横屏:格子略小,横向视野更宽 */
@@ -7332,10 +7339,10 @@ function drawDeer(sx,sy,e){
 }
 let _glowCut=null;
 function glow(x,y,r,a){
-  if(!_glowCut){const c=document.createElement('canvas');c.width=c.height=128;
-    const g=c.getContext('2d');const rg=g.createRadialGradient(64,64,8,64,64,64);
+  if(!_glowCut){const c=document.createElement('canvas');c.width=c.height=256;
+    const g=c.getContext('2d');const rg=g.createRadialGradient(128,128,16,128,128,128);
     rg.addColorStop(0,'rgba(0,0,0,1)');rg.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=rg;g.fillRect(0,0,128,128);_glowCut=c;}
+    g.fillStyle=rg;g.fillRect(0,0,256,256);_glowCut=c;}
   lctx.globalAlpha=a;lctx.drawImage(_glowCut,x-r,y-r,r*2,r*2);lctx.globalAlpha=1;
 }
 /* Static-object sprite cache (流畅优化版): trees/rocks/bushes/flowers/
@@ -8026,7 +8033,7 @@ function drawBigMap(){
   const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
   const wrap=$('bigMap');
   const w=wrap.clientWidth,h=wrap.clientHeight;
-  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
   if(cv2.width!==Math.round(w*dpr)||cv2.height!==Math.round(h*dpr)){
     cv2.width=Math.round(w*dpr);cv2.height=Math.round(h*dpr);
   }
@@ -9029,7 +9036,7 @@ function drawCutScene(sc,t){
   const fi=Math.min(1,t/.45),fo=Math.min(1,(sc.dur-t)/.45);
   c.fillStyle='rgba(0,0,0,'+(1-Math.min(fi,fo))+')';c.fillRect(0,0,w,h);
 }
-function cutResize(){const cv=$('cutCv');const d=Math.min(devicePixelRatio||1,isTouch?1.5:2);
+function cutResize(){const cv=$('cutCv');const d=Math.min(devicePixelRatio||1,isTouch?2.5:2);
   cv.width=Math.round(app.clientWidth*d);cv.height=Math.round(app.clientHeight*d);}
 function playCutscene(scenes,cb){
   if(!SET.cut||!scenes||!scenes.length){if(cb)cb();return;}
@@ -9098,7 +9105,7 @@ function drawTitleBg(now){
   const cv=$('titleBg');if($('titleScreen').hidden)return;
   if(now-titleLastDraw<50){titleRaf=requestAnimationFrame(drawTitleBg);return;}
   titleLastDraw=now;
-  const d=Math.min(devicePixelRatio||1,isTouch?1.25:2);
+  const d=Math.min(devicePixelRatio||1,isTouch?2.5:2);
   const W2=app.clientWidth,H2=app.clientHeight;
   if(cv.width!==Math.round(W2*d)){cv.width=Math.round(W2*d);cv.height=Math.round(H2*d);}
   const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);
@@ -9601,11 +9608,11 @@ const drops=[];for(let i=0;i<130;i++)drops.push({x:Math.random(),y:Math.random()
 let _glowCv=null;
 function glowSprite(){
 if(_glowCv)return _glowCv;
-const c=document.createElement('canvas');c.width=c.height=128;
+const c=document.createElement('canvas');c.width=c.height=256;
 const g=c.getContext('2d');
-const rg=g.createRadialGradient(64,64,4,64,64,64);
+const rg=g.createRadialGradient(128,128,8,128,128,128);
 rg.addColorStop(0,'rgba(255,190,90,.40)');rg.addColorStop(.55,'rgba(255,140,50,.15)');rg.addColorStop(1,'rgba(255,120,40,0)');
-g.fillStyle=rg;g.fillRect(0,0,128,128);
+g.fillStyle=rg;g.fillRect(0,0,256,256);
 _glowCv=c;return c;
 }
 const _render=render;
@@ -11652,11 +11659,11 @@ const ARENA={bossFlame:{zh:'🔥 火山祭坛',c:'255,110,40'},boss:{zh:'⛰️ 
 let _mythGlow=null;
 function mythGlow(){
   if(_mythGlow)return _mythGlow;
-  const c=document.createElement('canvas');c.width=c.height=128;
+  const c=document.createElement('canvas');c.width=c.height=256;
   const g=c.getContext('2d');
-  const gr=g.createRadialGradient(64,64,4,64,64,64);
+  const gr=g.createRadialGradient(128,128,8,128,128,128);
   gr.addColorStop(0,'rgba(255,244,200,.9)');gr.addColorStop(.45,'rgba(255,230,160,.35)');gr.addColorStop(1,'rgba(255,230,160,0)');
-  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  g.fillStyle=gr;g.fillRect(0,0,256,256);
   _mythGlow=c;return c;
 }
 const _renderMyth=render;
@@ -11977,7 +11984,7 @@ drawBigMap=function(){
     /* independent plane map: only this plane's tiles, portal and player */
     try{
       const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!mapOpen)return;
-      const w=wrap.clientWidth,h=wrap.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+      const w=wrap.clientWidth,h=wrap.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2.5);
       if(cv2.width!==Math.round(w*dpr)||cv2.height!==Math.round(h*dpr)){cv2.width=Math.round(w*dpr);cv2.height=Math.round(h*dpr);}
       const c=cv2.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
       c.fillStyle=plane==='heaven'?'#20304a':plane==='nether'?'#1c1428':'#0c0f14';c.fillRect(0,0,w,h);
@@ -12015,7 +12022,7 @@ drawBigMap=function(){
   _drawBigMap0();
   try{const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
     const wrap=$('bigMap'),w=wrap.clientWidth,h=wrap.clientHeight;
-    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2);
+    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2.5);
     c.setTransform(dpr,0,0,dpr,0,0);
     const mark=(p,label,col)=>{const px=w/2+(p.x+.5-mapCx)*mapScale,py=h/2+(p.y+.5-mapCy)*mapScale;
       if(px<-30||px>w+30||py<-30||py>h+30)return;
@@ -13144,7 +13151,7 @@ drawBigMap=function(){
     if(planeAt()!=='heaven'||!mapOpen)return;
     const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2)return;
     const w=wrap.clientWidth,h=wrap.clientHeight;
-    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2);
+    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2.5);
     c.setTransform(dpr,0,0,dpr,0,0);
     const R=REALM.heaven,sc=Math.max(2,mapScale);
     const mark=(cx,cy,label,col)=>{
@@ -15097,11 +15104,11 @@ const _glowSprites={};
 function glowSprite(key,stops){
   let c=_glowSprites[key];
   if(c)return c;
-  c=document.createElement('canvas');c.width=c.height=128;
+  c=document.createElement('canvas');c.width=c.height=256;
   const g=c.getContext('2d');
-  const gr=g.createRadialGradient(64,64,2,64,64,64);
+  const gr=g.createRadialGradient(128,128,4,128,128,128);
   for(const[o,col]of stops)gr.addColorStop(o,col);
-  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  g.fillStyle=gr;g.fillRect(0,0,256,256);
   _glowSprites[key]=c;return c;
 }
 function drawGlow(key,stops,x,y,r,alpha){
@@ -15198,7 +15205,7 @@ update=function(dt){
     if(show)mountBtnEl.style.background=riding?'rgba(70,140,70,.92)':'rgba(120,84,40,.88)';
   }catch(e){}
 };
-window.__wilds.perfFx={drawGlow,glowSprite,get fpsEma(){return fpsEma;}};
+window.__wilds.perfFx={drawGlow,glowSprite,get fpsEma(){return fpsEma;},get dpr(){return DPR;},get level(){return PERF.level;},get size(){return[W,H,cv.width,cv.height];}};
 /* ================= 战斗平滑 / 飞行变速预加载 ================= */
 /* 飞行速度:Shift 加速 / Ctrl 减速(仅飞行;地面疾跑蹲伏不变) */
 const _speedMulFly=charSpeedMul;
