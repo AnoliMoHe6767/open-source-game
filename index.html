@@ -1845,7 +1845,7 @@ function hurtPlayer(n,quiet){
   if(combatState&&rightAct&&!quiet){n=Math.max(1,Math.round(n*.3));floatText(S.px,S.py-.7,'🛡️ 格挡','#aef3ff');spawnP(S.px,S.py,'spark',7);SFX.rock();}
 if((S.counterT||0)>0&&!quiet){n=Math.max(1,Math.round(n*.2));floatText(S.px,S.py-.85,'🛡️ 格挡反击!','#ffe9a8');spawnP(S.px,S.py,'spark',12);addRing(S.px,S.py,1.7,'255,220,150');
 for(const e of [...slimes])if(Math.hypot(e.x-S.px,e.y-S.py)<2.4&&!(isBoss(e)&&!e.engaged)){e.slowT=Math.max(e.slowT||0,1.2);damageMonster(e,6+classLv('warrior'));}}
-let armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8,.84][S.armor||0];
+let armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8,.84,.88,.88,.95][S.armor||0]||0;
 if(S.cls==='archer')armorCut*=.85;else if(S.cls==='mage')armorCut*=.6; // armor tendency: warrior/tri full, archer light, mage robe-focused
 if(S.cls==='warrior'&&!quiet)n=Math.max(1,Math.round(n*.9));
 let robeCut=S.robe?ROBE_DEFS[S.robe].cut:0;if((S.armor||0)>=4)robeCut*=.5;if(S.cls==='warrior'||S.cls==='archer')robeCut*=.5;
@@ -2061,7 +2061,7 @@ S.weapon=k;toast('切换武器:'+weaponName()+(k==='triWeapon'?' · 再点一次
     }
     if(cat==='equip'){
       makeSlot('🛡️','铠甲·'+ARMOR_TIERS[S.armor||0],null,(S.armor||0)>0,()=>{
-        toast((S.armor||0)>0?'穿着'+ARMOR_TIERS[S.armor]+'铠甲,减伤'+[0,12,28,36,46,58,70,76,80,84][S.armor]+'%':'还没有铠甲,在制作面板里做');
+        toast((S.armor||0)>0?'穿着'+ARMOR_TIERS[S.armor]+'铠甲,减伤'+[0,12,28,36,46,58,70,76,80,84,88,88,95][S.armor]+'%':'还没有铠甲,在制作面板里做');
       },'铠甲(制作面板升级)');
       if(S.cls==='mage'||S.cls==='tri'||!S.cls)makeSlot('👘','法袍·'+(S.robe?ROBE_DEFS[S.robe].name:'无'),null,(S.robe||0)>0,()=>{
 toast(S.robe?ROBE_DEFS[S.robe].name+':耗魔-'+Math.round(ROBE_DEFS[S.robe].costCut*100)+'% 法伤+'+Math.round(ROBE_DEFS[S.robe].dmgUp*100)+'% 魔法上限+'+ROBE_DEFS[S.robe].manaUp+',可与铠甲叠穿':'还没有法袍,制作面板做或找魔导士买');
@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['神 话 发 布 版 · 修 复','MYTHIC RELEASE · FIXED'];
+const CHAR_VER=['两 界 重 做 版','HEAVEN & NETHER REBORN'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -12070,7 +12070,7 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
     for(const [k] of INV_NAMES)S.inv[k]=999;
     for(const k in SPELL_BOOK)S.inv[SPELL_BOOK[k]]=99;
     for(const k in ENCH_BOOK)S.inv[k]=99;
-    S.tools={axe:6,pick:6,sword:6};S.armor=9;S.robe=4;
+    S.tools={axe:6,pick:6,sword:6};S.armor=12;S.robe=4;
     for(const w in WEAPON_DEFS)if(WEAPON_DEFS[w].tiers)S.weapons[w]=WEAPON_DEFS[w].tiers.length-1;
     for(const k of SPELL_ORDER)S.spells[k]=true;
     if(!S.selSpell)S.selSpell=SPELL_ORDER[0];
@@ -12145,7 +12145,7 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
     panel.style.display='block';
     try{renderPanel();}catch(e){panel.innerHTML='<h2>🧪 测试面板</h2><p>面板出错已恢复,请再点一次🧪</p>';window.__testPanelErr=String(e&&e.stack||e);}
   });
-  const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置'];
+  const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置','两界地形高度与地貌','两界Boss竞技场技能掉落','神圣/幽冥套装','制作阶梯六台','太初·混沌归一合成'];
   let checks={};try{checks=JSON.parse(localStorage.getItem('endless-wilds-testchecks')||'{}');}catch(e){}
   function section(title,btns){
     const h=document.createElement('h3');h.textContent=title;h.style.cssText='margin:16px 0 8px;color:#d9b8ff';panel.appendChild(h);
@@ -12191,6 +12191,8 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
       ['🔥 烈焰虫母',()=>bossTp('bossFlame')],['👑 孤高蛮王',()=>bossTp('boss')],
       ['❄️ 极寒巫妖',()=>bossTp('bossFrost')],['☠️ 厄兆法皇',()=>bossTp('bossOmen')],
       ['🌑 神之内魇',()=>bossTp('bossNightmare')],
+      ['🕊️ 守卫长·加百列',()=>bossTp('bossGuardCaptain')],['☀️ 炽天使长·米迦勒',()=>bossTp('bossSeraph')],
+      ['⚖️ 判官·崔珏',()=>bossTp('bossJudge')],['💀 冥王·阎罗',()=>bossTp('bossYama')],
       ['⛏️ 地下城1层',()=>{closePanel();dgEnter(1,S.px,S.py);}],
       ['⛏️ 地下城3层',()=>{closePanel();dgEnter(3,S.px,S.py);}],
       ['⛏️ 地下城5层',()=>{closePanel();dgEnter(5,S.px,S.py);}],
@@ -12236,6 +12238,610 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
   window.__wilds.test={grantAll,grantCat,maxClass,tp,bossTp,buildTestHouse,ruinTp,spawnMon,
     openPanel:()=>{panel.style.display='block';try{renderPanel();}catch(e){window.__testPanelErr=String(e&&e.stack||e);throw e;}},closePanel,state:T};
 })();
+
+
+/* ===== 两界重做版: heaven/nether terrain+height, realm bosses,
+   holy/nether sets, station ladder, final 太初·混沌归一 set ===== */
+const REALM2_VER=['两 界 重 做 版','HEAVEN & NETHER REBORN'];
+try{const tv=$('titleVer');if(tv)tv.textContent=REALM2_VER[LANG==='en'?1:0];}catch(e){}
+const STATION_NAMES={table:'制作台',furnace:'熔炉',blast:'熔火神炉',infTable:'无尽制作台',infFurnace:'无尽熔炉',infBlast:'无尽高炉',ench:'星界附魔台'};
+const STATION_LADDER=['table','furnace','blast','infTable','infFurnace','infBlast'];
+/* ---- items ---- */
+(function(){
+  const add=(k,name,icon,desc,cat)=>{
+    if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+    ITEM_ICONS[k]=icon;INV_DESC[k]=desc;ITEM_CAT[k]=cat||'material';
+    if(typeof INV_NAME_MAP!=='undefined')INV_NAME_MAP[k]=name;
+    COST_NAMES[k]=name;
+  };
+  add('holyCore','圣光核心','☀️','击败天界守卫长/炽天使长掉落,锻造神圣套装','material');
+  add('netherCore','亡魂核心','💀','击败冥界判官/冥王掉落,锻造幽冥套装','material');
+  add('holyIngot','圣辉锭','🌟','无尽熔炉以天界星辉+天使之羽熔铸','material');
+  add('netherIngot','幽冥锭','🌑','无尽熔炉以冥界魂晶+亡魂碎片熔铸','material');
+  add('infTable','无尽制作台','♾️','放下后解锁神圣/幽冥武器制作(制作阶梯第4阶)','block');
+  add('infFurnace','无尽熔炉','♾️','放下后熔铸圣辉锭/幽冥锭(制作阶梯第5阶)','block');
+  add('infBlast','无尽高炉','♾️','放下后锻造神圣/幽冥铠甲与太初·混沌归一(制作阶梯第6阶)','block');
+  try{Object.assign(I18N_DICT,{'圣光核心':'Holy Core','亡魂核心':'Wraith Core','圣辉锭':'Radiant Ingot','幽冥锭':'Nether Ingot','无尽制作台':'Endless Workbench','无尽熔炉':'Endless Furnace','无尽高炉':'Endless Blast Furnace','神圣':'Holy','幽冥':'Nether','太初·混沌归一':'Primordial Chaos Unbound','两 界 重 做 版':'HEAVEN & NETHER REBORN'});}catch(e){}
+})();
+/* ---- armor tiers 10/11/12 ---- */
+ARMOR_TIERS[10]='神圣';ARMOR_TIERS[11]='幽冥';ARMOR_TIERS[12]='太初·混沌归一';
+ARMOR_COL[10]='#f2d98c';ARMOR_COL[11]='#5a4a8a';ARMOR_COL[12]='#c792ff';
+/* ---- set weapons ---- */
+Object.assign(WEAPON_DEFS,{
+  holyBlade:{name:'神圣剑',icon:'☀️',tiers:['','☀️ 神圣·审判之剑']},
+  holyBow:{name:'神圣弓',icon:'🏹',tiers:['','☀️ 神圣·天堂之弓']},
+  holyStaff:{name:'神圣法杖',icon:'🕊️',tiers:['','🕊️ 神圣·炽天使权杖']},
+  netherBlade:{name:'幽冥剑',icon:'💀',tiers:['','💀 幽冥·噬魂之剑']},
+  netherBow:{name:'幽冥弓',icon:'🏹',tiers:['','💀 幽冥·忘川之弓']},
+  netherStaff:{name:'幽冥法杖',icon:'🔮',tiers:['','🔮 幽冥·冥王权杖']},
+  finalWeapon:{name:'太初·混沌归一',icon:'🌌',tiers:['','🌌 太初·混沌归一']}
+});
+CLASS_DEFS.warrior.weapons.push('holyBlade','netherBlade','finalWeapon');
+CLASS_DEFS.archer.weapons.push('holyBow','netherBow','finalWeapon');
+CLASS_DEFS.mage.weapons.push('holyStaff','netherStaff','finalWeapon');
+const SET_WEAPONS=['holyBlade','holyBow','holyStaff','netherBlade','netherBow','netherStaff','finalWeapon'];
+function ensureSetWeapons(){if(!S.weapons)S.weapons={};for(const k of SET_WEAPONS)if(!Number.isFinite(S.weapons[k]))S.weapons[k]=0;}
+const _weaponClassOf2=weaponClassOf;
+weaponClassOf=function(w){
+  if(['holyBlade','netherBlade'].includes(w))return 'warrior';
+  if(['holyBow','netherBow'].includes(w))return 'archer';
+  if(['holyStaff','netherStaff'].includes(w))return 'mage';
+  if(w==='finalWeapon')return 'tri';
+  return _weaponClassOf2(w);
+};
+const _weaponName2=weaponName;
+weaponName=function(){
+  if(S.weapon==='finalWeapon')return '🌌 太初·混沌归一·'+({blade:'剑刃形态',bow:'弓矢形态',staff:'法杖形态'}[S.triForm||'blade']);
+  return _weaponName2();
+};
+cycleWeapon=function(){
+  if(!running||S.dead>0)return;
+  ensureSetWeapons();
+  const list=weaponAllowed('melee')?['melee']:[];
+  for(const k of['blade','holyBlade','netherBlade','bow','infbow','holyBow','netherBow','spear','gun','staff','infstaff','holyStaff','netherStaff','whip','hammer','boomerang','staffFire','staffEarth','staffFrost','staffPoison','triWeapon','finalWeapon'])
+    if(S.weapons&&S.weapons[k]>0&&weaponAllowed(k))list.push(k);
+  if((S.inv.bomb||0)>0)list.push('bomb');
+  if(!list.length){toast('还没有本职业武器,按 C 制作');return;}
+  if(list.length<2){toast('只有一件本职业武器:'+weaponName());return;}
+  S.weapon=list[(list.indexOf(S.weapon)+1)%list.length];
+  toast('切换武器:'+weaponName());
+  SFX.ui();updateHud();save();
+};
+/* ---- new spells & enchants ---- */
+Object.assign(SPELL_DEFS,{
+  seraphJudge:{name:'炽天使审判',icon:'☀️',elem:'holy',tier:3,mana:46,dmg:40,kind:'judgement',desc:'审判光柱轰击至多5敌各40(亡灵+60%)+回血30',src:'炽天使长掉落/无尽制作台抄写'},
+  holyAegis:{name:'圣光庇护',icon:'🕊️',elem:'holy',tier:3,mana:38,dmg:0,kind:'heal',heal:95,desc:'恢复95生命+持续回血光柱',src:'天界守卫长掉落/无尽制作台抄写'},
+  soulDrain:{name:'幽冥噬魂',icon:'💀',elem:'shadow',tier:3,mana:44,dmg:30,kind:'aoe',r:6.2,desc:'周围噬魂伤害30+减速,按命中数吸血+诅咒',src:'冥王掉落/无尽制作台抄写'},
+  yamaCurse:{name:'冥王诅咒',icon:'⚖️',elem:'shadow',tier:3,mana:40,dmg:24,kind:'aoe',r:6.8,desc:'冥王诅咒周围伤害24+强减速诅咒',src:'冥界判官掉落/无尽制作台抄写'}
+});
+for(const k of['seraphJudge','holyAegis','soulDrain','yamaCurse']){
+  if(!SPELL_ORDER.includes(k))SPELL_ORDER.push(k);
+  const bk='bk_'+k;SPELL_BOOK[k]=bk;BOOK_SPELL[bk]=k;
+  const d=SPELL_DEFS[k];
+  if(!INV_NAMES.some(e=>e[0]===bk))INV_NAMES.push([bk,d.name+'书']);
+  ITEM_ICONS[bk]=d.icon;ITEM_CAT[bk]='equip';
+  INV_DESC[bk]='高级'+ELEM_NAMES[d.elem]+'法术书,点开学习(Y释放耗魔'+d.mana+')。获取:'+d.src;
+  if(typeof INV_NAME_MAP!=='undefined')INV_NAME_MAP[bk]=d.name+'书';
+  COST_NAMES[bk]=d.name+'书';
+}
+ENCHANTS.push(
+  {id:'seraph',name:'炽天使祝福',icon:'☀️',slot:'weapon',elem:'holy',desc:'命中回血并对亡灵/Boss额外神圣伤害/级'},
+  {id:'soulDevour',name:'噬魂',icon:'💀',slot:'weapon',elem:'shadow',desc:'命中吸血并诅咒敌人/级'},
+  {id:'aegis',name:'神圣庇护',icon:'🕊️',slot:'armor',desc:'受击获得护盾并回血/级'},
+  {id:'grave',name:'幽冥守护',icon:'⚖️',slot:'armor',desc:'受击反伤并吸血/级'}
+);
+for(const e of ENCHANTS.slice(-4))for(const lv of[1,2,3]){
+  const bk=enchBookItem(e.id,lv);ENCH_BOOK[bk]={id:e.id,lv};
+  if(!INV_NAMES.some(x=>x[0]===bk))INV_NAMES.push([bk,e.name+'附魔书·'+['','初','中','高'][lv]]);
+  ITEM_ICONS[bk]=e.icon;ITEM_CAT[bk]='equip';
+  INV_DESC[bk]='站在附魔台旁点开:'+(e.slot==='armor'?'铠甲/法袍':'武器')+e.name+' Lv'+lv+'('+e.desc+')。获取:两界Boss掉落/无尽制作台抄写';
+  if(typeof INV_NAME_MAP!=='undefined')INV_NAME_MAP[bk]=e.name+'附魔书·'+['','初','中','高'][lv];
+  COST_NAMES[bk]=e.name+'附魔书';
+}
+const _castSpell2=castSpell;
+castSpell=function(){
+  const key=S.selSpell&&S.spells&&S.spells[S.selSpell]?S.selSpell:null;
+  const before=key==='soulDrain'?slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<6.2).length:0;
+  _castSpell2();
+  if(key==='soulDrain'&&before>0){const heal=Math.min(40,before*6);
+    S.hp=Math.min(maxHp(),S.hp+heal);
+    for(const e of slimes)if(Math.hypot(e.x-S.px,e.y-S.py)<6.2)e.poisonT=Math.max(e.poisonT||0,4);
+    floatText(S.px,S.py-.9,'💀 噬魂 +'+heal+'生命','#c8a8ff');}
+  if(key==='yamaCurse')for(const e of slimes)if(Math.hypot(e.x-S.px,e.y-S.py)<6.8){e.poisonT=Math.max(e.poisonT||0,6);e.slowT=Math.max(e.slowT||0,3);}
+};
+
+
+/* ---- station ladder: placement / interact / draw / refund ---- */
+for(const k of['infTable','infFurnace','infBlast']){
+PLACE_DEFS[k]={name:STATION_NAMES[k]};
+if(!PLACE_KINDS.includes(k))PLACE_KINDS.push(k);
+}
+if(!INTERACT_TYPES.includes('infTable'))INTERACT_TYPES.push('infTable','infFurnace','infBlast');
+const _nearStation2=nearStation;
+nearStation=function(type){
+if(_nearStation2(type))return true;
+const up={table:'infTable',furnace:'infFurnace',blast:'infBlast'}[type];
+return up?_nearStation2(up):false;
+};
+const _placeStation2=placeStation;
+placeStation=function(type){
+if(!['infTable','infFurnace','infBlast'].includes(type))return _placeStation2(type);
+if(S.dead>0||!running)return;
+if((S.inv[type]||0)<1){toast('没有'+STATION_NAMES[type]+',先在制作面板里做一个');return;}
+const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+const err=cellFreeForPlace(tx,ty,false);
+if(err){toast(err);return;}
+S.st[k]={t:type,x:tx,y:ty,hp:80};
+S.inv[type]--;playAnim('place',.38,type);spawnP(tx+.5,ty+.5,'star',14);
+SFX.wall();toast('♾️ '+STATION_NAMES[type]+'放好了,站在旁边制作更高阶装备');
+updateHud();save();
+};
+const _placeSelectedInner2=placeSelectedInner;
+placeSelectedInner=function(){
+if(['infTable','infFurnace','infBlast'].includes(selBlock)){placeStation(selBlock);return;}
+return _placeSelectedInner2();
+};
+const _interactTile2=interactTile;
+interactTile=function(tx,ty){
+const st=stAt(tx,ty);
+if(st&&['infTable','infFurnace','infBlast'].includes(st.t)){
+if(!craftOpen)toggleCraftPanel();
+toast('♾️ '+STATION_NAMES[st.t]+':制作阶梯第'+(STATION_LADDER.indexOf(st.t)+1)+'阶');
+return true;
+}
+return _interactTile2(tx,ty);
+};
+const _destroyAct2=destroyAct;
+destroyAct=function(tx,ty){
+const st=stAt(tx,ty),t=st&&st.t;
+const r=_destroyAct2(tx,ty);
+if(t&&['infTable','infFurnace','infBlast'].includes(t)&&!S.st[tx+','+ty]){
+S.inv[t]=(S.inv[t]||0)+1;
+floatText(tx+.5,ty,'拆掉了 +1 '+STATION_NAMES[t],'#ffd9a0');
+updateHud();save();
+}
+return r;
+};
+const _drawStation2=drawStation;
+drawStation=function(sx,sy,st,t,HS){
+if(!['infTable','infFurnace','infBlast'].includes(st.t))return _drawStation2(sx,sy,st,t,HS);
+const cx=sx+TS*.5,baseY=sy+TS*.72;
+groundShadow(cx,baseY);
+const cols={infTable:['#e8d9a8','#8a6a3a','#b8935a'],infFurnace:['#f2c98c','#7a4a2d','#a86a3d'],infBlast:['#c792ff','#4a2d7a','#6a4a9a']}[st.t];
+const hgt=HS*(st.t==='infBlast'?2.2:st.t==='infFurnace'?1.7:1.1);
+isoCube(cx,baseY,hgt,cols[0],cols[1],cols[2],function(c2,ty,h,iw,ih){
+faceQuad(c2,ty,h,iw,ih,1,.25,.75,.45,.95,'rgba(30,20,50,.85)');
+const mx=c2+iw*.5,my=ty+ih*.5+h*.78,fl=.7+.3*Math.sin(t*9+(st.x||0)*2);
+ell(mx,my-h*.12,iw*.18*fl+2,h*.15*fl+2,st.t==='infTable'?'rgba(255,240,180,.9)':'rgba(199,146,255,.92)');
+});
+ctx.font=Math.round(TS*.42)+'px serif';ctx.textAlign='center';
+ctx.fillText('♾️',cx,baseY-hgt-TS*.18+Math.sin(t*2.4)*2);
+};
+/* ---- recipes: ladder + sets + final ---- */
+RECIPES.push(
+{id:'infTable',cat:'♾️ 无尽制作阶梯',give:['infTable',1],name:'♾️ 无尽制作台',cost:{infIngot:3,craftTable:1,magicStone:2},desc:'阶梯第4阶:神圣/幽冥武器',req:'blast'},
+{id:'infFurnace',cat:'♾️ 无尽制作阶梯',give:['infFurnace',1],name:'♾️ 无尽熔炉',cost:{infIngot:3,furnace:1,coal:8},desc:'阶梯第5阶:熔铸圣辉锭/幽冥锭',req:'infTable'},
+{id:'infBlast',cat:'♾️ 无尽制作阶梯',give:['infBlast',1],name:'♾️ 无尽高炉',cost:{infIngot:5,blastFurnace:1,magicStone:3},desc:'阶梯第6阶:神圣/幽冥铠甲与太初套装',req:'infFurnace'},
+{id:'holyIngot',cat:'♾️ 无尽制作阶梯',give:['holyIngot',1],name:'🌟 熔铸圣辉锭',cost:{starlight:3,angelFeather:1,coal:2},desc:'天界星辉+天使之羽',req:'infFurnace'},
+{id:'netherIngot',cat:'♾️ 无尽制作阶梯',give:['netherIngot',1],name:'🌑 熔铸幽冥锭',cost:{soulCrystal:3,soulShard:1,coal:2},desc:'冥界魂晶+亡魂碎片',req:'infFurnace'},
+{id:'holyBlade',cat:'☀️ 神圣套装',cls:'warrior',tool:'holyBlade',tier:1,name:'☀️ 神圣·审判之剑',cost:{holyIngot:4,holyCore:1},desc:'范围斩26+神圣回血,克幽冥',req:'infTable'},
+{id:'holyBow',cat:'☀️ 神圣套装',cls:'archer',tool:'holyBow',tier:1,name:'☀️ 神圣·天堂之弓',cost:{holyIngot:3,holyCore:1,string:4},desc:'穿透箭24+神圣,克幽冥',req:'infTable'},
+{id:'holyStaff',cat:'☀️ 神圣套装',cls:'mage',tool:'holyStaff',tier:1,name:'🕊️ 神圣·炽天使权杖',cost:{holyIngot:3,holyCore:1,magicStone:2},desc:'追踪圣光34+回血,克幽冥',req:'infTable'},
+{id:'holyArmor',cat:'☀️ 神圣套装',tool:'armor',tier:10,name:'☀️ 神圣铠甲',cost:{holyIngot:6,holyCore:2},desc:'减伤88%+圣光回复',req:'infBlast'},
+{id:'netherBlade',cat:'💀 幽冥套装',cls:'warrior',tool:'netherBlade',tier:1,name:'💀 幽冥·噬魂之剑',cost:{netherIngot:4,netherCore:1},desc:'范围斩26+吸血诅咒,克神圣',req:'infTable'},
+{id:'netherBow',cat:'💀 幽冥套装',cls:'archer',tool:'netherBow',tier:1,name:'💀 幽冥·忘川之弓',cost:{netherIngot:3,netherCore:1,string:4},desc:'穿透箭24+噬魂,克神圣',req:'infTable'},
+{id:'netherStaff',cat:'💀 幽冥套装',cls:'mage',tool:'netherStaff',tier:1,name:'🔮 幽冥·冥王权杖',cost:{netherIngot:3,netherCore:1,magicStone:2},desc:'追踪幽冥34+吸血,克神圣',req:'infTable'},
+{id:'netherArmor',cat:'💀 幽冥套装',tool:'armor',tier:11,name:'💀 幽冥铠甲',cost:{netherIngot:6,netherCore:2},desc:'减伤88%+噬魂反伤',req:'infBlast'},
+{id:'finalWeapon',cat:'🌌 太初·混沌归一',tool:'finalWeapon',tier:1,name:'🌌 太初·混沌归一(武器)',cost:{holyCore:2,netherCore:2,infIngot:4},desc:'神圣武器+幽冥武器+无尽·三相终焉合成,三形态无敌伤害',req:'infBlast'},
+{id:'finalArmor',cat:'🌌 太初·混沌归一',tool:'armor',tier:12,name:'🌌 太初·混沌归一(铠甲)',cost:{holyCore:2,netherCore:2,infIngot:6,magicStone:4},desc:'神圣/幽冥铠甲+终焉之力合成,减伤95%+全回复',req:'infBlast'},
+{id:'bk_seraphJudge',cat:'☀️ 神圣套装',cls:'mage',give:['bk_seraphJudge',1],name:'☀️ 抄写炽天使审判书',cost:{holyCore:1,magicStone:3},desc:'高级神圣法术',req:'infTable'},
+{id:'bk_holyAegis',cat:'☀️ 神圣套装',cls:'mage',give:['bk_holyAegis',1],name:'🕊️ 抄写圣光庇护书',cost:{angelFeather:2,magicStone:3},desc:'高级治疗法术',req:'infTable'},
+{id:'bk_soulDrain',cat:'💀 幽冥套装',cls:'mage',give:['bk_soulDrain',1],name:'💀 抄写幽冥噬魂书',cost:{netherCore:1,magicStone:3},desc:'高级噬魂法术',req:'infTable'},
+{id:'bk_yamaCurse',cat:'💀 幽冥套装',cls:'mage',give:['bk_yamaCurse',1],name:'⚖️ 抄写冥王诅咒书',cost:{soulShard:2,magicStone:3},desc:'高级诅咒法术',req:'infTable'},
+{id:'enchSeraph3',cat:'☀️ 神圣套装',give:['enchSeraph3',1],name:'☀️ 抄写炽天使祝福附魔书·高',cost:{holyCore:1,magicStone:2},desc:'武器附魔',req:'infTable'},
+{id:'enchSoulDevour3',cat:'💀 幽冥套装',give:['enchSoulDevour3',1],name:'💀 抄写噬魂附魔书·高',cost:{netherCore:1,magicStone:2},desc:'武器附魔',req:'infTable'},
+{id:'enchAegis3',cat:'☀️ 神圣套装',give:['enchAegis3',1],name:'🕊️ 抄写神圣庇护附魔书·高',cost:{angelFeather:1,magicStone:2},desc:'铠甲附魔',req:'infTable'},
+{id:'enchGrave3',cat:'💀 幽冥套装',give:['enchGrave3',1],name:'⚖️ 抄写幽冥守护附魔书·高',cost:{soulShard:1,magicStone:2},desc:'铠甲附魔',req:'infTable'}
+);
+/* diamond gear joins the blast step of the ladder */
+for(const r of RECIPES)if(['diamondAxe','diamondPick','diamondSword','armor5'].includes(r.id))r.req='blast';
+const _craftTool2=craftTool;
+craftTool=function(r){
+ensureSetWeapons();
+if(r.id==='finalWeapon'){
+const holy=['holyBlade','holyBow','holyStaff'].some(k=>S.weapons[k]>0);
+const neth=['netherBlade','netherBow','netherStaff'].some(k=>S.weapons[k]>0);
+if(!holy||!neth||!(S.weapons.triWeapon>0)){
+toast('🌌 太初合成需要:神圣武器+幽冥武器+无尽·三相终焉(终焉套)');return;}
+}
+if(r.id==='finalArmor'&&((S.armor||0)<10||!(S.weapons.triWeapon>0))){
+toast('🌌 太初铠甲需要:穿着神圣/幽冥铠甲+拥有无尽·三相终焉(终焉之力)');return;}
+if(r.req&&STATION_NAMES[r.req]&&recipeLocked(r)){
+toast('需要站在'+STATION_NAMES[r.req]+'旁边才能做(制作阶梯:'+STATION_LADDER.map(k=>STATION_NAMES[k]).join('→')+')');return;}
+const before=S.weapons.finalWeapon||0;
+_craftTool2(r);
+if(r.id==='finalWeapon'&&(S.weapons.finalWeapon||0)>before){
+for(const k of['holyBlade','holyBow','holyStaff','netherBlade','netherBow','netherStaff','triWeapon'])S.weapons[k]=0;
+S.weapon='finalWeapon';
+spawnP(S.px,S.py,'star',60);addRing(S.px,S.py,3,'199,146,255');
+toast('🌌 太初·混沌归一诞生!L键切换剑/弓/杖三形态');
+updateHud();save();
+}
+};
+/* annotate required station on known recipes; fix locked labels */
+const _renderCraftPanel2=renderCraftPanel;
+renderCraftPanel=function(){
+_renderCraftPanel2();
+try{
+const panel=$('craft');if(!panel||!craftOpen)return;
+const seen=seenItems(),tab=invCat();
+const list=RECIPES.filter(r=>(tab==='all'||recipeCat(r)===tab)&&classRecipeOk(r));
+const btns=panel.querySelectorAll('.rec');
+list.forEach((r,i)=>{
+const b=btns[i];if(!b||!r.req||!STATION_NAMES[r.req])return;
+if(b.textContent.includes('???'))return;
+const small=b.querySelector('small');if(!small)return;
+if(recipeLocked(r))small.textContent='需要'+STATION_NAMES[r.req]+'附近 · '+r.desc;
+else if(!small.textContent.includes(''))
+small.textContent+=' ';
+});
+}catch(e){}
+};
+
+
+/* ---- realm terrain redo: height layers + mythic landmarks ---- */
+const REALM_BOSS_HOME={
+  bossGuardCaptain:{realm:'heaven',cx:-34,cy:-30},
+  bossSeraph:{realm:'heaven',cx:36,cy:-34},
+  bossJudge:{realm:'nether',cx:-34,cy:-30},
+  bossYama:{realm:'nether',cx:36,cy:-34}
+};
+function realmLocalXY(r,x,y){const R=REALM[r];return[cx=>cx,x-(R.x+64),y-(R.y+64)];}
+function realmArenaAt(r,cx,cy){
+  for(const k in REALM_BOSS_HOME){const h=REALM_BOSS_HOME[k];
+    if(h.realm===r&&Math.hypot(cx-h.cx,cy-h.cy)<13)return k;}
+  return null;
+}
+const _getB2=getB,_getH2=getH;
+getB=function(x,y){
+  const r=realmAt(x,y);if(!r)return _getB2(x,y);
+  const R=REALM[r],cx=x-(R.x+64),cy=y-(R.y+64);
+  if(realmArenaAt(r,cx,cy))return r==='heaven'?6:12;
+  if(r==='heaven'){
+    if(Math.abs(cx)<=2&&cy>=8&&cy<=30)return 6;              /* rainbow bridge causeway */
+    if(cx>=19&&cx<=22&&cy>=-36&&cy<=-16)return 1;            /* holy waterfall */
+    if(Math.hypot(cx+30,cy-20)<9)return Math.hypot(cx+30,cy-20)>7?2:6; /* temple ruins */
+    if(hash(x,y,seed+9910)>.965&&Math.hypot(cx,cy)>16)return 5; /* starlight vein */
+  }else{
+    if(cx>=-38&&cx<=-16&&cy>=24&&cy<=40)return 9;            /* spider-lily sea */
+    if(cx>=26&&cx<=44&&cy>=16&&cy<=34)return hash(x,y,seed+9920)>.9?5:12; /* soul-crystal mine */
+    if(Math.hypot(cx,cy-36)<7)return 1;                       /* wangchuan source */
+    if(Math.abs(cx)<=2&&cy>=23&&cy<=36)return 12;            /* bone bridge south */
+  }
+  return _getB2(x,y);
+};
+getH=function(x,y){
+  const r=realmAt(x,y);if(!r)return _getH2(x,y);
+  const R=REALM[r],cx=x-(R.x+64),cy=y-(R.y+64),dc=Math.hypot(cx,cy);
+  const b=getB(x,y);
+  if(realmArenaAt(r,cx,cy))return 2;
+  if(r==='heaven'){
+    if(dc<13)return 1;                                        /* portal plaza */
+    if(cy>=-17&&cy<=-6&&Math.abs(cx)<=13)return 2;           /* temple terrace */
+    if(Math.abs(cx)<=2&&cy>=8&&cy<=30)return 1;              /* rainbow bridge */
+    if(cx>=19&&cx<=22&&cy>=-36&&cy<=-16)return Math.max(0,Math.round((cy+36)/7)); /* waterfall tiers */
+    if(Math.hypot(cx+8,cy-8)<4.5)return 1;                    /* holy spring */
+    if(b<2)return 0;                                          /* cloud sea */
+    const hf=vnoise(x/24,y/24,seed+9930)*.7+vnoise(x/11,y/11,seed+9933)*.3;
+    return hf>.78?3:hf>.6?2:hf>.42?1:0;                       /* floating-isle layers */
+  }
+  if(dc<13)return 0;                                          /* portal court */
+  if(cy>=-17&&cy<=-6&&Math.abs(cx)<=13)return 2;             /* judgment high terrace */
+  if(cy>=17&&cy<=23&&Math.abs(cx)<=42)return 0;              /* river lowland + bone bridge */
+  if(Math.hypot(cx,cy-36)<7)return 0;                         /* wangchuan source */
+  if(b<2||b===14)return 0;                                    /* channels / lava */
+  const hf=vnoise(x/24,y/24,seed+9940)*.7+vnoise(x/11,y/11,seed+9943)*.3;
+  return hf>.8?3:hf>.62?2:hf>.4?1:0;                         /* canyon walls */
+};
+/* ---- realm bosses ---- */
+Object.assign(BOSS_DEFS,{
+  bossGuardCaptain:{name:'守卫长·加百列',icon:'🕊️',hp:420,dmg:26,speed:1.4,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#e8b93c,#ffe9a8,#fff6d8)',drops:[['holyCore',1],['angelFeather',3],['starlight',5],['bk_holyAegis',1],['enchAegis3',1],['potionMana',2]],dropText:'☀️圣光核心 🪶天使之羽×3 ⭐天界星辉×5 🕊️圣光庇护书',warn:'⚠️ 圣光如潮——守卫长·加百列降临!'},
+  bossSeraph:{name:'炽天使长·米迦勒',icon:'☀️',hp:720,dmg:34,speed:1.45,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#d98a1c,#ffd65c,#ffffff)',drops:[['holyCore',3],['angelFeather',6],['starlight',8],['bk_seraphJudge',1],['enchSeraph3',1],['magicStone',3],['potionMana',3]],dropText:'☀️圣光核心×3 🪶×6 ⭐×8 ☀️炽天使审判书',warn:'⚠️ 天堂之门洞开——炽天使长·米迦勒亲临!'},
+  bossJudge:{name:'判官·崔珏',icon:'⚖️',hp:440,dmg:27,speed:1.3,particle:'poison',biomes:[12],bar:'linear-gradient(90deg,#3a2d5e,#8a5ac9,#c8a8ff)',drops:[['netherCore',1],['soulShard',3],['soulCrystal',5],['bk_yamaCurse',1],['enchGrave3',1],['potionMana',2]],dropText:'💀亡魂核心 👻亡魂碎片×3 🔮冥界魂晶×5 ⚖️冥王诅咒书',warn:'⚠️ 生死簿翻开——判官·崔珏提笔而来!'},
+  bossYama:{name:'冥王·阎罗',icon:'💀',hp:760,dmg:36,speed:1.35,particle:'star',biomes:[12],bar:'linear-gradient(90deg,#1c1030,#5a2d8a,#ff5a7a)',drops:[['netherCore',3],['soulShard',6],['soulCrystal',8],['bk_soulDrain',1],['enchSoulDevour3',1],['magicStone',3],['potionMana',3]],dropText:'💀亡魂核心×3 👻×6 🔮×8 💀幽冥噬魂书',warn:'⚠️ 冥河倒卷——冥王·阎罗睁开了眼睛!'}
+});
+Object.assign(BOSS_INTRO,{
+  bossGuardCaptain:{elem:'☀️ 神圣 · 天界神殿',sky:'linear-gradient(180deg,rgba(120,90,20,.9),rgba(200,160,60,.55) 55%,rgba(0,0,0,.25))',sub:'羽翼遮天,号角长鸣——<br>守卫长持剑立于彩虹桥畔。'},
+  bossSeraph:{elem:'☀️ 神圣 · 炽天使王座',sky:'linear-gradient(180deg,rgba(160,110,10,.94),rgba(230,180,70,.6) 55%,rgba(0,0,0,.3))',sub:'六翼燃起圣焰,审判之剑指向闯入者——<br>米迦勒亲临天界之巅。'},
+  bossJudge:{elem:'⚖️ 幽冥 · 审判庭',sky:'linear-gradient(180deg,rgba(30,20,60,.92),rgba(60,40,100,.6) 55%,rgba(0,0,0,.3))',sub:'生死簿无风自动,朱笔悬停在你的名字上——<br>判官崔珏抬起头来。'},
+  bossYama:{elem:'💀 幽冥 · 冥王殿',sky:'linear-gradient(180deg,rgba(15,8,35,.95),rgba(45,20,80,.65) 55%,rgba(0,0,0,.35))',sub:'冥灯齐灭,彼岸花海伏倒——<br>阎罗王自王座上缓缓起身。'}
+});
+Object.assign(ARENA,{
+  bossGuardCaptain:{zh:'🕊️ 彩虹桥守望台',c:'255,220,130'},
+  bossSeraph:{zh:'☀️ 炽天使王座',c:'255,200,80'},
+  bossJudge:{zh:'⚖️ 审判庭',c:'170,130,255'},
+  bossYama:{zh:'💀 冥王殿',c:'150,90,255'}
+});
+for(const k in REALM_BOSS_HOME){bossCds[k]=0;QUEST_REWARD[k]={gold:40,magic:4};}
+const _bossHome2=bossHome;
+bossHome=function(kind){
+  const h=REALM_BOSS_HOME[kind];
+  if(h){const R=REALM[h.realm];return{x:R.x+64+h.cx+.5,y:R.y+64+h.cy+.5,biome:h.realm==='heaven'?6:12};}
+  return _bossHome2(kind);
+};
+const _spawnBoss2=spawnBoss;
+spawnBoss=function(kind){
+  const e=_spawnBoss2(kind);
+  if(e&&REALM_BOSS_HOME[kind])e.weak=(kind==='bossSeraph'||kind==='bossGuardCaptain')?'shadow':'holy';
+  return e;
+};
+function ensureRealmBosses(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here||S.dead>0)return;
+  for(const k in REALM_BOSS_HOME){
+    if(REALM_BOSS_HOME[k].realm!==here)continue;
+    if(slimes.some(e=>e.kind===k))continue;
+    const home=bossHome(k);
+    if(Math.hypot(home.x-S.px,home.y-S.py)>72)continue;
+    const down=S.bossDown&&S.bossDown[k];
+    if(down&&S.time<down+300)continue;
+    spawnBoss(k);
+  }
+}
+const _damageMonster2=damageMonster;
+damageMonster=function(e,dmg){
+  ensureSetWeapons();
+  if(e&&REALM_BOSS_HOME[e.kind]&&!e.engaged){
+    if(!S.quest)S.quest={};
+    if(S.quest[e.kind]!=='active')S.quest[e.kind]='active';
+    engageBoss(e);
+  }
+  const w=S.weapon||'';
+  if(e&&e.weak){
+    if(w.startsWith('holy')&&e.weak==='holy'){dmg=Math.round(dmg*1.5);floatText(e.x,e.y-1,'✨ 神圣克制!','#ffe27a');}
+    else if(w.startsWith('nether')&&e.weak==='shadow'){dmg=Math.round(dmg*1.5);floatText(e.x,e.y-1,'💀 幽冥克制!','#c8a8ff');}
+    else if(w==='finalWeapon'){dmg=Math.round(dmg*1.5);floatText(e.x,e.y-1,'🌌 混沌克制!','#e6c8ff');}
+  }
+  const hpBefore=e?e.hp:0;
+  const r=_damageMonster2(e,dmg);
+  if(e&&e.hp<hpBefore){
+    const ens=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].filter(Boolean);
+    for(const en of ens){
+      if(en.id==='seraph'){S.hp=Math.min(maxHp(),S.hp+(en.lv||1));
+        if(REALM_BOSS_HOME[e.kind]||['zombie','skeleton','ghost'].includes(e.kind))e.hp-=3*(en.lv||1);
+        spawnP(e.x,e.y,'star',8);}
+      if(en.id==='soulDevour'){S.hp=Math.min(maxHp(),S.hp+(en.lv||1));
+        e.poisonT=Math.max(e.poisonT||0,3+(en.lv||1));spawnP(e.x,e.y,'star',6);}
+    }
+    if(w.startsWith('holy'))S.hp=Math.min(maxHp(),S.hp+1);
+    if(w.startsWith('nether')){S.hp=Math.min(maxHp(),S.hp+1);e.poisonT=Math.max(e.poisonT||0,3);}
+    if(w==='finalWeapon')S.hp=Math.min(maxHp(),S.hp+2);
+    if(e.hp<=0&&slimes.includes(e))killMonster(e);
+  }
+  return r;
+};
+const _updateBoss2=updateBoss;
+updateBoss=function(e,dt,d,dx,dy){
+  if(!REALM_BOSS_HOME[e.kind])return _updateBoss2(e,dt,d,dx,dy);
+  const def=BOSS_DEFS[e.kind];
+  e.skillCd-=dt;e.summonCd-=dt;e.castT=Math.max(0,(e.castT||0)-dt);
+  if(!e.engaged)return null;
+  const big=e.kind==='bossSeraph'||e.kind==='bossYama';
+  if(big&&!e.enraged&&e.hp<e.maxHp*.35){
+    e.enraged=true;toast(def.icon+' '+def.name+'狂暴了!');floatText(e.x,e.y-1.2,'🔥 狂暴!','#ff9a7a');
+    spawnP(e.x,e.y,'star',30);SFX.die();
+  }
+  if(e.leapT>0){
+    e.leapT-=dt;
+    const lx=e.leapX-e.x,ly=e.leapY-e.y,ld=Math.hypot(lx,ly)||1;
+    if(e.leapT<=0||ld<.4){e.leapT=0;spawnP(e.x,e.y,'star',30);shakeT=Math.max(shakeT,.4);SFX.explosion();
+      if(Math.hypot(S.px-e.x,S.py-e.y)<2.6&&S.pz<.7)hurtPlayer(e.enraged?34:26);}
+    return[lx/ld*7.5,ly/ld*7.5];
+  }
+  if(!e.aggro||e.skillCd>0||d>18)return null;
+  const ang=Math.atan2(dy,dx);
+  e.skillAlt=!e.skillAlt;e.castT=.55;
+  const holy=e.kind==='bossSeraph'||e.kind==='bossGuardCaptain';
+  if(e.summonCd<=0){e.summonCd=big?13:15;e.skillCd=3.6;
+    const n=bossSummon(e,holy?'skeleton':'ghost',big?3:2,big?26:18);
+    floatText(e.x,e.y-1.2,holy?'🕊️ 召唤天使守卫 ×'+n:'👻 召唤冥河亡魂 ×'+n,holy?'#ffe9a8':'#c8a8ff');SFX.die();}
+  else if(d>=3&&d<=10&&e.skillAlt){e.leapT=.62;e.leapX=S.px;e.leapY=S.py;e.skillCd=e.enraged?3.4:4.6;
+    floatText(e.x,e.y-1.2,holy?'☀️ 审判俯冲!':'💀 冥王镇压!','#ffd9a0');SFX.swing();}
+  else if(e.skillAlt){e.skillCd=big?4.2:4.8;
+    floatText(e.x,e.y-1.2,holy?'☀️ 天堂审判!':'⚖️ 生死判词!',holy?'#ffe9a8':'#c8a8ff');
+    addHazard(S.px,S.py,2.4,1.0,holy?'fire':'curse',big?30:24);
+    addHazard(S.px+(Math.random()-.5)*5,S.py+(Math.random()-.5)*5,2,1.25,holy?'fire':'curse',22);
+    if(!holy)S.curseT=Math.max(S.curseT||0,6);
+    spawnP(S.px,S.py,'star',20);}
+  else{e.skillCd=big?3.1:3.6;
+    floatText(e.x,e.y-1.2,holy?'✨ 圣光弹幕!':'🌑 幽冥弹幕!',holy?'#ffe9a8':'#c8a8ff');
+    for(let i=-2;i<=2;i++)bossShoot(e,ang+i*.2,9.5,holy?'bossFire':'poison',big?16:13,1.7);
+    SFX.fire();}
+  return null;
+};
+
+
+/* ---- set weapon combat ---- */
+const _actInner2=actInner;
+actInner=function(){
+  ensureSetWeapons();
+  const w=S.weapon;
+  if(!SET_WEAPONS.includes(w)||!(S.weapons[w]>0))return _actInner2();
+  if(S.dead>0||S.cd>0||invOpen||chestOpen||mapOpen)return;
+  if(!weaponAllowed(w)){toast('🔒 这件武器不属于'+className());return;}
+  atkKind=w;
+  const final=w==='finalWeapon',holy=w.startsWith('holy');
+  const form=final?(S.triForm||'blade'):w.endsWith('Blade')?'blade':w.endsWith('Bow')?'bow':'staff';
+  S.swing=.32;swingDur=.32;
+  if(form==='blade'){
+    S.cd=final?.3:.36;SFX.swing();
+    const dmg=final?40:26;
+    let hit=false;
+    for(const e of[...slimes]){
+      const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+      if(d<3.1&&(d<1.2||(dx*S.fx+dy*S.fy)/(d||1)>.1)){
+        damageMonster(e,dmg);hit=true;spawnP(e.x,e.y,'star',10);}}
+    for(let i=deer.length-1;i>=0;i--){const e=deer[i];
+      if(Math.hypot(e.x-S.px,e.y-S.py)<2.6){e.hp-=dmg;hit=true;
+        if(e.hp<=0){S.inv.meat+=1;deer.splice(i,1);}}}
+    addRing(S.px+S.fx*1.4,S.py+S.fy*1.4,1.7,final?'199,146,255':holy?'255,220,130':'150,90,255');
+    spawnP(S.px+S.fx*1.8,S.py+S.fy*1.8,'star',14);
+    if(hit)vibrate(18);
+    updateHud();return;
+  }
+  const a=aimAtEnemy(14);
+  if(form==='bow'){
+    if(!final){
+      const sel=(S.selArrow&&S.inv[S.selArrow]>0)?S.selArrow:'arrow';
+      if((S.inv[sel]||0)<1){toast('没有箭了,按 C 用木棍+石头做箭');S.cd=.4;return;}
+      S.inv[sel]--;
+    }
+    S.cd=final?.34:.4;SFX.swing();
+    arrows.push({x:S.px+a.tx*.5,y:S.py+a.ty*.5,vx:a.tx*18,vy:a.ty*18,t:1.3,friendly:true,
+      dmg:final?36:24,kind:w,elem:final?'arcane':holy?'holy':'shadow',pierce:true,hitSet:[]});
+  }else{
+    const mc=final?6:8;
+    ensureMage();
+    if((S.mana||0)<mc){toast('魔法不够(需'+mc+')');S.cd=.4;return;}
+    S.mana-=mc;S.cd=final?.44:.52;SFX.berry();gainMageXp(2,holy?'holy':'shadow',true);
+    arrows.push({x:S.px+a.tx*.5,y:S.py+a.ty*.5,vx:a.tx*13,vy:a.ty*13,t:1.4,friendly:true,
+      dmg:Math.round((final?52:34)*spellDmgMul(holy?'holy':'shadow')),kind:w,
+      elem:final?'arcane':holy?'holy':'shadow',homing:true,hitSet:[]});
+  }
+  spawnP(S.px+a.tx*.6,S.py+a.ty*.6,'star',14);
+  addRing(S.px,S.py,1.05,final?'199,146,255':holy?'255,220,130':'150,90,255');
+  updateHud();
+};
+/* ---- armor set effects / final invincibility ---- */
+const _hurtPlayer2=hurtPlayer;
+hurtPlayer=function(n,quiet){
+  const hpBefore=S.hp;
+  if((S.armor||0)>=12&&!quiet)n=Math.min(n,Math.max(1,Math.round(maxHp()*.06)));
+  _hurtPlayer2(n,quiet);
+  if(quiet||S.hp>=hpBefore||S.dead>0)return;
+  const ens=[S.ench&&S.ench.armor,S.ench&&S.ench.armor2].filter(Boolean);
+  for(const en of ens){
+    if(en.id==='aegis'){S.shieldHp=Math.min(160,(S.shieldHp||0)+4*(en.lv||1));
+      S.hp=Math.min(maxHp(),S.hp+(en.lv||1));spawnP(S.px,S.py,'star',6);}
+    if(en.id==='grave'){S.hp=Math.min(maxHp(),S.hp+(en.lv||1));
+      let bt=null,bd=2.6;for(const e of slimes){if(isBoss(e)&&!e.engaged)continue;
+        const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+      if(bt){bt.hp-=4*(en.lv||1);floatText(bt.x,bt.y-.6,'⚖️幽冥 -'+4*(en.lv||1),'#c8a8ff');
+        if(bt.hp<=0&&slimes.includes(bt))killMonster(bt);}}
+  }
+  if((S.armor||0)===10)S.hp=Math.min(maxHp(),S.hp+1);
+  if((S.armor||0)===11){let bt=null,bd=2.6;
+    for(const e of slimes){if(isBoss(e)&&!e.engaged)continue;
+      const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+    if(bt){bt.hp-=5;bt.poisonT=Math.max(bt.poisonT||0,3);
+      floatText(bt.x,bt.y-.6,'💀噬魂 -5','#c8a8ff');
+      S.hp=Math.min(maxHp(),S.hp+1);
+      if(bt.hp<=0&&slimes.includes(bt))killMonster(bt);}}
+};
+/* ---- realm boss drawing ---- */
+function drawRealmBoss(sx,sy,e,t){
+  const holy=e.kind==='bossSeraph'||e.kind==='bossGuardCaptain';
+  const big=e.kind==='bossSeraph'||e.kind==='bossYama';
+  const bob=Math.sin(t*2.6+e.ph)*TS*.06,sc=big?1.35:1.12;
+  ell(sx,sy+TS*.32,TS*.55*sc,TS*.2*sc,'rgba(0,0,0,.28)');
+  /* wings */
+  for(const sd of[-1,1])for(let i=0;i<(big?3:2);i++){
+    ctx.fillStyle=holy?'rgba(255,246,214,.92)':'rgba(70,50,110,.92)';
+    ctx.beginPath();
+    ctx.moveTo(sx+sd*TS*.18*sc,sy-TS*.55*sc+bob);
+    ctx.quadraticCurveTo(sx+sd*TS*(.95+i*.22)*sc,sy-TS*(1.15-i*.28)*sc+bob,
+      sx+sd*TS*(.72+i*.16)*sc,sy-TS*(.18-i*.1)*sc+bob);
+    ctx.quadraticCurveTo(sx+sd*TS*.4*sc,sy-TS*.3*sc+bob,sx+sd*TS*.18*sc,sy-TS*.55*sc+bob);
+    ctx.fill();}
+  /* robe body */
+  poly([[sx-TS*.34*sc,sy+TS*.3*sc+bob],[sx-TS*.2*sc,sy-TS*.62*sc+bob],
+        [sx+TS*.2*sc,sy-TS*.62*sc+bob],[sx+TS*.34*sc,sy+TS*.3*sc+bob]],
+        holy?'#f7efcf':'#2d1b4d');
+  poly([[sx-TS*.2*sc,sy-TS*.62*sc+bob],[sx+TS*.2*sc,sy-TS*.62*sc+bob],
+        [sx+TS*.12*sc,sy-TS*.1*sc+bob],[sx-TS*.12*sc,sy-TS*.1*sc+bob]],
+        holy?'#e8b93c':'#5a2d8a');
+  circ(sx,sy-TS*.82*sc+bob,TS*.24*sc,holy?'#ffe3c2':'#cfd8e3');
+  /* halo / crown */
+  if(holy){ctx.strokeStyle='rgba(255,220,130,.95)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(sx,sy-TS*1.18*sc+bob,TS*.3*sc,TS*.1*sc,0,0,6.283);ctx.stroke();}
+  else{ctx.font=Math.round(TS*.4*sc)+'px serif';ctx.textAlign='center';
+    ctx.fillText(big?'👑':'⚖️',sx,sy-TS*1.02*sc+bob);}
+  const eye=holy?'#b8860b':'#ff5a7a';
+  circ(sx-TS*.09*sc,sy-TS*.84*sc+bob,TS*.035*sc,eye);
+  circ(sx+TS*.09*sc,sy-TS*.84*sc+bob,TS*.035*sc,eye);
+  /* weapon */
+  const wx=sx+TS*.52*sc,wy=sy-TS*.35*sc+bob+Math.sin(t*3+e.ph)*TS*.05;
+  seg(wx,wy+TS*.42*sc,wx+TS*.14*sc,wy-TS*.55*sc,TS*.07*sc,holy?'#e8b93c':'#8a5ac9');
+  circ(wx+TS*.15*sc,wy-TS*.6*sc,TS*.09*sc,holy?'#fff6c0':'#c8a8ff');
+  if(e.castT>0){circ(sx,sy-TS*1.45*sc+bob,TS*.17*sc,holy?'rgba(255,220,130,.55)':'rgba(170,130,255,.55)');
+    circ(sx,sy-TS*1.45*sc+bob,TS*.09*sc,holy?'#fff6c0':'#e6c8ff');}
+  ctx.font='700 '+Math.round(TS*.34)+'px serif';ctx.textAlign='center';
+  ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=5;
+  ctx.fillText(BOSS_DEFS[e.kind].icon+' '+BOSS_DEFS[e.kind].name,sx,sy-TS*1.5*sc+bob);
+  ctx.shadowBlur=0;
+}
+const _drawSlime2=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  if(e&&REALM_BOSS_HOME[e.kind])return drawRealmBoss(sx,sy,e,t);
+  return _drawSlime2(sx,sy,e,t);
+};
+/* ---- landmark labels & effects overlay ---- */
+const _render2=render;
+render=function(t){
+  _render2(t);
+  if(!running)return;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here)return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM[here];
+  const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  const marks=here==='heaven'
+    ?[[0,20,'🌈 彩虹桥'],[20.5,-26,'💧 圣光瀑布'],[-30,20,'🏛️ 神殿遗迹'],[-34,-30,'🕊️ 彩虹桥守望台'],[36,-34,'☀️ 炽天使王座'],[0,-11,'🏛️ 天界神殿']]
+    :[[0,20,'🦴 骨桥'],[-27,32,'🌺 彼岸花海'],[35,25,'🔮 魂晶矿洞'],[0,36,'🌊 忘川源头'],[-34,-30,'⚖️ 审判庭'],[36,-34,'💀 冥王殿'],[0,-11,'⚖️ 审判高台']];
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  for(const[cx,cy,label]of marks){
+    const x=R.x+64+cx,y=R.y+64+cy;
+    if(Math.hypot(S.px-x,S.py-y)>34)continue;
+    const sx=ix(x+.5,y+.5),sy=iy(x+.5,y+.5,getH(x,y));
+    if(sx<-90||sx>W+90||sy<-90||sy>H+90)continue;
+    ctx.font='700 '+Math.round(TS*.36)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='rgba(255,255,255,.92)';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=6;
+    ctx.fillText(label,sx,sy-TS*1.5+Math.sin(t*2+cx)*2);
+    ctx.shadowBlur=0;
+    if(label.includes('瀑布')||label.includes('忘川'))
+      for(let i=0;i<8;i++){const ph=(t*.7+i/8)%1;
+        circ(sx+(i%3-1)*TS*.22,sy-TS*1.1+ph*TS*1.05,2.2,'rgba(170,228,248,'+(1-ph)+')');}
+    if(label.includes('彩虹桥')&&here==='heaven'){
+      const cols=['255,110,110','255,180,90','255,235,130','140,235,160','120,200,255','190,150,255'];
+      cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+',.4)';ctx.lineWidth=TS*.16;
+        ctx.beginPath();ctx.ellipse(sx,sy-TS*.2,TS*(1.6+i*.18),TS*(1.1+i*.14),0,Math.PI,6.283);ctx.stroke();});}
+  }
+  ctx.restore();
+};
+/* ---- per-frame: ensure bosses, set regen, final aura ---- */
+let realm2T=0;
+const _update2=update;
+update=function(dt){
+  _update2(dt);
+  try{
+    ensureSetWeapons();
+    realm2T+=dt;
+    if(realm2T>.5){realm2T=0;ensureRealmBosses();}
+    if(running&&S.hp>0){
+      if((S.armor||0)===10)S.hp=Math.min(maxHp(),S.hp+dt*1.2);
+      if((S.armor||0)>=12){
+        S.hp=Math.min(maxHp(),S.hp+dt*3);
+        ensureMage();S.mana=Math.min(maxMana(),(S.mana||0)+dt*4);
+        S.curseT=0;S.burnT=0;
+        if(Math.random()<dt*6)spawnP(S.px+(Math.random()-.5)*1.4,S.py+(Math.random()-.5)*1.4,'star',2);
+      }
+    }
+  }catch(e){window.__realm2Err=String(e&&e.stack||e);}
+};
+Object.assign(window.__wilds,{damageMonster,spawnBoss,castSpell,bossHome,getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y),hurtPlayer,craftTool,placeStation});
+window.__wilds.realm2={REALM_BOSS_HOME,bossHome,ensureRealmBosses,STATION_LADDER,STATION_NAMES,
+  getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y)};
+
 
 hasSave=load();
 if(!hasSave)newWorld();
