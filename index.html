@@ -366,7 +366,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
       <button id="bigMapZoomIn" type="button">＋ 放大</button>
       <button id="bigMapZoomOut" type="button">－ 缩小</button>
       <button id="bigMapCenter" type="button">◎ 回到玩家</button>
-      <span id="bigMapInfo"></span>
+      <span id="bigMapTitle"></span><span id="bigMapInfo"></span>
     </div>
     <div id="bigMapLegend">拖动平移 · 滚轮/双指缩放 · 🏘️村庄 ⭐出生区 🏠房子 🏚️遗迹 🎁宝箱<br>地形:<span style="color:#7ec850">■草原</span> <span style="color:#3f7d33">■森林</span> <span style="color:#e8c877">■沙漠</span> <span style="color:#f2f6fa">■雪地</span> <span style="color:#9aa0a6">■高山</span> <span style="color:#5d7a45">■沼泽</span> <span style="color:#2f6fb3">■湖泊/海洋</span> <span style="color:#ecd9a0">■沙滩</span> <span style="color:#bfe9f7">■冰湖</span> <span style="color:#8fce6a">■绿洲</span><br>Boss固定领地:实线圈=已现身,虚线圈=领地位置(猎人处买讨伐地图后追踪)</div>
   </div>
@@ -736,6 +736,7 @@ if(dg.c==='T')return Object.assign(base,{t:'dgTrap'});
 if(dg.c==='R')return Object.assign(base,{t:'dgRail'});
 return null;
 }
+try{if(realmAt(x,y))return null;}catch(e){}
 const cave=caveAt(x,y);
 if(cave)return cave;
   const vp=villagePiece(x,y);
@@ -935,10 +936,25 @@ setInterval(()=>{
 window.addEventListener('pointerdown',()=>{const f=$('respawnFade');if(f)f.hidden=true;},true);
 window.addEventListener('keydown',()=>{const f=$('respawnFade');if(f)f.hidden=true;},true);
 function warmSync(wx,wy){
-  try{const pcx=Math.floor(wx/16),pcy=Math.floor(wy/16);
-    chunk(pcx,pcy);chunk(pcx+1,pcy);chunk(pcx-1,pcy);chunk(pcx,pcy+1);chunk(pcx,pcy-1);
-  }catch(e){}
+  try{chunk(Math.floor(wx/16),Math.floor(wy/16));}catch(e){}
   try{warmAround(wx,wy,3);}catch(e){}
+}
+/* independent planes: main world / dungeon / heaven / nether.
+   Weather, maps and guidance never leak across planes. */
+function planeAt(){
+  try{
+    if(dgLoc(Math.floor(S.px),Math.floor(S.py)))return 'dungeon';
+    const r=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(r)return r;
+  }catch(e){}
+  return 'main';
+}
+function teleportReady(){lastSafePos=null;
+  const f=$('respawnFade');if(f)f.hidden=true;
+  try{if(invOpen)closeInvMenu();if(craftOpen)closeCraftPanel();}catch(e){}
+  joy.x=joy.y=0;for(const k in K)K[k]=false;
+  leftAct=false;rightAct=false;btnAct=false;lockTarget=null;
+  running=true;last=performance.now();
 }
 function dgEnter(floor,fromX,fromY){
   const d=ensureDg();
@@ -951,7 +967,7 @@ function dgEnter(floor,fromX,fromY){
   toast('⛏️ 地下城第'+floor+'层:越深矿石越好怪越强,火把/灯照明驱怪;楼梯口按 F 上下层');
   SFX.door();vibrate(40);
   dgSpawnFloor(floor,true);
-  updateHud();save();
+  teleportReady();updateHud();save();try{planeChip();}catch(e){}
 }
 function dgExit(){
   const d=ensureDg();
@@ -961,7 +977,7 @@ function dgExit(){
   S.pz=0;S.vz=0;prevGroundH=null;warmSync(S.px,S.py);
   dgFade('🌤️ 回到地面');
   toast('回到地面了,地下进度与宝箱记录已保存');
-  SFX.door();updateHud();save();
+  teleportReady();SFX.door();updateHud();save();try{planeChip();}catch(e){}
 }
 function dgGoFloor(floor){
   const d=ensureDg();d.maxFloor=Math.max(d.maxFloor,floor);
@@ -4540,10 +4556,10 @@ function kick(t){
 function musicStep(t){
   const k=seq.step%8;
   if(k===0){
-    seq.night=dayInfo().dark>.5;
+    seq.night=dayInfo().dark>.5;seq.plane=planeAt();
     seq.bar=(seq.bar+1)%4;
     const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84,bossNightmare:112,bossMine:72}[AU.bossKind]||92;
-    seq.dur=60/(AU.boss?bossTempo:seq.night?50:66)/2;
+    seq.dur=60/(AU.boss?bossTempo:seq.plane==='heaven'?54:seq.plane==='nether'?44:seq.plane==='dungeon'?40:seq.night?50:66)/2;
     const bossChords={
       boss:[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]],
       bossFlame:[[40,43,47,50],[38,42,45,49],[36,40,43,47],[38,41,45,50]],
@@ -4552,13 +4568,18 @@ function musicStep(t){
  bossNightmare:[[33,39,40,46],[31,37,38,44],[29,35,36,42],[32,38,39,45]],
  bossMine:[[31,38,43,46],[29,36,41,44],[27,34,39,42],[30,37,41,45]]
     }[AU.bossKind]||[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]];
-    seq.chord=AU.boss?bossChords[seq.bar]:(seq.night?NIGHTP:DAYP)[seq.bar];
+    const PLANE_CHORDS={heaven:[[48,55,59,62],[45,52,57,60],[41,48,53,57],[43,50,55,59]],
+      nether:[[38,45,48,52],[36,43,46,50],[34,41,45,48],[36,42,47,51]],
+      dungeon:[[41,48,53,56],[39,46,51,55],[38,45,50,53],[40,47,52,55]]};
+    seq.chord=AU.boss?bossChords[seq.bar]:(PLANE_CHORDS[seq.plane]||(seq.night?NIGHTP:DAYP))[seq.bar];
     const len=seq.dur*8;
     for(const m of seq.chord)padNote(NOTEF(seq.night?m:m+12),t,len,seq.night?.06:.07,seq.night?700:1400);
   }
   const ch=seq.chord;
   if(k===0||k===4)pluck(NOTEF(ch[0]-12),t,.26,seq.night?1.6:1.1,'sine');
-  if(!seq.night&&k%2===0&&Math.random()<.75)pluck(NOTEF(ch[(k/2)%4]+24),t,.06,.5,'sine');
+  if(seq.plane==='heaven'&&k%2===0)pluck(NOTEF(ch[(k/2)%4]+24),t,.05,1.6,'sine'); /* choir shimmer */
+  else if(seq.plane==='dungeon'&&Math.random()<.3)pluck(NOTEF(84+((Math.random()*3)|0)*3),t,.05,1.8,'sine'); /* drip echo */
+  else if(!seq.night&&seq.plane==='main'&&k%2===0&&Math.random()<.75)pluck(NOTEF(ch[(k/2)%4]+24),t,.06,.5,'sine');
   const sc=seq.night?NIGHTS:DAYS;
   if(Math.random()<(seq.night?.13:.3)){
     seq.mi=Math.max(0,Math.min(sc.length-1,seq.mi+Math.floor(Math.random()*5)-2));
@@ -4947,7 +4968,7 @@ updateSpellFx(dt);
   if(!S.onBoat&&S.pz<=0&&!playerCollide(S.px,S.py))lastSafePos={x:S.px,y:S.py};
   if(!S.onBoat&&S.pz<=0&&playerCollide(S.px,S.py)){
     // Rescue: back to the last safe spot first (never teleport through a wall).
-    if(lastSafePos&&!playerCollide(lastSafePos.x,lastSafePos.y)){S.px=lastSafePos.x;S.py=lastSafePos.y;prevGroundH=null;}
+    if(lastSafePos&&Math.hypot(lastSafePos.x-S.px,lastSafePos.y-S.py)<6&&!playerCollide(lastSafePos.x,lastSafePos.y)){S.px=lastSafePos.x;S.py=lastSafePos.y;prevGroundH=null;}
     else{
     outer:
     for(let r=1;r<=4;r++){
@@ -5403,14 +5424,14 @@ function maybeBossIntro(kind){
   if(e){spawnP(e.x,e.y,def.particle,42);addRing(e.x,e.y,2.6,'255,214,92');}
   if(kind==='bossFlame')SFX.explosion();else if(kind==='bossFrost')SFX.berry();else SFX.die();
   clearTimeout(bossIntroTimer);
-  bossIntroTimer=setTimeout(hideBossIntro,3400);
+  bossIntroTimer=setTimeout(hideBossIntro,1800);
   return true;
 }
 (function initBossIntro(){
   const el=$('bossIntro');if(!el)return;
   el.addEventListener('pointerdown',e=>{e.preventDefault();hideBossIntro();});
   window.addEventListener('keydown',e=>{
-    if(bossIntroOpen&&['Escape','Enter','Space'].includes(e.code)){e.preventDefault();hideBossIntro();}
+    if(bossIntroOpen){hideBossIntro();}
   });
 })();
 function engageBoss(e){
@@ -7807,10 +7828,10 @@ for(let ccy=Math.floor(cy/16);ccy<=Math.floor((cy+54)/16);ccy++)
 for(let ccx=Math.floor(cx/16);ccx<=Math.floor((cx+54)/16);ccx++){
 const a=stChunks.get(ccx*65536+ccy);if(a)for(const st of a)paint(st.x,st.y,st);
 }
-if(lay&&Math.abs(lay.village.cx-(cx+27))<40&&Math.abs(lay.village.cy-(cy+27))<40)
+if(planeAt()==='main'&&lay&&Math.abs(lay.village.cx-(cx+27))<40&&Math.abs(lay.village.cy-(cy+27))<40)
 for(const st of lay.village.pieces.values())
 if(!(S.st&&S.st[st.x+','+st.y]))paint(st.x,st.y,st);
-for(let ry=Math.floor(cy/64);ry<=Math.floor((cy+54)/64);ry++)
+for(let ry=Math.floor(cy/64);planeAt()==='main'&&ry<=Math.floor((cy+54)/64);ry++)
 for(let rx=Math.floor(cx/64);rx<=Math.floor((cx+54)/64);rx++){
 const ri=ruinInfo(rx,ry);if(!ri)continue;
 for(let yy=ri.y0;yy<ri.y0+ri.d;yy++)for(let xx=ri.x0;xx<ri.x0+ri.w;xx++){
@@ -7826,7 +7847,7 @@ const rp=ruinPiece(xx,yy);if(rp)paint(xx,yy,rp);
   for(const e of npcs){const i=Math.floor(e.x)-cx,j=Math.floor(e.y)-cy;if(i>=0&&i<55&&j>=0&&j<55){
     mctx.fillStyle=e.kind==='mage'?'#c792ff':e.kind==='blacksmith'?'#ff9a5c':e.kind==='farmer'?'#a8e063':e.kind==='hunter'?'#6ad2a8':'#ffd65c';
     mctx.fillRect(i-1,j-1,3,3);}}
-  {const lay=layout();
+  if(planeAt()==='main'){const lay=layout();
    const si=Math.floor(lay.sx)-cx,sj=Math.floor(lay.sy)-cy;
    if(si>=0&&si<55&&sj>=0&&sj<55){mctx.fillStyle='#8affb0';mctx.fillRect(si-1,sj-1,3,3);}
    const vi=Math.floor(lay.village.cx)-cx,vj=Math.floor(lay.village.cy)-cy;
@@ -7866,7 +7887,7 @@ const home=bossHome(kind);
 const BOSS_TRACK_COL={boss:'#f39c12',bossFlame:'#ff8a3c',bossFrost:'#59d6f2',bossOmen:'#b48cff',bossNightmare:'#c792ff'};
 function updateBossTrack(){
   const box=$('bossTrack');if(!box)return;
-  if(!S.huntMap||!running||mapOpen||S.dead>0){box.hidden=true;return;}
+  if(!S.huntMap||!running||mapOpen||S.dead>0||planeAt()!=='main'){box.hidden=true;return;}
   box.hidden=false;
   for(const kind of Object.keys(BOSS_DEFS)){
     let el=box.querySelector('[data-boss="'+kind+'"]');
@@ -9551,37 +9572,42 @@ ctx.beginPath();ctx.arc(cx,cy-TS*.35-bounce,TS*.09,0,6.283);ctx.fill();}
 /* weather particles + tint (transition blends in) */
 const tint={cloudy:'rgba(120,135,150,.13)',rain:'rgba(70,100,140,.20)',storm:'rgba(40,55,90,.30)',
 snow:'rgba(210,230,250,.16)',sand:'rgba(205,160,80,.24)',fog:'rgba(200,212,205,.30)'}[wxKind];
-if(tint){ctx.globalAlpha=alpha;ctx.fillStyle=tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
-if(wxKind==='rain'||wxKind==='storm'){
+const plane=planeAt();
+if(plane==='main'&&tint){ctx.globalAlpha=alpha;ctx.fillStyle=tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
+if(plane==='main'&&(wxKind==='rain'||wxKind==='storm')){
 ctx.strokeStyle='rgba(180,220,255,'+(.55*alpha)+')';ctx.lineWidth=1.6;ctx.lineCap='round';
 const slant=wxKind==='storm'?9:5;
 {const dn=PERF.level>=2?45:PERF.level===1?75:drops.length;ctx.beginPath();
 for(let di=0;di<dn;di++){const d=drops[di];const yy=((d.y+t*.85*d.s)%1)*H,xx=((d.x+t*.03)%1)*W;
 ctx.moveTo(xx,yy);ctx.lineTo(xx-slant,yy+15*d.s);}ctx.stroke();}}
-else if(wxKind==='snow'){
+else if(plane==='main'&&wxKind==='snow'){
 ctx.fillStyle='rgba(255,255,255,'+(.9*alpha)+')';
 {const dn=PERF.level>=2?45:PERF.level===1?75:drops.length;ctx.beginPath();
 for(let di=0;di<dn;di++){const d=drops[di];const yy=((d.y+t*.14*d.s)%1)*H;
 const xx=(((d.x+Math.sin(t*1.4+d.ph)*.012)%1)+1)%1*W;
 ctx.moveTo(xx+1.6+d.s*1.8,yy);ctx.arc(xx,yy,1.6+d.s*1.8,0,6.283);}ctx.fill();}}
-else if(wxKind==='sand'){
+else if(plane==='main'&&wxKind==='sand'){
 ctx.strokeStyle='rgba(232,196,120,'+(.5*alpha)+')';ctx.lineWidth=2;ctx.lineCap='round';
 {const dn=PERF.level>=2?45:PERF.level===1?75:drops.length;ctx.beginPath();
 for(let di=0;di<dn;di++){const d=drops[di];const xx=((d.x+t*.55*d.s)%1)*W,yy=((d.y+Math.sin(t*3+d.ph)*.01)%1)*H;
 ctx.moveTo(xx,yy);ctx.lineTo(xx+26*d.s,yy-3);}ctx.stroke();}}
-else if(wxKind==='fog'){
+else if(plane==='main'&&wxKind==='fog'){
 const fogA=.085*alpha*(1-dayInfo().dark*.55);
 for(let i=0;i<6;i++){const yy=H*(.14+i*.15)+Math.sin(t*.4+i*2)*12;
 const xx=((t*.018*(i%2?1:-1)+i*.23)%1.3)*W-W*.15;
 softEllipse(xx,yy,W*.20,H*.075,'225,235,228',fogA);}}
-else if(wxKind==='cloudy'){
+else if(plane==='main'&&wxKind==='cloudy'){
 for(let i=0;i<5;i++){const xx=(((t*.012+i*.27)%1.3)-.15)*W,yy=H*(.06+i*.05);
 softEllipse(xx,yy,W*.13,H*.045,'235,240,245',.10*alpha*(1-dayInfo().dark*.6));
 softEllipse(xx+W*.07,yy+H*.02,W*.09,H*.038,'235,240,245',.08*alpha*(1-dayInfo().dark*.6));}}
-else if(wxKind==='sunny'&&dayInfo().dark<.3){
+else if(plane==='main'&&wxKind==='sunny'&&dayInfo().dark<.3){
 const g=ctx.createRadialGradient(W*.86,H*.08,10,W*.86,H*.08,W*.5);
 g.addColorStop(0,'rgba(255,240,180,'+(.30*alpha)+')');g.addColorStop(1,'rgba(255,240,180,0)');
 ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+if(plane==='dungeon'&&PERF.level<2){ /* cave drips, no weather underground */
+ctx.strokeStyle='rgba(170,220,245,.5)';ctx.lineWidth=1.6;ctx.beginPath();
+for(let di=0;di<14;di++){const d=drops[di];const yy=((d.y+t*.55*d.s)%1)*H,xx=d.x*W;
+ctx.moveTo(xx,yy);ctx.lineTo(xx,yy+9*d.s);}ctx.stroke();}
 /* lightning warning + flash */
 if(boltWarn){const cx=isoX(boltWarn.x,boltWarn.y);
 const cy=isoY(boltWarn.x,boltWarn.y,getH(Math.floor(boltWarn.x),Math.floor(boltWarn.y)));
@@ -9592,7 +9618,7 @@ ctx.strokeStyle='rgba(255,226,122,.9)';ctx.lineWidth=2.5;
 ctx.beginPath();ctx.ellipse(cx,cy,TS*1.35*(1-p),TS*.58*(1-p),0,0,6.283);ctx.stroke();
 ctx.font='700 '+Math.round(TS*.55)+'px serif';ctx.textAlign='center';
 ctx.fillText('⚡',cx,cy-TS*.5);}
-if(boltFlash>0){ctx.fillStyle='rgba(240,248,255,'+(boltFlash*1.6)+')';ctx.fillRect(0,0,W,H);}
+if(plane==='main'&&boltFlash>0){ctx.fillStyle='rgba(240,248,255,'+(boltFlash*1.6)+')';ctx.fillRect(0,0,W,H);}
 ctx.restore();};
 /* ---------- mobile quick-switch bar ---------- */
 const qb=document.createElement('div');qb.id='quickBar';
@@ -11338,7 +11364,7 @@ window.addEventListener('keydown',e=>{
 
 /* ===== 神话天界版: quality tiers / weather+ / boss arenas / realms / mythic names / clean UI ===== */
 const WXS=()=>window.__wxState?window.__wxState():{kind:'sunny',prev:'sunny',blend:1,bolt:0};
-const MYTH_VER=['神 话 天 界 版','MYTHIC REALMS EDITION'];
+const MYTH_VER=['神 话 发 布 版','MYTHIC RELEASE EDITION'];
 try{const tv=$('titleVer');if(tv)tv.textContent=MYTH_VER[LANG==='en'?1:0];}catch(e){}
 /* ---- mythic renames (keys unchanged: old saves keep every item) ---- */
 const MYTH_NAMES={boss:'撼地者·泰坦蛮王',bossFlame:'焚天者·熔火虫母',bossFrost:'永冻者·极寒巫妖',bossOmen:'瘟疫君王·厄兆法皇',bossMine:'深渊之主·噬矿魔君',bossNightmare:'神之内魇·梦魇之源'};
@@ -11347,7 +11373,7 @@ const MYTH_ITEMS={magicStone:'星核魔法石',infIngot:'无尽神锭',diamond:'
 for(const e of INV_NAMES)if(MYTH_ITEMS[e[0]])e[1]=MYTH_ITEMS[e[0]];
 INV_NAMES.push(['soulCrystal','冥界魂晶'],['starlight','天界星辉'],['angelFeather','天使之羽'],['soulShard','亡魂碎片']);
 Object.assign(ITEM_ICONS,{soulCrystal:'🔮',starlight:'⭐',angelFeather:'🪶',soulShard:'👻'});
-try{Object.assign(I18N_DICT,{'撼地者·泰坦蛮王':'Earthshaker, Titan Barbarian King','焚天者·熔火虫母':'Skyburner, Molten Broodmother','永冻者·极寒巫妖':'Eternal Frost Lich','瘟疫君王·厄兆法皇':'Plague Sovereign, Omen Archmage','深渊之主·噬矿魔君':'Lord of the Abyss, Ore-Devourer','神之内魇·梦魇之源':'Nightmare Within the God, Source of Nightmares','星核魔法石':'Starcore Magic Stone','无尽神锭':'Endless Divine Ingot','苍穹钻石':'Firmament Diamond','龙纹钢':'Dragonsteel','焚天核心':'Skyburn Core','泰坦之心':'Titan Heart','永冻核心':'Eternal Frost Core','瘟疫核心':'Plague Core','大地母神核心':'Earthmother Core','深渊之心':'Heart of the Abyss','星辉水晶':'Starlight Crystal','无尽神格碎片':'Divine Endless Shard','讨伐神谕图':'Hunt Oracle Map','冥界魂晶':'Nether Soul Crystal','天界星辉':'Heaven Starlight','天使之羽':'Angel Feather','亡魂碎片':'Wraith Shard','神 话 天 界 版':'MYTHIC REALMS EDITION'});}catch(e){}
+try{Object.assign(I18N_DICT,{'撼地者·泰坦蛮王':'Earthshaker, Titan Barbarian King','焚天者·熔火虫母':'Skyburner, Molten Broodmother','永冻者·极寒巫妖':'Eternal Frost Lich','瘟疫君王·厄兆法皇':'Plague Sovereign, Omen Archmage','深渊之主·噬矿魔君':'Lord of the Abyss, Ore-Devourer','神之内魇·梦魇之源':'Nightmare Within the God, Source of Nightmares','星核魔法石':'Starcore Magic Stone','无尽神锭':'Endless Divine Ingot','苍穹钻石':'Firmament Diamond','龙纹钢':'Dragonsteel','焚天核心':'Skyburn Core','泰坦之心':'Titan Heart','永冻核心':'Eternal Frost Core','瘟疫核心':'Plague Core','大地母神核心':'Earthmother Core','深渊之心':'Heart of the Abyss','星辉水晶':'Starlight Crystal','无尽神格碎片':'Divine Endless Shard','讨伐神谕图':'Hunt Oracle Map','冥界魂晶':'Nether Soul Crystal','天界星辉':'Heaven Starlight','天使之羽':'Angel Feather','亡魂碎片':'Wraith Shard','神 话 发 布 版':'MYTHIC RELEASE EDITION'});}catch(e){}
 /* ---- quality tiers: 极速2 / 流畅1 / 精美0 / 极致-1, manual = ceiling, auto-drop keeps fps ---- */
 const QUALITY={turbo:{lv:2,zh:'⚡极速',en:'⚡Turbo'},smooth:{lv:1,zh:'🍃流畅',en:'🍃Smooth'},pretty:{lv:0,zh:'✨精美',en:'✨Pretty'},ultra:{lv:-1,zh:'🌟极致',en:'🌟Ultra'},auto:{lv:null,zh:'🤖自动',en:'🤖Auto'}};
 if(!QUALITY[SET.quality])SET.quality='auto';
@@ -11387,29 +11413,26 @@ getH=function(x,y){const r=realmAt(x,y);if(!r)return _getH0(x,y);
 objAt=function(x,y){if(realmAt(x,y))return 0;return _objAt0(x,y);};
 let portalCd=0,realmSpawnT=0,mythT=0;
 function realmTeleport(kind){
-  const m=ensureMyth();portalCd=3;
+  const m=ensureMyth();portalCd=1.2;
   if(kind==='return'){S.px=m.returnX!==undefined?m.returnX:S.sx;S.py=m.returnY!==undefined?m.returnY:S.sy;
     dgFade('🌤️ '+L('回到荒野','Back to the Wilds'));}
-  else{m.returnX=S.px;m.returnY=S.py;const R=REALM[kind];
+  else{if(planeAt()==='main'){m.returnX=S.px;m.returnY=S.py;}const R=REALM[kind];
     S.px=R.x+64.5;S.py=R.y+69.5;dgFade(L(REALM[kind].zh,REALM[kind].en));
     toast(kind==='heaven'?L('☁️ 天界:云端浮岛,天使守卫巡逻,采集天界星辉','☁️ Heaven: floating isles, angel guards, gather starlight')
       :L('💀 冥界:冥河与亡灵,审判庭在中央,采集冥界魂晶','💀 Nether: river of souls and wraiths, gather soul crystals'));}
   S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;realmSpawnT=0;
-  warmSync(S.px,S.py);SFX.door();vibrate(50);updateHud();save();
+  warmSync(S.px,S.py);teleportReady();SFX.door();vibrate(50);updateHud();save();try{planeChip();}catch(e){}
 }
 function mythTick(dt){
   portalCd=Math.max(0,portalCd-dt);mythT+=dt;
   if(!running||S.hp<=0)return;
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
-  if(portalCd<=0){
-    if(here){const R=REALM[here];
-      if(Math.hypot(S.px-(R.x+64.5),S.py-(R.y+64.5))<1.1)realmTeleport('return');}
-    else if(!dgLoc(Math.floor(S.px),Math.floor(S.py))){
-      if(heavenUnlocked()){const p=portalPos('heaven');
-        if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<1.1)realmTeleport('heaven');}
-      if(netherUnlocked()){const p=portalPos('nether');
-        if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<1.1)realmTeleport('nether');}
-    }
+  /* portals need an explicit F/tap interact: walking or attacking near
+     one must never teleport the player */
+  if(portalCd<=0&&nearPortal()){
+    mythTick._portalHintT=(mythTick._portalHintT||0)-dt;
+    if(mythTick._portalHintT<=0){mythTick._portalHintT=6;
+      toast('🌀 传送门:按 F / 点按互动进入');}
   }
   /* realm guards + gather nodes */
   if(here){
@@ -11461,6 +11484,16 @@ const _update0=update;
 update=function(dt){_update0(dt);try{mythTick(dt);}catch(e){window.__mythErr=String(e&&e.stack||e);}};
 /* ---- overlay drawing: portals, arenas, weather+, realm decor, ultra post ---- */
 const ARENA={bossFlame:{zh:'🔥 火山祭坛',c:'255,110,40'},boss:{zh:'⛰️ 高山之巅',c:'220,180,110'},bossFrost:{zh:'❄️ 冰封王座',c:'140,220,255'},bossOmen:{zh:'☠️ 沼泽法阵',c:'170,110,255'},bossMine:{zh:'⛏️ 深渊矿坑',c:'90,200,240'},bossNightmare:{zh:'🌑 梦魇空间',c:'200,90,255'}};
+let _mythGlow=null;
+function mythGlow(){
+  if(_mythGlow)return _mythGlow;
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,4,64,64,64);
+  gr.addColorStop(0,'rgba(255,244,200,.9)');gr.addColorStop(.45,'rgba(255,230,160,.35)');gr.addColorStop(1,'rgba(255,230,160,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  _mythGlow=c;return c;
+}
 const _renderMyth=render;
 render=function(t){
   _renderMyth(t);
@@ -11473,7 +11506,7 @@ render=function(t){
   const drawPortal=(x,y,col,label)=>{
     const cx=ix(x+.5,y+.5),cy=iy(x+.5,y+.5,getH(x,y));
     if(cx<-80||cx>W+80||cy<-120||cy>H+80)return;
-    ctx.globalAlpha=.8;ctx.drawImage(glowSprite(),cx-TS*1.6,cy-TS*2.6,TS*3.2,TS*3.2);ctx.globalAlpha=1;
+    ctx.globalAlpha=.8;ctx.drawImage(mythGlow(),cx-TS*1.6,cy-TS*2.6,TS*3.2,TS*3.2);ctx.globalAlpha=1;
     ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=4;
     ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.62,TS*1.05,0,0,6.283);ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
@@ -11503,6 +11536,112 @@ render=function(t){
     if(heavenUnlocked()){const p=portalPos('heaven');drawPortal(p.x,p.y,'255,220,130',L('☁️ 天界','☁️ Heaven'));}
     if(netherUnlocked()){const p=portalPos('nether');drawPortal(p.x,p.y,'170,120,255',L('💀 冥界','💀 Nether'));}
   }
+  /* ---- mythic plane decor: heaven / nether / dungeon ---- */
+  const decorN=PERF.level>=2?10:PERF.level===1?18:30;
+  if(here==='heaven'){
+    const R=REALM.heaven,cx0=ix(R.x+64.5,R.y+64.5),cy0=iy(R.x+64.5,R.y+64.5,2);
+    /* rainbow bridge to the north */
+    const rbCols=['255,110,110','255,180,90','255,235,130','140,235,160','120,200,255','190,150,255'];
+    ctx.lineWidth=TS*.3;
+    rbCols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+',.35)';ctx.beginPath();
+      ctx.arc(cx0,cy0-TS*2,TS*(7-i*.32),Math.PI*1.12,Math.PI*1.88);ctx.stroke();});
+    /* holy light pillars at the temple */
+    for(const dx of[-9,-5,5,9]){
+      const px=ix(R.x+64.5+dx,R.y+56.5),py=iy(R.x+64.5+dx,R.y+56.5,2);
+      if(px<-60||px>W+60)continue;
+      const g=ctx.createLinearGradient(0,py-TS*9,0,py);
+      g.addColorStop(0,'rgba(255,240,180,0)');g.addColorStop(1,'rgba(255,240,180,'+(.20+.07*Math.sin(t*1.7+dx))+')');
+      ctx.fillStyle=g;ctx.fillRect(px-TS*.55,py-TS*9,TS*1.1,TS*9);
+      ctx.fillStyle='rgba(250,246,235,.92)';ctx.fillRect(px-TS*.16,py-TS*3.4,TS*.32,TS*3.4);
+      ctx.fillStyle='rgba(232,201,120,.95)';ctx.fillRect(px-TS*.3,py-TS*3.7,TS*.6,TS*.3);ctx.fillRect(px-TS*.3,py-TS*.3,TS*.6,TS*.3);
+    }
+    /* holy spring */
+    const sxp=ix(R.x+56.5,R.y+72.5),syp=iy(R.x+56.5,R.y+72.5,1);
+    ctx.globalAlpha=.75;ctx.drawImage(mythGlow(),sxp-TS*2.4,syp-TS*2.4,TS*4.8,TS*4.8);ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(160,225,255,.75)';ctx.beginPath();ctx.ellipse(sxp,syp,TS*1.7,TS*.8,0,0,6.283);ctx.fill();
+    ctx.font=Math.round(TS*.55)+'px serif';ctx.textAlign='center';ctx.fillText('⛲',sxp,syp-TS*.5+Math.sin(t*2)*2);
+    /* drifting cloud sea */
+    ctx.fillStyle='rgba(255,255,255,.34)';
+    for(let i=0;i<decorN;i++){
+      const px=(((hash(i,31,seed)+t*.006*(1+i%3))%1.25)-.12)*W;
+      const py=H*(.62+.36*hash(i,37,seed))+Math.sin(t*.7+i)*5;
+      ctx.beginPath();ctx.ellipse(px,py,TS*(1.6+hash(i,41,seed)*2.2),TS*.55,0,0,6.283);ctx.fill();}
+    /* feather flowers */
+    for(let j=-9;j<=9;j++)for(let i=-9;i<=9;i++){
+      const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j;
+      if(hash(x,y,seed+9600)>.05)continue;
+      const px=ix(x+.5,y+.5),py=iy(x+.5,y+.5,getH(x,y));
+      ctx.font=Math.round(TS*.45)+'px serif';ctx.textAlign='center';
+      ctx.fillText('🪶',px,py-TS*.2+Math.sin(t*2+x)*2);}
+  }else if(here==='nether'){
+    const R=REALM.nether;
+    /* river of souls to the south + ferry dock */
+    const ry0=iy(R.x+64.5,R.y+84.5,0);
+    if(ry0>-80&&ry0<H+80){
+      const g=ctx.createLinearGradient(0,ry0-TS*2,0,ry0+TS*3);
+      g.addColorStop(0,'rgba(70,140,220,0)');g.addColorStop(.5,'rgba(80,160,235,.4)');g.addColorStop(1,'rgba(70,140,220,0)');
+      ctx.fillStyle=g;ctx.fillRect(0,ry0-TS*2,W,TS*5);
+      ctx.strokeStyle='rgba(190,230,255,.5)';ctx.lineWidth=2;ctx.beginPath();
+      for(let i=0;i<decorN;i++){const px=((hash(i,43,seed)+t*.02)%1)*W,py=ry0+Math.sin(t*2+i)*TS*.5;
+        ctx.moveTo(px,py);ctx.lineTo(px+TS*.9,py);}ctx.stroke();
+      const dxp=ix(R.x+64.5,R.y+82.5),dyp=iy(R.x+64.5,R.y+82.5,0);
+      ctx.font=Math.round(TS*.8)+'px serif';ctx.textAlign='center';ctx.fillText('⛵',dxp,dyp+Math.sin(t*1.6)*3);
+      ctx.fillStyle='#fff';ctx.font='700 12px serif';ctx.fillText('冥河渡口',dxp,dyp-TS*1.1);
+    }
+    /* judgment hall columns + ghost fire */
+    for(const dx of[-9,-5,5,9]){
+      const px=ix(R.x+64.5+dx,R.y+54.5),py=iy(R.x+64.5+dx,R.y+54.5,1);
+      if(px<-60||px>W+60)continue;
+      ctx.fillStyle='rgba(52,44,70,.95)';ctx.fillRect(px-TS*.18,py-TS*3.6,TS*.36,TS*3.6);
+      ctx.fillStyle='rgba(150,120,220,.9)';ctx.fillRect(px-TS*.32,py-TS*3.9,TS*.64,TS*.3);
+      const fl=.6+.4*Math.sin(t*5+dx*2);
+      ctx.globalAlpha=.8*fl;ctx.drawImage(mythGlow(),px-TS*.9,py-TS*5,TS*1.8,TS*1.8);ctx.globalAlpha=1;
+      ctx.fillStyle='#bfe9ff';ctx.font='700 11px serif';ctx.textAlign='center';
+      ctx.fillText(L('冥灯','Nether Lantern'),px,py-TS*4.6+Math.sin(t*3+dx)*3);
+      ctx.fillStyle='rgba(140,220,255,.95)';ctx.beginPath();
+      ctx.arc(px,py-TS*4.1+Math.sin(t*3+dx)*3,TS*.14*fl+2,0,6.283);ctx.fill();
+    }
+    /* bone bridge arcs + spider lilies + drifting wisps */
+    ctx.strokeStyle='rgba(235,230,215,.8)';ctx.lineWidth=3;
+    for(let i=0;i<5;i++){const px=ix(R.x+58.5+i*3,R.y+80.5),py=iy(R.x+58.5+i*3,R.y+80.5,0);
+      ctx.beginPath();ctx.arc(px,py,TS*.8,Math.PI,0);ctx.stroke();}
+    for(let j=-9;j<=9;j++)for(let i=-9;i<=9;i++){
+      const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j;
+      if(hash(x,y,seed+9700)>.07)continue;
+      const px=ix(x+.5,y+.5),py=iy(x+.5,y+.5,getH(x,y));
+      ctx.font=Math.round(TS*.42)+'px serif';ctx.textAlign='center';
+      ctx.fillText('🌺',px,py-TS*.15+Math.sin(t*1.8+x+y)*2);}
+    for(let i=0;i<decorN;i++){
+      const px=((hash(i,47,seed)+t*.008*(1+i%2))%1)*W;
+      const py=H*hash(i,53,seed)+Math.sin(t*1.3+i*2)*14;
+      ctx.globalAlpha=.5;ctx.drawImage(mythGlow(),px-TS*.7,py-TS*.7,TS*1.4,TS*1.4);ctx.globalAlpha=1;
+      ctx.font=Math.round(TS*.5)+'px serif';ctx.textAlign='center';ctx.fillText('👻',px,py);}
+  }else if(dgLoc(Math.floor(S.px),Math.floor(S.py))){
+    /* crystal cavern: glowing crystals, mushrooms, fireflies, falls */
+    for(let j=-10;j<=10;j++)for(let i=-10;i<=10;i++){
+      const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j,h=hash(x,y,seed+9800);
+      if(h>.09)continue;
+      const px=ix(x+.5,y+.5),py=iy(x+.5,y+.5,getH(x,y));
+      if(px<-40||px>W+40||py<-60||py>H+40)continue;
+      const fl=.65+.35*Math.sin(t*2.4+x*1.7+y);
+      ctx.globalAlpha=.65*fl;ctx.drawImage(mythGlow(),px-TS*1.1,py-TS*2,TS*2.2,TS*2.2);ctx.globalAlpha=1;
+      ctx.font=Math.round(TS*.6)+'px serif';ctx.textAlign='center';
+      ctx.fillText(h<.035?'💎':h<.065?'🍄':'🏛️',px,py-TS*.25);
+    }
+    ctx.fillStyle='rgba(200,255,170,.9)';
+    for(let i=0;i<decorN;i++){
+      const px=((hash(i,59,seed)+t*.01*(1+i%3))%1)*W;
+      const py=H*hash(i,61,seed)+Math.sin(t*2.2+i*3)*12;
+      ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t*1.8+i));
+      ctx.beginPath();ctx.arc(px,py,2.2,0,6.283);ctx.fill();}
+    ctx.globalAlpha=1;
+    /* waterfall streaks */
+    ctx.strokeStyle='rgba(170,225,255,.4)';ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<Math.min(8,decorN);i++){
+      const px=W*hash(i,67,seed),py=((hash(i,71,seed)+t*.14)%1)*H;
+      ctx.moveTo(px,py);ctx.lineTo(px,py+TS*1.5);}
+    ctx.stroke();
+  }
   /* boss arena ring + pillars + name */
   const boss=slimes.find(e=>isBoss(e)&&e.aggro&&e.hp>0);
   if(boss&&ARENA[boss.kind]){
@@ -11516,25 +11655,26 @@ render=function(t){
       const py=iy(boss.hx+Math.cos(a)*15,boss.hy+Math.sin(a)*15,getH(Math.floor(boss.hx+Math.cos(a)*15),Math.floor(boss.hy+Math.sin(a)*15)));
       ctx.fillStyle='rgba('+A.c+',.9)';
       ctx.beginPath();ctx.moveTo(px,py-TS*1.7);ctx.lineTo(px+TS*.22,py);ctx.lineTo(px-TS*.22,py);ctx.closePath();ctx.fill();
-      ctx.globalAlpha=.55;ctx.drawImage(glowSprite(),px-TS*.8,py-TS*2.3,TS*1.6,TS*1.6);ctx.globalAlpha=1;}
+      ctx.globalAlpha=.55;ctx.drawImage(mythGlow(),px-TS*.8,py-TS*2.3,TS*1.6,TS*1.6);ctx.globalAlpha=1;}
     ctx.font='700 '+Math.round(TS*.5)+'px serif';ctx.textAlign='center';
     ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=7;
     ctx.fillText(A.zh+' · '+(BOSS_DEFS[boss.kind]?BOSS_DEFS[boss.kind].name:''),W/2,86);ctx.shadowBlur=0;
   }
-  /* weather+: rainbow, cloud shadows, rain splashes, snow blanket, sand veil, bolt */
+  /* weather+: main plane only (realms/dungeon have their own ambience) */
+  const mainPlane=!here&&!dgLoc(Math.floor(S.px),Math.floor(S.py));
   if(mythTick._rb>0&&(WXS().kind!=='sunny'||dayInfo().dark>=.35))mythTick._rb=0;
-  if(mythTick._rb>0&&PERF.level<2){
+  if(mainPlane&&mythTick._rb>0&&PERF.level<2){
     const cols=['255,90,90','255,170,80','255,230,110','130,230,140','110,190,255','180,140,255'];
     ctx.lineWidth=TS*.34;
     cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+','+(.22*Math.min(1,mythTick._rb/4))+')';
       ctx.beginPath();ctx.arc(W/2,H*1.02,W*.62-i*TS*.36,Math.PI*1.08,Math.PI*1.92);ctx.stroke();});}
-  if((WXS().kind==='sunny'||WXS().kind==='cloudy')&&dayInfo().dark<.4&&PERF.level<1){
+  if(mainPlane&&(WXS().kind==='sunny'||WXS().kind==='cloudy')&&dayInfo().dark<.4&&PERF.level<1){
     for(let i=0;i<4;i++){const cx=(((t*.008*(i+1)+i*.31)%1.4)-.2)*W,cy=H*(.18+i*.2);
       ctx.save();ctx.translate(cx,cy);ctx.scale(1,(H*.11)/(W*.22));
       const g=ctx.createRadialGradient(0,0,W*.02,0,0,W*.22);
       g.addColorStop(0,'rgba(30,45,60,.15)');g.addColorStop(.65,'rgba(30,45,60,.07)');g.addColorStop(1,'rgba(30,45,60,0)');
       ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,W*.22,0,6.283);ctx.fill();ctx.restore();}}
-  if((WXS().kind==='rain'||WXS().kind==='storm')&&PERF.level<2){
+  if(mainPlane&&(WXS().kind==='rain'||WXS().kind==='storm')&&PERF.level<2){
     ctx.strokeStyle='rgba(200,235,255,.55)';ctx.lineWidth=1.4;
     const n=PERF.level===1?22:44;ctx.beginPath();
     for(let i=0;i<n;i++){const gx=Math.floor(S.px)+((hash(i,Math.floor(t*2),seed)*17)|0)-8;
@@ -11543,13 +11683,13 @@ render=function(t){
       const p=(t*2.4+hash(i,3,seed))%1;
       ctx.moveTo(cx+TS*.3*p,cy);ctx.ellipse(cx,cy,TS*.3*p,TS*.13*p,0,0,6.283);}
     ctx.stroke();}
-  if(mythTick._snow>.03&&PERF.level<2&&!here){
+  if(mainPlane&&mythTick._snow>.03&&PERF.level<2){
     ctx.fillStyle='rgba(245,250,255,'+(.20*mythTick._snow)+')';ctx.fillRect(0,0,W,H);}
-  if(WXS().kind==='sand'&&PERF.level<2){
+  if(mainPlane&&WXS().kind==='sand'&&PERF.level<2){
     const g=ctx.createLinearGradient(0,0,W,0);
     g.addColorStop(0,'rgba(220,170,90,0)');g.addColorStop(.5,'rgba(220,170,90,.20)');g.addColorStop(1,'rgba(220,170,90,0)');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
-  if(WXS().bolt>.18){
+  if(mainPlane&&WXS().bolt>.18){
     ctx.strokeStyle='rgba(255,255,230,'+Math.min(1,WXS().bolt)+')';ctx.lineWidth=3;
     let bx=W*(.25+hash(Math.floor(t*7),1,seed)*.5),by=0;ctx.beginPath();ctx.moveTo(bx,by);
     while(by<H*.62){by+=H*.09;bx+=(hash(Math.floor(by),2,seed)-.5)*46;ctx.lineTo(bx,by);}
@@ -11564,9 +11704,77 @@ render=function(t){
       ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);}}
   ctx.restore();
 };
+function nearPortal(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(here){const R=REALM[here];
+    return Math.hypot(S.px-(R.x+64.5),S.py-(R.y+64.5))<2.2?'return':null;}
+  if(dgLoc(Math.floor(S.px),Math.floor(S.py)))return null;
+  if(heavenUnlocked()){const p=portalPos('heaven');
+    if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<2.2)return 'heaven';}
+  if(netherUnlocked()){const p=portalPos('nether');
+    if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<2.2)return 'nether';}
+  return null;
+}
+const _interactNearest0=interactNearest;
+interactNearest=function(){
+  const pk=nearPortal();
+  if(pk){realmTeleport(pk);return true;}
+  return _interactNearest0();
+};
+/* weather chip shows the current plane's own ambience */
+function planeChip(){
+  const plane=planeAt();if(plane==='main')return;
+  const bt=$('bossTrack');if(bt)bt.hidden=true;
+  const el=$('wxChip');if(!el)return;
+  el.textContent=plane==='heaven'?L('☁️ 天界 · 圣光晴空','☁️ Heaven · Holy Light'):
+    plane==='nether'?L('💀 冥界 · 阴雾','💀 Nether · Gloom Fog'):
+    L('⛏️ 地下城 · 无天气','⛏️ Dungeon · No Weather');
+}
+setInterval(planeChip,250);
+const _updateHudPlane=updateHud;
+updateHud=function(){_updateHudPlane();planeChip();};
 /* big-map portal markers */
 const _drawBigMap0=drawBigMap;
-drawBigMap=function(){_drawBigMap0();
+drawBigMap=function(){
+  const plane=planeAt();
+  if(plane!=='main'){
+    /* independent plane map: only this plane's tiles, portal and player */
+    try{
+      const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!mapOpen)return;
+      const w=wrap.clientWidth,h=wrap.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+      if(cv2.width!==Math.round(w*dpr)||cv2.height!==Math.round(h*dpr)){cv2.width=Math.round(w*dpr);cv2.height=Math.round(h*dpr);}
+      const c=cv2.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+      c.fillStyle=plane==='heaven'?'#20304a':plane==='nether'?'#1c1428':'#0c0f14';c.fillRect(0,0,w,h);
+      const sc=Math.max(2,mapScale),toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
+      const x0=Math.floor(mapCx-w/2/sc)-1,x1=Math.ceil(mapCx+w/2/sc)+1;
+      const y0=Math.floor(mapCy-h/2/sc)-1,y1=Math.ceil(mapCy+h/2/sc)+1;
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        if(planeAt()!==plane)break;
+        const b=getB(x,y),col=MAP_COL[b]||[60,60,60];
+        c.fillStyle='rgb('+col[0]+','+col[1]+','+col[2]+')';
+        c.fillRect(toX(x),toY(y),sc+1,sc+1);
+      }
+      const title=$('bigMapTitle');
+      if(title)title.textContent=plane==='heaven'?'☁️ 天界地图':plane==='nether'?'💀 冥界地图':'⛏️ 地下城 · 第'+dgFloorNow()+'层';
+      if(plane==='heaven'||plane==='nether'){
+        const R=REALM[plane];
+        c.font='19px sans-serif';c.textAlign='center';
+        c.fillText('🌀',toX(R.x+64.5),toY(R.y+64.5));
+        c.fillStyle='#fff';c.font='700 11px sans-serif';
+        c.fillText('返回荒野传送门',toX(R.x+64.5),toY(R.y+64.5)+22);
+      }
+      c.fillStyle='#fff';c.strokeStyle='#2f62c9';c.lineWidth=2;
+      c.beginPath();c.arc(toX(S.px),toY(S.py),6,0,6.283);c.fill();c.stroke();
+      c.fillStyle='#fff';c.font='700 11px sans-serif';c.textAlign='center';
+      const lx=plane==='dungeon'?Math.floor(S.px):Math.floor(S.px-REALM[plane].x);
+      const ly=plane==='dungeon'?Math.floor(S.py):Math.floor(S.py-REALM[plane].y);
+      c.fillText('你 '+lx+','+ly,toX(S.px),toY(S.py)+20);
+      const info=$('bigMapInfo');
+      if(info)info.textContent='独立位面地图 · 追踪箭头只在主世界有效';
+    }catch(e){}
+    return;
+  }
+  _drawBigMap0();
   try{const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
     const wrap=$('bigMap'),w=wrap.clientWidth,h=wrap.clientHeight;
     const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -11636,12 +11844,15 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
   const grantCat=cat=>{let n=0;for(const [k] of INV_NAMES)if(itemCat(k)===cat){S.inv[k]=999;n++;}
     updateHud();save();toast('🧪 已发放'+n+'种物品 ×999');};
   const maxClass=c=>{
-    ensureClass();ensureAttrs();
+    ensureClass();
     for(const k of['warrior','archer','mage','tri']){S.prog[k].lv=20;meta.maxLv[k]=20;}
     meta.tri=true;saveMeta();
     if(S.mage)S.mage.lv=20;
     S.cls=c;S.skillGroup=c==='tri'?'warrior':c;
-    const at=ensureAttrs();for(const k of ATTR_KEYS)at.alloc[k]=ATTR_CAP;at.points=999;at.grantedLv=20;
+    if(!S.attrs||typeof S.attrs!=='object')S.attrs={points:0,alloc:{},grantedLv:1};
+    if(!S.attrs.alloc)S.attrs.alloc={};
+    for(const k of['endurance','strength','manaAttr','defense','vitality','critDmg','critRate','agility','focus'])S.attrs.alloc[k]=30;
+    S.attrs.points=999;S.attrs.grantedLv=20;
     S.hp=maxHp();S.mana=maxMana();updateHud();renderSkills();save();
     toast('🧪 '+CLASS_DEFS[c].name+' Lv20 · 属性拉满 · 隐藏职业已解锁');
   };
