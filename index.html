@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['有 限 位 面 版','FINITE REALMS EDITION'];
+const CHAR_VER=['石 英 宫 殿 版','QUARTZ PALACE EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -12859,13 +12859,13 @@ function courtStage(){
 }
 function throneUnlocked(){return courtStage()>=3;}
 /* relocate seraph to throne centre; add court + throne guardians */
-REALM_BOSS_HOME.bossSeraph={realm:'heaven',cx:0,cy:-52};
+REALM_BOSS_HOME.bossSeraph={realm:'heaven',cx:0,cy:-64};
 Object.assign(REALM_BOSS_HOME,{
   bossVirtue:{realm:'heaven',cx:0,cy:-38},
   bossPower:{realm:'heaven',cx:0,cy:-38},
   bossDominion:{realm:'heaven',cx:0,cy:-38},
-  bossThroneLeft:{realm:'heaven',cx:-9,cy:-52},
-  bossThroneRight:{realm:'heaven',cx:9,cy:-52}
+  bossThroneLeft:{realm:'heaven',cx:-9,cy:-64},
+  bossThroneRight:{realm:'heaven',cx:9,cy:-64}
 });
 Object.assign(BOSS_DEFS,{
   bossVirtue:{name:'能天使·维尔图',icon:'🪽',hp:480,dmg:28,speed:1.4,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#c9a13c,#ffe9a8,#ffffff)',drops:[['holyCore',1],['angelFeather',4],['starlight',6],['potionMana',2]],dropText:'☀️圣光核心 🪶×4 ⭐×6 · 天界庭第一阶段通过',warn:'⚠️ 天界庭第一阶段——能天使·维尔图降临!'},
@@ -12924,7 +12924,7 @@ const _collideH=collide;
 collide=function(x,y,r,ignoreWalls,who){
   if(who!=='monster'&&realmAt(Math.floor(x),Math.floor(y))==='heaven'&&!throneUnlocked()){
     const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
-    if(cy<-48.5&&Math.abs(cx)<14)return true;
+    if(cy<-58.5&&Math.abs(cx)<14)return true;
   }
   return _collideH(x,y,r,ignoreWalls,who);
 };
@@ -12934,16 +12934,16 @@ getB=function(x,y){
   if(realmAt(x,y)==='heaven'){
     const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
     if(Math.hypot(cx,cy+38)<13)return 6;                 /* Heaven Court */
-    if(Math.hypot(cx,cy+52)<11.5)return 6;               /* Holy Throne */
-    if(Math.abs(cx)<=2&&cy>=-52&&cy<=-38)return 6;      /* holy stair */
+    if(Math.hypot(cx,cy+64)<11.5)return 6;               /* Holy Throne */
+    if(Math.abs(cx)<=2&&cy>=-64&&cy<=-38)return 6;      /* holy stair */
   }
   return _getBH(x,y);
 };
 getH=function(x,y){
   if(realmAt(x,y)==='heaven'){
     const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
-    if(Math.abs(cx)<=2&&cy>=-52&&cy<=-38)return cy<-47?3:2; /* holy stair */
-    if(Math.hypot(cx,cy+52)<9)return 3;                  /* throne upper layer */
+    if(Math.abs(cx)<=2&&cy>=-64&&cy<=-38)return cy<-56?3:2; /* holy stair */
+    if(Math.hypot(cx,cy+64)<9)return 3;                  /* throne upper layer */
     if(Math.hypot(cx,cy+38)<11)return 2;                 /* court layer */
   }
   return _getHH(x,y);
@@ -13020,17 +13020,7 @@ render=function(t){
   const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
   const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
   ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
-  /* floating-island drop shadows on cloud sea (sampled, soft, perf-tiered) */
-  const stepN=PERF.level>=2?5:PERF.level===1?4:3;
-  ctx.fillStyle='rgba(60,80,120,.13)';
-  for(let j=-14;j<=14;j+=stepN)for(let i=-14;i<=14;i+=stepN){
-    const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j;
-    if(realmAt(x,y)!=='heaven')continue;
-    const h=getH(x,y);if(h<2||getB(x,y)<2)continue;
-    const sx=ix(x+.5,y+.5)+TS*.55,sy=iy(x+.5,y+.5,0)+TS*.5;
-    if(sx<-TS*2||sx>W+TS*2||sy<-TS||sy>H+TS)continue;
-    ctx.beginPath();ctx.ellipse(sx,sy,TS*1.15,TS*.5,0,0,6.283);ctx.fill();
-  }
+  /* (island drop-shadow sampling removed: caused shadow spots) */
   /* drifting cloud shadows */
   const clouds=PERF.level>=2?3:6;
   for(let i=0;i<clouds;i++){
@@ -13067,7 +13057,7 @@ render=function(t){
   }
   /* court / throne labels + lock state */
   const marks=[[0,-38,'🏛️ 天界庭 '+Math.min(3,courtStage())+'/3'],
-    [0,-52,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座(通关天界庭开放)']];
+    [0,-64,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座(通关天界庭开放)']];
   for(const[cx,cy,label]of marks){
     const x=R.x+64+cx,y=R.y+64+cy;
     if(Math.hypot(S.px-x,S.py-y)>40)continue;
@@ -13076,7 +13066,7 @@ render=function(t){
     ctx.font='700 '+Math.round(TS*.38)+'px serif';ctx.textAlign='center';
     ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=6;
     ctx.fillText(label,sx,sy-TS*1.7+Math.sin(t*2+cx)*2);ctx.shadowBlur=0;
-    if(cy===-52&&!throneUnlocked()){
+    if(cy===-64&&!throneUnlocked()){
       ctx.strokeStyle='rgba(255,220,130,.65)';ctx.lineWidth=3;
       ctx.beginPath();ctx.ellipse(sx,sy-TS*.4,TS*2.2,TS*1.05,0,0,6.283);ctx.stroke();}
   }
@@ -13100,7 +13090,7 @@ drawBigMap=function(){
       c.fillStyle='#fff';c.font='700 12px serif';c.textAlign='center';
       c.fillText(label,px,py-12);};
     mark(0,-38,'🏛️ 天界庭 '+Math.min(3,courtStage())+'/3','#e8b93c');
-    mark(0,-52,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座','#c792ff');
+    mark(0,-64,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座','#c792ff');
     const info=$('bigMapInfo');
     if(info)info.textContent='天界庭三阶段:'+COURT_BOSSES.map((k,i)=>(courtStage()>i?'✅':'⬜')+BOSS_DEFS[k].name).join(' → ')
       +(throneUnlocked()?' · 神圣王座已开放':' · 通关后开放神圣王座');
@@ -13133,7 +13123,7 @@ window.__wilds.heaven2={COURT_BOSSES,THRONE_BOSSES,courtStage,throneUnlocked,ANG
 
 /* ================= 神·上帝 / 神圣天使位格 ================= */
 function angelRank(){return !!(S.myth&&S.myth.angelRank);}
-function godHome(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-52+0.5};}
+function godHome(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+0.5};}
 function ensureGod(){
   if(!(S.bossDown&&S.bossDown.bossSeraph))return null;
   let g=slimes.find(e=>e.kind==='god');
@@ -13495,7 +13485,7 @@ Object.assign(window.__wilds,{damageMonster,castSpell,useSkill});
 
 /* ================= 有限位面:浮岛/冥府边界 + 虚空坠落 + 十殿台阶 ================= */
 const REALM_BOUNDS={
-  heaven:{rx:76,ry:64,cy:-8,label:'☁️ 浮岛边缘 · 外面是虚空'},
+  heaven:{rx:76,ry:72,cy:-10,label:'☁️ 浮岛边缘 · 外面是虚空'},
   nether:{rx:92,ry:70,cy:-4,label:'💀 冥府边界 · 外面是虚空'}
 };
 function realmLocal(r,x,y){const R=REALM[r];return[x-(R.x+64),y-(R.y+64)];}
@@ -13615,6 +13605,188 @@ drawBigMap=function(){
   }catch(e){}
 };
 window.__wilds.finite={REALM_BOUNDS,voidFactor,realmLocal};
+
+/* ================= 石英系列 + 天界庭石英宫殿 + 王座模型 ================= */
+const QUARTZ_ITEMS=[['quartz','石英','💎'],['quartzBlock','石英块','⬜'],
+  ['quartzPillar','石英柱','🏛️'],['quartzStairs','石英阶梯','🪜'],['quartzBrick','石英砖','🧱']];
+for(const[k,name,icon]of QUARTZ_ITEMS){
+  if(!INV_NAMES.some(([kk])=>kk===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  if(S.inv&&S.inv[k]===undefined)S.inv[k]=0;
+}
+Object.assign(BLOCKS,{
+  quartzBlock:{name:'石英块',hp:36,top:'#f6f1e6',front:'#ddd2bc'},
+  quartzPillar:{name:'石英柱',hp:40,top:'#faf5ea',front:'#e2d6c0'},
+  quartzStairs:{name:'石英阶梯',hp:32,top:'#f2ead8',front:'#d8cbb2'},
+  quartzBrick:{name:'石英砖',hp:38,top:'#efe6d2',front:'#d2c2a4'}
+});
+for(const k of['quartzBlock','quartzPillar','quartzStairs','quartzBrick']){
+  PLACE_DEFS[k]={name:BLOCKS[k].name};
+  if(!PLACE_KINDS.includes(k))PLACE_KINDS.push(k);}
+if(!RECIPES.some(r=>r.id==='quartzBlock')){
+  RECIPES.push(
+   {id:'quartzBlock',cat:'🧱 新方块',give:['quartzBlock',1],name:'⬜ 石英块',cost:{quartz:4},desc:'洁白石英方块',req:'table'},
+   {id:'quartzPillar',cat:'🧱 新方块',give:['quartzPillar',2],name:'🏛️ 石英柱 ×2',cost:{quartzBlock:2},desc:'宫殿柱廊',req:'table'},
+   {id:'quartzStairs',cat:'🧱 新方块',give:['quartzStairs',4],name:'🪜 石英阶梯 ×4',cost:{quartzBlock:3},desc:'石英台阶',req:'table'},
+   {id:'quartzBrick',cat:'🧱 新方块',give:['quartzBrick',4],name:'🧱 石英砖 ×4',cost:{quartzBlock:4},desc:'石英砖墙',req:'table'});
+}
+/* quartz gather: heaven starlight nodes also yield quartz */
+const _killMonsterQ=killMonster;
+killMonster=function(e){
+  const kind=e&&e.kind;
+  const r=_killMonsterQ(e);
+  if(ANGEL_TIERS&&ANGEL_TIERS[kind]&&Math.random()<.35){
+    S.inv.quartz=(S.inv.quartz||0)+1;
+    floatText(e.x,e.y-1.1,'💎 石英+1','#f6f1e6');updateHud();
+  }
+  return r;
+};
+/* palace + throne rendering (overlay, roof translucent inside) */
+const _renderQ=render;
+render=function(t){
+  _renderQ(t);
+  try{
+    if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
+    const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM.heaven;
+    const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+    const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    const courtX=R.x+64,courtY=R.y+64-38;
+    const pcx=courtX-S.px,pcy=courtY-S.py;
+    if(Math.hypot(pcx,pcy)<34){
+      const inside=Math.hypot(pcx,pcy)<11;
+      const roofA=inside?.16:.92;
+      /* colonnade: quartz pillars around arena */
+      for(let i=0;i<12;i++){
+        const a=i/12*Math.PI*2;
+        const wx=courtX+Math.cos(a)*11.5,wy=courtY+Math.sin(a)*11.5;
+        const sx=ix(wx,wy),sy=iy(wx,wy,2);
+        if(sx<-60||sx>W+60||sy<-TS*6||sy>H+60)continue;
+        const front=Math.sin(a)>.25;
+        ctx.globalAlpha=front&&inside?.35:1;
+        ctx.fillStyle='#f6f1e6';
+        ctx.fillRect(sx-TS*.16,sy-TS*2.6,TS*.32,TS*2.6);
+        ctx.fillStyle='#ddd2bc';
+        ctx.fillRect(sx+TS*.04,sy-TS*2.6,TS*.12,TS*2.6);
+        ctx.fillStyle='#e8b93c';
+        ctx.fillRect(sx-TS*.24,sy-TS*2.78,TS*.48,TS*.18);
+        ctx.fillRect(sx-TS*.24,sy-TS*.18,TS*.48,TS*.18);
+        ctx.globalAlpha=1;
+      }
+      /* dome + pediment */
+      const cxp=ix(courtX,courtY),cyp=iy(courtX,courtY,2);
+      ctx.globalAlpha=roofA;
+      const dg=ctx.createLinearGradient(cxp,cyp-TS*5.4,cxp,cyp-TS*2.4);
+      dg.addColorStop(0,'#fffaf0');dg.addColorStop(.6,'#f0e4c8');dg.addColorStop(1,'#d8c49a');
+      ctx.fillStyle=dg;
+      ctx.beginPath();
+      ctx.ellipse(cxp,cyp-TS*2.7,TS*6.4,TS*2.5,0,Math.PI,6.283);
+      ctx.closePath();ctx.fill();
+      ctx.strokeStyle='rgba(232,185,60,.9)';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.ellipse(cxp,cyp-TS*2.7,TS*6.4,TS*2.5,0,Math.PI,6.283);ctx.stroke();
+      /* dome ribs + finial gem */
+      ctx.strokeStyle='rgba(200,170,110,.55)';ctx.lineWidth=1.6;
+      for(let i=-2;i<=2;i++){
+        ctx.beginPath();
+        ctx.ellipse(cxp+i*TS*2.2,cyp-TS*2.7,TS*1.1,TS*2.45,0,Math.PI,6.283);ctx.stroke();}
+      circ(cxp,cyp-TS*5.35,TS*.3,'#ffe9a8');
+      circ(cxp,cyp-TS*5.35,TS*.16,'#fffdf4');
+      ctx.globalAlpha=1;
+      /* great gate (south) */
+      const gx=ix(courtX,courtY+11.5),gy=iy(courtX,courtY+11.5,2);
+      if(gx>-80&&gx<W+80&&gy>-80&&gy<H+80){
+        ctx.globalAlpha=inside?.3:.95;
+        ctx.fillStyle='#efe6d2';
+        ctx.fillRect(gx-TS*1.5,gy-TS*3.1,TS*.42,TS*3.1);
+        ctx.fillRect(gx+TS*1.08,gy-TS*3.1,TS*.42,TS*3.1);
+        ctx.fillStyle='#e8b93c';
+        ctx.fillRect(gx-TS*1.7,gy-TS*3.45,TS*3.4,TS*.36);
+        ctx.beginPath();
+        ctx.moveTo(gx-TS*1.7,gy-TS*3.45);ctx.lineTo(gx,gy-TS*4.15);
+        ctx.lineTo(gx+TS*1.7,gy-TS*3.45);ctx.closePath();
+        ctx.fillStyle='#f6f1e6';ctx.fill();
+        circ(gx,gy-TS*3.62,TS*.2,'#c792ff');
+        ctx.globalAlpha=1;
+      }
+      if(inside){
+        ctx.font='700 '+Math.round(TS*.34)+'px serif';ctx.textAlign='center';
+        ctx.fillStyle='rgba(255,247,221,.92)';ctx.shadowColor='rgba(120,80,0,.8)';ctx.shadowBlur=5;
+        ctx.fillText('🏛️ 天界庭 · 石英宫殿',cxp,cyp-TS*5.9);ctx.shadowBlur=0;
+      }
+    }
+    /* throne model + light pillar + cloud sea */
+    const thX=R.x+64,thY=R.y+64-64;
+    if(Math.hypot(thX-S.px,thY-S.py)<36){
+      const sx=ix(thX,thY),sy=iy(thX,thY,3);
+      /* cloud sea ring */
+      for(let i=0;i<10;i++){
+        const a=i/10*Math.PI*2+t*.05;
+        const wx=thX+Math.cos(a)*10.5,wy=thY+Math.sin(a)*10.5;
+        const px=ix(wx,wy),py=iy(wx,wy,1.4)+Math.sin(t*1.3+i)*TS*.08;
+        const g=ctx.createRadialGradient(px,py,2,px,py,TS*1.7);
+        g.addColorStop(0,'rgba(255,252,244,.5)');g.addColorStop(1,'rgba(255,252,244,0)');
+        ctx.fillStyle=g;ctx.beginPath();
+        ctx.ellipse(px,py,TS*1.8,TS*.75,0,0,6.283);ctx.fill();
+      }
+      /* light pillar */
+      const lg=ctx.createLinearGradient(sx,sy-TS*7,sx,sy);
+      lg.addColorStop(0,'rgba(255,244,200,0)');
+      lg.addColorStop(.75,'rgba(255,240,180,.20)');
+      lg.addColorStop(1,'rgba(255,236,160,.34)');
+      ctx.fillStyle=lg;
+      ctx.beginPath();
+      ctx.moveTo(sx-TS*.55,sy);ctx.lineTo(sx-TS*1.15,sy-TS*7);
+      ctx.lineTo(sx+TS*1.15,sy-TS*7);ctx.lineTo(sx+TS*.55,sy);
+      ctx.closePath();ctx.fill();
+      /* high-back throne */
+      const bob=Math.sin(t*1.8)*TS*.04;
+      ctx.fillStyle='#f6f1e6';
+      ctx.beginPath();
+      ctx.moveTo(sx-TS*.85,sy+TS*.25+bob);
+      ctx.lineTo(sx-TS*.85,sy-TS*2.5+bob);
+      ctx.quadraticCurveTo(sx,sy-TS*3.6+bob,sx+TS*.85,sy-TS*2.5+bob);
+      ctx.lineTo(sx+TS*.85,sy+TS*.25+bob);
+      ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#e8b93c';ctx.lineWidth=3;ctx.stroke();
+      ctx.fillStyle='#efe0f8';
+      ctx.beginPath();
+      ctx.moveTo(sx-TS*.58,sy+TS*.1+bob);
+      ctx.lineTo(sx-TS*.58,sy-TS*2.2+bob);
+      ctx.quadraticCurveTo(sx,sy-TS*3.05+bob,sx+TS*.58,sy-TS*2.2+bob);
+      ctx.lineTo(sx+TS*.58,sy+TS*.1+bob);
+      ctx.closePath();ctx.fill();
+      /* gems */
+      const gems=['#ff5a7a','#5ac8ff','#a8e063','#c792ff','#ffd65c'];
+      gems.forEach((c,i)=>{
+        const gx=sx+(i-2)*TS*.34,gy=sy-TS*(2.62-Math.abs(i-2)*.18)+bob;
+        circ(gx,gy,TS*.13,c);circ(gx-TS*.04,gy-TS*.04,TS*.045,'#fff');});
+      circ(sx,sy-TS*1.55+bob,TS*.3,'#ffe9a8');
+      circ(sx,sy-TS*1.55+bob,TS*.17,'#fffdf4');
+      /* armrests + seat + steps */
+      ctx.fillStyle='#ddd2bc';
+      ctx.fillRect(sx-TS*1.05,sy-TS*.55+bob,TS*.34,TS*.8);
+      ctx.fillRect(sx+TS*.71,sy-TS*.55+bob,TS*.34,TS*.8);
+      ctx.fillStyle='#e8b93c';
+      ctx.fillRect(sx-TS*1.08,sy-TS*.68+bob,TS*.4,TS*.14);
+      ctx.fillRect(sx+TS*.68,sy-TS*.68+bob,TS*.4,TS*.14);
+      ctx.fillStyle='#f2ead8';
+      ctx.fillRect(sx-TS*1.25,sy+TS*.28,TS*2.5,TS*.2);
+      ctx.fillStyle='#e2d6c0';
+      ctx.fillRect(sx-TS*1.55,sy+TS*.48,TS*3.1,TS*.2);
+      /* rising particles */
+      for(let i=0;i<22;i++){
+        const ph=((hash(i,53,seed)+t*.07*(1+(i%3)*.35))%1);
+        const px=sx+Math.sin(i*2.4+t*.8)*TS*1.5;
+        const py=sy-ph*TS*4.6;
+        ctx.fillStyle='rgba(255,240,180,'+(.75*(1-ph))+')';
+        ctx.beginPath();ctx.arc(px,py,1.5+(i%3),0,6.283);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }catch(e){window.__quartzErr=String(e&&e.stack||e);}
+};
+window.__wilds.quartz={QUARTZ_ITEMS};
+Object.assign(window.__wilds,{placeBlock,selectPlace});
 
 hasSave=load();
 if(!hasSave)newWorld();
