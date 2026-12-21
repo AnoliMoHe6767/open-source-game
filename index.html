@@ -11482,6 +11482,8 @@ function mythTick(dt){
         const item=here==='heaven'?'starlight':'soulCrystal';
         S.inv[item]=(S.inv[item]||0)+1;
         if(Math.random()<.25){const b=here==='heaven'?'angelFeather':'soulShard';S.inv[b]=(S.inv[b]||0)+1;}
+        const blk=here==='heaven'?(Math.random()<.5?'cloudBlock':'starStone'):(Math.random()<.5?'soulStone':'lilyBlock');
+        S.inv[blk]=(S.inv[blk]||0)+1;
         spawnDrop(item,x+.5,y+.5);toast((ITEM_ICONS[item]||'')+' '+L(here==='heaven'?'天界星辉 +1':'冥界魂晶 +1',here==='heaven'?'Starlight +1':'Soul Crystal +1'));
         save();}}
   }
@@ -11531,7 +11533,28 @@ render=function(t){
   const drawPortal=(x,y,col,label)=>{
     const cx=ix(x+.5,y+.5),cy=iy(x+.5,y+.5,getH(x,y));
     if(cx<-80||cx>W+80||cy<-120||cy>H+80)return;
-    ctx.globalAlpha=.8;ctx.drawImage(mythGlow(),cx-TS*1.6,cy-TS*2.6,TS*3.2,TS*3.2);ctx.globalAlpha=1;
+    const pd=Math.hypot(S.px-(x+.5),S.py-(y+.5));
+    const near=Math.max(0,1-pd/14),pulse=.75+.25*Math.sin(t*3);
+    /* ambient glow + light pillar, stronger when close */
+    ctx.globalAlpha=.45+.5*near;ctx.drawImage(mythGlow(),cx-TS*(1.6+near),cy-TS*(2.6+near),TS*(3.2+2*near),TS*(3.2+2*near));ctx.globalAlpha=1;
+    const pg=ctx.createLinearGradient(0,cy-TS*8,0,cy);
+    pg.addColorStop(0,'rgba('+col+',0)');pg.addColorStop(1,'rgba('+col+','+(.16+.3*near)*pulse+')');
+    ctx.fillStyle=pg;ctx.fillRect(cx-TS*.5,cy-TS*8,TS,TS*8);
+    /* ground rune circle */
+    ctx.strokeStyle='rgba('+col+','+(.35+.45*near)+')';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(cx,cy,TS*1.5,TS*.72,0,0,6.283);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(cx,cy,TS*1.05,TS*.5,0,t*1.4,t*1.4+4.4);ctx.stroke();
+    for(let i=0;i<8;i++){const a=t*.9+i*.785;
+      ctx.fillStyle='rgba('+col+',.9)';
+      ctx.beginPath();ctx.arc(cx+Math.cos(a)*TS*1.5,cy+Math.sin(a)*TS*.72,2.6,0,6.283);ctx.fill();}
+    /* rising vortex particles */
+    const vn=PERF.level>=2?8:16;
+    for(let i=0;i<vn;i++){
+      const ph=(t*.35+hash(i,7,seed))%1,a=ph*9+i*2.4;
+      const rr=TS*.62*(1-ph*.55);
+      ctx.fillStyle='rgba('+col+','+(.25+.65*near)*(1-ph)+')';
+      ctx.beginPath();ctx.arc(cx+Math.cos(a)*rr,cy-ph*TS*2.3,2.4,0,6.283);ctx.fill();
+    }
     ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=4;
     ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.62,TS*1.05,0,0,6.283);ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
@@ -11823,6 +11846,57 @@ try{
 }catch(e){}
 applyQuality();
 window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalPos,applyQuality,MYTH_NAMES};
+
+/* ---- plane blocks: collectable & placeable ---- */
+Object.assign(BLOCKS,{
+  cloudBlock:{name:'云块',hp:8,top:'#ffffff',front:'#dfeaf5'},
+  starStone:{name:'星辉石',hp:42,top:'#f2e3ae',front:'#cbb26a'},
+  holyBrick:{name:'圣光砖',hp:52,top:'#f7efcf',front:'#d9c98f'},
+  soulStone:{name:'魂石',hp:42,top:'#6a5a8a',front:'#4a3d66'},
+  boneRock:{name:'骨岩',hp:36,top:'#e8e2d2',front:'#c9bfa6'},
+  lilyBlock:{name:'彼岸花丛',hp:8,top:'#c94a6a',front:'#7a4a52'}});
+for(const k of['cloudBlock','starStone','holyBrick','soulStone','boneRock','lilyBlock']){
+  if(!PLACE_DEFS[k]){PLACE_DEFS[k]={name:BLOCKS[k].name};PLACE_KINDS.push(k);}
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,BLOCKS[k].name]);
+}
+Object.assign(ITEM_ICONS,{cloudBlock:'☁️',starStone:'⭐',holyBrick:'🕊️',soulStone:'🔮',boneRock:'🦴',lilyBlock:'🌺'});
+try{Object.assign(I18N_DICT,{'云块':'Cloud Block','星辉石':'Starlight Stone','圣光砖':'Holy Brick','魂石':'Soul Stone','骨岩':'Bone Rock','彼岸花丛':'Spider Lily'});}catch(e){}
+try{RECIPES.push(
+  {id:'holyBrick',name:'🕊️ 圣光砖×2',cat:'🧱 方块与建筑',cost:{starStone:2,cloudBlock:1},give:['holyBrick',2],desc:'天界神殿的砖'},
+  {id:'cloudBlock',name:'☁️ 云块×2',cat:'🧱 方块与建筑',cost:{starlight:1},give:['cloudBlock',2],desc:'踩上去软软的'},
+  {id:'boneRock',name:'🦴 骨岩×2',cat:'🧱 方块与建筑',cost:{soulStone:1,soulShard:1},give:['boneRock',2],desc:'冥界的骨岩'});}catch(e){}
+/* gathering nodes also yield plane blocks */
+const _mythTickNodes=mythTick;
+/* ---- unobtained items stay mysterious: no name/desc spoilers ---- */
+function seenItems(){
+  if(!S.seen||typeof S.seen!=='object')S.seen={};
+  for(const k in S.inv)if(S.inv[k]>0)S.seen[k]=1;
+  return S.seen;
+}
+const _renderCraftPanel0=renderCraftPanel;
+renderCraftPanel=function(){
+  _renderCraftPanel0();
+  try{
+    const seen=seenItems(),panel=$('craft');if(!panel||!craftOpen)return;
+    const tab=invCat();
+    const list=RECIPES.filter(r=>(tab==='all'||recipeCat(r)===tab)&&classRecipeOk(r));
+    const btns=panel.querySelectorAll('.rec');
+    list.forEach((r,i)=>{
+      const known=Object.keys(r.cost||{}).every(k=>seen[k])||(r.give&&seen[r.give[0]]);
+      if(known||!btns[i])return;
+      btns[i].innerHTML='❓ ???<small>尚未发现</small>';
+      btns[i].disabled=true;
+    });
+  }catch(e){}
+};
+/* ---- no guide/task hints on entry: free exploration ---- */
+const _toastGuide=toast;
+toast=function(msg){
+  const m=String(msg||'');
+  if(/村庄在|出生安全区|商人会来访|新手|攻略|任务提示/.test(m)&&!/讨伐|任务进行|任务完成/.test(m))return;
+  return _toastGuide(msg);
+};
+try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='none';}catch(e){}
 
 /* ============ TEST MODE (测试模式): independent save slot, off by default.
    Title-screen button toggles it (reloads into the test save). The
