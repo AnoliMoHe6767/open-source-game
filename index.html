@@ -23,6 +23,48 @@ html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-tap-highlight-color:transparent}
 #app{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--bg)}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* 手机角度感应:系统锁方向时用 CSS 旋转整个游戏根容器(尺寸交换) */
+#app{transition:transform .32s ease}
+#app.gyro90,#app.gyro270{position:fixed;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;height:100dvw}
+#app.gyro90{transform:translate(-50%,-50%) rotate(90deg);--safe-bottom:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-top,0px)}
+#app.gyro270{transform:translate(-50%,-50%) rotate(-90deg);--safe-bottom:env(safe-area-inset-right,0px);--safe-right:env(safe-area-inset-bottom,0px)}
+#app.gyro90 .panel,#app.gyro270 .panel{max-height:94dvw}
+/* ===== 横屏布局(角度感应旋转后 / 手机横持):按键地图视角自适应,
+   左上角只保留状态条 + 天数时间坐标,其下提示全部隐藏 ===== */
+#app.land #inv,#app.land #toolsLine,#app.land #houseLine,#app.land #wxChip,
+#app.land #combatTag,#app.land #bossTrack{display:none!important}
+#app.land #stats{left:calc(10px + env(safe-area-inset-left,0px));top:10px;width:198px;
+  padding:8px 10px;gap:5px;transform:none;opacity:.96}
+#app.land #clock{font-size:11.5px;line-height:1.35}
+#app.land #side{right:calc(10px + var(--safe-right));top:10px;gap:6px}
+#app.land #mini{width:84px;height:84px}
+#app.land #helpBtn,#app.land #muteBtn,#app.land #bagBtn,#app.land #mpBtn{width:30px;height:30px;font-size:13px}
+#app.land #bossBar{top:12px;width:min(460px,52%)}
+#app.land #bottomBar{bottom:calc(10px + var(--safe-bottom));gap:7px;max-width:calc(100% - 16px)}
+#app.land #bottomBar button{padding:10px 18px;font-size:14px}
+#app.land #actBtn{width:78px;height:78px;right:calc(16px + var(--safe-right));bottom:calc(74px + var(--safe-bottom));font-size:16px}
+#app.land #jumpBtn{width:58px;height:58px;right:calc(104px + var(--safe-right));bottom:calc(70px + var(--safe-bottom))}
+#app.land #blkBtn{width:62px;height:62px;right:calc(24px + var(--safe-right));bottom:calc(160px + var(--safe-bottom))}
+#app.land #crouchBtn{width:50px;height:50px;right:calc(96px + var(--safe-right));bottom:calc(142px + var(--safe-bottom))}
+#app.land #eatBtn{width:50px;height:50px;right:calc(158px + var(--safe-right));bottom:calc(74px + var(--safe-bottom))}
+#app.land #spellBtn{width:50px;height:50px;right:calc(158px + var(--safe-right));bottom:calc(134px + var(--safe-bottom))}
+#app.land #flyBtn{width:50px;height:50px;right:calc(24px + var(--safe-right))!important;bottom:calc(230px + var(--safe-bottom))!important}
+#app.land #flyUpBtn,#app.land #flyDnBtn{width:50px;height:50px;bottom:calc(220px + var(--safe-bottom))!important}
+#app.land #flyUpBtn{right:calc(86px + var(--safe-right))!important}
+#app.land #flyDnBtn{right:calc(148px + var(--safe-right))!important}
+#app.land #mountBtn{right:calc(220px + var(--safe-right))!important;bottom:calc(74px + var(--safe-bottom))!important;width:48px;height:48px}
+#app.land #stickBase{width:96px;height:96px;margin:-48px 0 0 -48px}
+#app.land #stickKnob{left:27px;top:27px;width:42px;height:42px}
+#app.land #quickBar{left:10px;right:252px;bottom:calc(122px + var(--safe-bottom))}
+#app.land #qbCur{width:50px;height:50px;font-size:25px}
+#app.land .qbItem{width:44px;height:44px;font-size:21px}
+#app.land #skillBar{left:10px;bottom:calc(70px + var(--safe-bottom));gap:5px}
+#app.land #skillBar button{width:42px;height:42px;font-size:17px}
+#app.land #skillBar button.grp{width:32px}
+#app.land #craft{bottom:70px;max-height:72dvw;width:min(560px,calc(100% - 32px))}
+#app.land #bigMapBar{top:8px;left:8px;right:8px}
+#app.land #bigMapLegend{max-height:46dvw;overflow:auto}
+#app.land #toast{top:14%}
 .hud{position:absolute;pointer-events:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #stats{left:16px;top:16px;padding:10px 12px;width:min(224px,calc(100% - 170px));box-sizing:border-box;display:flex;flex-direction:column;gap:7px}
@@ -417,7 +459,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。出生点周围半径12格是安全区:草地平坦、刷怪大幅减少、没被你打过的怪物不会追进安全区;死亡后有床优先床边,没有床就在出生区附近随机重生,不再全图乱跳。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。出生点周围半径12格是安全区:草地平坦、刷怪大幅减少、没被你打过的怪物不会追进安全区;死亡后有床优先床边,没有床就在出生区附近随机重生,不再全图乱跳。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!【角度感应】手机版设置里可开启「📱 角度感应」:检测手机角度自动旋转屏幕,系统锁竖屏时横持手机也能横屏游玩,摇杆与点按方向自动适配。</p>
       <div class="setRow" id="setRow">
         <button id="sLangZh" type="button">中文</button><button id="sLangEn" type="button">English</button>
         <button id="sCut" type="button"></button><button id="sVib" type="button"></button>
@@ -1739,6 +1781,7 @@ function resize(){
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   lightCv.width=cv.width;lightCv.height=cv.height;
   TS=Math.round(Math.max(26,Math.min(46,Math.round(Math.min(W,H)/15)))*((typeof zoomF!=='undefined'&&zoomF)||1));
+  if(W>H*1.4)TS=Math.max(22,Math.round(TS*.9)); /* 横屏:格子略小,横向视野更宽 */
 }
 window.addEventListener('resize',resize);
 
@@ -1821,7 +1864,7 @@ function updateHud(){applyClassUI();
 ensureMage();const manaMaxV=maxMana(),mn=Math.max(0,Math.round(S.mana||0));
 const mb=$('manaBar');if(mb){mb.style.width=Math.min(100,mn/manaMaxV*100)+'%';hudSet('manaNum','textContent',mn+'/'+manaMaxV);}
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  hudSet('clock','innerHTML','第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+(planeLocal().label||biomeNameAt(S.px,S.py))+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y);
+  hudSet('clock','innerHTML',app.classList.contains('land')?('第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y):('第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+(planeLocal().label||biomeNameAt(S.px,S.py))+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y));
   hudSet('inv','innerHTML',INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).slice(0,9).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join(''));
   hudSet('toolsLine','textContent','工具 斧:'+(TOOL_TIERS[S.tools.axe]||'无尽')+' · 镐:'+(TOOL_TIERS[S.tools.pick]||'无尽')+' · 剑:'+(TOOL_TIERS[S.tools.sword]||'无尽')+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+enchName(S.ench.weapon):'')+' · 铠甲 '+(ARMOR_TIERS[S.armor||0]||'无')+(S.ench&&S.ench.armor?' ✨'+enchName(S.ench.armor):'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+'\n'+classHudText()+(S.robe&&ROBE_DEFS[S.robe]?' · 👘'+ROBE_DEFS[S.robe].name:'')+'\n🔧 耐久 剑'+Math.round((typeof durPct==='function'?durPct('sword'):1)*100)+'% 斧'+Math.round((typeof durPct==='function'?durPct('axe'):1)*100)+'% 镐'+Math.round((typeof durPct==='function'?durPct('pick'):1)*100)+'%'+(S.armor?' 甲'+Math.round((typeof durPct==='function'?durPct('armor'):1)*100)+'%':'')+((S.cls==='archer'||S.cls==='tri')?'\n🏹 箭矢 '+(S.inv.arrow||0)+' · 🔫 子弹 '+(S.inv.bullet||0):'')+((S.cls==='mage'||S.cls==='tri')&&learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' 耗魔'+spellCost(SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]])+' (Y释放 U切换)':''));
   hudSet('houseLine','textContent',houseHudText());
@@ -4699,7 +4742,7 @@ else if(m&&!e.repeat)selectPlace(PLACE_KINDS[m[2]==='0'?9:+m[2]-1]);
 window.addEventListener('keyup',e=>{K[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;});
 function screenToTile(clientX,clientY){
-  const r=app.getBoundingClientRect(),sx=clientX-r.left,sy=clientY-r.top;
+  const _p=gyroMap(clientX,clientY),sx=_p.x,sy=_p.y;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42;
   let best=null,bd=1e9;
   for(let y=Math.floor(S.py)-5;y<=S.py+5;y++)for(let x=Math.floor(S.px)-5;x<=S.px+5;x++){
@@ -4712,7 +4755,7 @@ function screenToTile(clientX,clientY){
 }
 function faceTile(tx,ty){const dx=tx+.5-S.px,dy=ty+.5-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
 function interactTileAtScreen(clientX,clientY){
-  const r=app.getBoundingClientRect(),sx=clientX-r.left,sy=clientY-r.top;
+  const _p=gyroMap(clientX,clientY),sx=_p.x,sy=_p.y;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42;
   let best=null,bd=1e9;
   for(let y=Math.floor(S.py)-4;y<=S.py+4;y++)for(let x=Math.floor(S.px)-4;x<=S.px+4;x++){
@@ -4761,9 +4804,8 @@ cv.addEventListener('pointerdown',e=>{
   if(!running)return;
   if(e.pointerType==='touch'){
     isTouch=true;app.classList.add('touch');
-    const rr=app.getBoundingClientRect();
     if(joyId!==null){tryJump();return;} // second finger: jump
-    if(e.clientX-rr.left>rr.width*.45){ // right side: tap tile to place/destroy
+    if(gyroMap(e.clientX,e.clientY).x>app.clientWidth*.45){ // right side: tap tile to place/destroy
       const tile=interactTileAtScreen(e.clientX,e.clientY)||screenToTile(e.clientX,e.clientY);
       tapInfo={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),tile};
       if(tile)tapTileAction(tile.x,tile.y,'down');
@@ -4772,14 +4814,14 @@ cv.addEventListener('pointerdown',e=>{
     }
     tapInfo={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),tile:screenToTile(e.clientX,e.clientY),joy:true};
     joyId=e.pointerId;
-    const r=app.getBoundingClientRect();
     joyO={x:e.clientX,y:e.clientY};
-    const sb=$('stickBase');sb.style.display='block';sb.style.left=(e.clientX-r.left)+'px';sb.style.top=(e.clientY-r.top)+'px';
+    const _p=gyroMap(e.clientX,e.clientY);
+    const sb=$('stickBase');sb.style.display='block';sb.style.left=_p.x+'px';sb.style.top=_p.y+'px';
     $('stickKnob').style.transform='translate(0,0)';
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
   }else{
-    const r=app.getBoundingClientRect();
-    const dx=e.clientX-r.left-W/2,dy=e.clientY-r.top-H/2,d=Math.hypot(dx,dy);
+    const _p=gyroMap(e.clientX,e.clientY);
+    const dx=_p.x-W/2,dy=_p.y-H/2,d=Math.hypot(dx,dy);
     if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
     if(e.button===0){leftAct=true;act();}
     else if(e.button===2){
@@ -4794,8 +4836,8 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{
   if(e.pointerType!=='touch'&&rightAct){
-    const r=app.getBoundingClientRect();
-    const dx=e.clientX-r.left-W/2,dy=e.clientY-r.top-H/2,d=Math.hypot(dx,dy);
+    const _p=gyroMap(e.clientX,e.clientY);
+    const dx=_p.x-W/2,dy=_p.y-H/2,d=Math.hypot(dx,dy);
     if(d>12){const wx=(dx+dy)*.7071,wy=(dy-dx)*.7071,wl=Math.hypot(wx,wy)||1;S.fx=wx/wl;S.fy=wy/wl;}
     return;
   }
@@ -4809,10 +4851,11 @@ cv.addEventListener('pointermove',e=>{
   let dx=e.clientX-joyO.x,dy=e.clientY-joyO.y,d=Math.hypot(dx,dy);const max=48;
   if(d>max){ // floating base follows finger
     joyO.x+=dx/d*(d-max);joyO.y+=dy/d*(d-max);
-    const r=app.getBoundingClientRect(),sb=$('stickBase');
-    sb.style.left=(joyO.x-r.left)+'px';sb.style.top=(joyO.y-r.top)+'px';
+    const _p=gyroMap(joyO.x,joyO.y),sb=$('stickBase');
+    sb.style.left=_p.x+'px';sb.style.top=_p.y+'px';
     dx=e.clientX-joyO.x;dy=e.clientY-joyO.y;d=Math.hypot(dx,dy);
   }
+  const _v=gyroVec(dx,dy);dx=_v.x;dy=_v.y;
   const m=Math.min(1,d/max);
   joy.x=d>3?dx/d*m:0;joy.y=d>3?dy/d*m:0;
   const k=Math.min(d,max)/(d||1);
@@ -8143,8 +8186,8 @@ function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
       if(lastPinch>0&&d>0)mapScale=Math.max(1.6,Math.min(16,mapScale*d/lastPinch));
       lastPinch=d;
     }else{
-      mapCx-=(e.clientX-prev.x)/mapScale;
-      mapCy-=(e.clientY-prev.y)/mapScale;
+      const _v=gyroVec(e.clientX-prev.x,e.clientY-prev.y);
+      mapCx-=_v.x/mapScale;mapCy-=_v.y/mapScale;
     }
     drawBigMap();
   });
@@ -8745,7 +8788,7 @@ cropStage,harvestCrop,plantSeed,getH,stAt,get bossIntroOpen(){return bossIntroOp
 var LANG='zh',zoomF=1;
 try{LANG=localStorage.getItem('endless-wilds-lang')==='en'?'en':'zh';}catch(e){}
 var SET={cut:true,vib:true};
-try{const _s=JSON.parse(localStorage.getItem('endless-wilds-set')||'null');if(_s)SET={cut:_s.cut!==false,vib:_s.vib!==false,quality:_s.quality||'auto'};}catch(e){}
+try{const _s=JSON.parse(localStorage.getItem('endless-wilds-set')||'null');if(_s)SET={cut:_s.cut!==false,vib:_s.vib!==false,quality:_s.quality||'auto',fps:!!_s.fps,gyro:!!_s.gyro};}catch(e){}
 function saveSet(){try{localStorage.setItem('endless-wilds-set',JSON.stringify(SET));}catch(e){}}
 const I18N_DICT={"简洁耐久版":"Minimal Durability Edition","地下城":"Dungeon","矿洞入口":"Mine Entrance","矿洞钥匙":"Mine Key","魔法水晶":"Magic Crystal","无尽碎片":"Endless Shard","矿主之心":"Mine Lord Heart","蝙蝠翅膀":"Bat Wing","深渊矿主":"Abyssal Mine Lord","矿主铠甲":"Mine Lord Armor","洞穴蜘蛛":"Cave Spider","骷髅矿工":"Miner Skeleton","石像鬼":"Gargoyle","熔岩史莱姆":"Magma Slime","机关门":"Mechanism Gate","尖刺陷阱":"Spike Trap","回到地面":"Back to the surface","无尽荒野": "Endless Wilds", "荒野三相者": "Triad of the Wilds", "三位一体": "Trinity", "无尽·三相终焉": "Endless · Triad Finale", "三相终焉": "Triad Finale", "神之内魇": "Nightmare Within the God", "荒野王冠": "Crown of the Wilds", "孤高蛮王": "Solitary Barbarian King", "烈焰虫母": "Flame Broodmother", "极寒巫妖": "Frost Lich", "厄兆法皇": "Omen Archmage", "蛮王": "Barbarian King", "虫母": "Broodmother", "巫妖": "Lich", "法皇": "Archmage", "内魇": "Nightmare", "大地之心": "Heart of the Earth", "战士": "Warrior", "射手": "Archer", "法师": "Mage", "职业": "Class", "选择你的职业": "Choose Your Class", "选择职业": "Choose Class", "当前职业": "Current class", "未选职业": "No class chosen", "隐藏职业": "Hidden class", "转职": "Change class", "清档重开": "wipe the save and start over", "清档转职": "Wipe save and change class", "职业锁定": "Class locked", "技能组": "Skill set", "技能栏": "Skill bar", "技能": "Skill", "专属武器": "Signature weapon", "武器": "Weapon", "铠甲": "Armor", "法袍": "Robe", "重甲": "heavy armor", "轻甲": "light armor", "木材": "Wood", "石头": "Stone", "浆果": "Berries", "鹿肉": "Venison", "铁": "Iron", "草方块": "Grass Block", "泥土": "Dirt", "沙子": "Sand", "木板": "Planks", "石砖": "Stone Bricks", "玻璃": "Glass", "木棍": "Stick", "苹果": "Apple", "煤炭": "Coal", "金": "Gold", "粗铁": "Raw Iron", "制作台": "Crafting Table", "熔炉": "Furnace", "床": "Bed", "钢": "Steel", "钻石": "Diamond", "无尽锭": "Endless Ingot", "高炉": "Blast Furnace", "魔法石": "Magic Stone", "蛛丝": "Silk", "绷带": "Bandage", "箭": "Arrow", "火药": "Gunpowder", "子弹": "Bullet", "附魔台": "Enchanting Table", "书架": "Bookshelf", "火把": "Torch", "木船": "Wooden Boat", "钢铁船": "Steel Boat", "箱子": "Chest", "木门": "Wooden Door", "木屋顶": "Wooden Roof", "石屋顶": "Stone Roof", "窗户": "Window", "灯": "Lamp", "栅栏": "Fence", "红砖": "Red Bricks", "苔石砖": "Mossy Stone Bricks", "原木": "Log", "石台阶": "Stone Slab", "沙岩": "Sandstone", "雪块": "Snow Block", "冰块": "Ice Block", "黑曜石": "Obsidian", "粘土砖": "Clay Bricks", "红羊毛": "Red Wool", "蓝羊毛": "Blue Wool", "红地毯": "Red Carpet", "梯子": "Ladder", "岩浆块": "Magma Block", "蘑菇块": "Mushroom Block", "粘土": "Clay", "羊毛": "Wool", "芦苇": "Reeds", "蘑菇": "Mushroom", "烈焰核心": "Flame Core", "蛮王之心": "Barbarian Heart", "极寒核心": "Frost Core", "厄兆核心": "Omen Core", "大地核心": "Earth Core", "毒核心": "Venom Core", "炸弹": "Bomb", "生命药水": "Health Potion", "速度药水": "Speed Potion", "夜视药水": "Night Vision Potion", "魔法药水": "Mana Potion", "烈焰图腾": "Flame Totem", "蛮王图腾": "Barbarian Totem", "极寒图腾": "Frost Totem", "厄兆图腾": "Omen Totem", "讨伐地图": "Hunt Map", "麦种": "Wheat Seeds", "小麦": "Wheat", "面包": "Bread", "椰子": "Coconut", "棕榈": "Palm", "营火": "Campfire", "木墙": "Wooden Wall", "石墙": "Stone Wall", "方块": "Block", "建筑": "Building", "材料": "Materials", "食物": "Food", "装备": "Gear", "全部": "All", "工具": "Tools", "斧": "Axe", "镐": "Pickaxe", "剑": "Sword", "弓": "Bow", "矛": "Spear", "枪": "Gun", "法杖": "Staff", "鞭子": "Whip", "战锤": "War Hammer", "锤": "Hammer", "回旋镖": "Boomerang", "长弓": "Longbow", "剑刃": "Blade", "弓矢": "Bow", "未制作": "Not crafted", "石制": "Stone", "铁制": "Iron", "金制": "Gold", "钢制": "Steel", "无尽": "Endless", "荒野剑刃": "Wilds Blade", "无尽剑刃": "Endless Blade", "荒野长弓": "Wilds Longbow", "无尽弓矢": "Endless Bow", "荒野法杖": "Wilds Staff", "无尽法杖": "Endless Staff", "手枪": "Pistol", "步枪": "Rifle", "狙击枪": "Sniper Rifle", "长矛": "Spear", "皮革": "Leather", "锁链": "Chain", "学徒": "Apprentice", "奥术": "Arcane", "大法师": "Archmage", "星界": "Astral", "草原": "Plains", "森林": "Forest", "沙漠": "Desert", "雪地": "Snowfield", "高山": "Highlands", "山地": "Mountains", "沼泽": "Swamp", "湖泊": "Lake", "海洋": "Ocean", "沙滩": "Beach", "冰湖": "Frozen Lake", "绿洲": "Oasis", "深水": "Deep Water", "浅水": "Shallow Water", "村庄": "Village", "出生区": "Spawn", "出生点": "Spawn Point", "安全区": "Safe Zone", "遗迹": "Ruins", "房屋遗迹": "House Ruins", "宝箱": "Chest", "领地": "Territory", "固定领地": "Fixed territory", "铁匠": "Blacksmith", "农民": "Farmer", "猎人": "Hunter", "游行商人": "Wandering Merchant", "商人": "Merchant", "魔导士": "Magister", "法阵": "Magic Circle", "法阵方块": "Magic-circle blocks", "屋顶": "Roof", "木屋": "Wooden House", "石屋": "Stone House", "房子": "House", "房屋": "House", "农田": "Farmland", "水井": "Well", "道路": "Road", "生命": "Health", "饱食": "Food", "魔法": "Mana", "魔法值": "Mana", "魔法上限": "Max mana", "经验": "XP", "等级": "Level", "满级": "Max level", "熟练度": "Proficiency", "熟练": "Prof.", "伤害": "damage", "移速": "move speed", "移动速度": "move speed", "冷却": "Cooldown", "耗魔": "Mana cost", "法伤": "spell damage", "回复": "regen", "暴击": "Critical hit", "坐标": "Pos", "第": "Day ", "天": "", "夜晚": "Night", "白天": "Daytime", "背包": "Backpack", "制作": "Craft", "放置": "Place", "破坏": "Break", "攻击": "Attack", "格挡": "Block", "跳": "Jump", "蹲": "Crouch", "吃": "Eat", "法术": "Spell", "菜单": "Menu", "设置": "Settings", "帮助": "Help", "静音": "Mute", "声音": "Sound", "音乐": "Music", "音效": "SFX", "开始探索": "Start Exploring", "继续冒险": "Continue Adventure", "新建世界": "New World", "开始": "Start", "继续": "Continue", "关闭": "Close", "取消": "Cancel", "确认": "Confirm", "跳过": "Skip", "放大": "Zoom in", "缩小": "Zoom out", "迷雾": "Fog", "地图": "Map", "大地图": "World Map", "小地图": "Minimap", "回到玩家": "Center on player", "关闭地图": "Close map", "拖动平移": "Drag to pan", "滚轮/双指缩放": "Scroll / pinch to zoom", "地形": "Terrain", "已探索": "Explored", "成就": "Achievement", "讨伐": "Hunt", "讨伐任务": "Hunt quest", "任务": "Quest", "奖励": "Reward", "交易": "Trade", "交谈": "Talk", "购买": "Buy", "出售": "Sell", "升级": "Upgrade", "修理": "Repair", "价格": "Price", "现有": "Owned", "需要": "Requires", "需": "Requires ", "解锁": "Unlock", "已解锁": "Unlocked", "未解锁": "Locked", "锁定": "Locked", "当前": "Current", "选择": "Choose", "选中": "Selected", "使用": "Use", "学习": "Learn", "已学": "Learned", "获取": "Source", "简介": "About", "分类": "Category", "史莱姆": "Slime", "僵尸": "Zombie", "骷髅": "Skeleton", "蜘蛛": "Spider", "鹿": "Deer", "水鬼": "Drowned Wraith", "水藤精": "Vine Spirit", "火虫": "Firebug", "雪灵": "Frostling", "沼泽怪": "Swampling", "怪物": "Monster", "小怪": "minion", "守卫": "Guard", "亡灵": "Undead", "陨星": "Meteor", "冰锥": "Ice Spike", "毒雾": "Poison Fog", "诅咒": "Curse", "护盾": "Shield", "疾风": "Swift Wind", "速度": "Speed", "夜视": "Night Vision", "狂暴": "Enraged", "阶段": "Phase", "反击": "Counter", "架势": "Stance", "火": "Fire", "土": "Earth", "冰": "Ice", "毒": "Venom", "雷电": "Lightning", "自然": "Nature", "暗影": "Shadow", "神圣": "Holy", "风": "Wind", "治疗": "Healing", "迅捷": "Swift", "火焰": "Flame", "冰冻": "Frost", "闪电": "Lightning", "大地": "Earth", "剧毒": "Venom", "锋利": "Sharpness", "吸血": "Vampirism", "荆棘": "Thorns", "残页": "Page Fragment", "附魔书": "Enchanting Book", "法术书": "Spell books", "附魔": "Enchant", "抄写": "Scribe", "合成": "craft", "点开": "Tap to use", "切换": "Switch", "站在": "Stand", "减伤": "damage reduction", "击败": "Defeat", "掉落": "Drop", "可能来访": "may visit", "减速冻结": "slow & freeze", "引导图腾": "Guide Totem", "图腾": "Totem", "边缘": "edge", "没有": "No ", "释放": "Cast", "面板": "panel", "形态": "form", "战斗状态": "Combat", "战斗": "Combat", "状态": "state", "秒": "s", "书": "Book", "购": "buy", "买": "Buy", "卖": "Sell", "做": "craft", "按": "Press ", "在": "at ", "了": "", "中": "", "格": " tiles", "石": "Stone", "木": "Wood", "耗": "cost", "用": "use", "后": "after", "三": "three ", "弹": "shot", "与": "and", "专属": "signature ", "旁点开": "Tap beside it to use", "燃烧": "Burn", "恢复": "Restore", "矿": "Ore", "现": "now ", "周围": "around", "震地": "Ground Slam", "回": "return", "不能": "cannot", "和": "and", "烈焰": "Flame", "厄兆": "Omen", "收获": "Harvest", "减速": "Slow", "掉高级书": "drops the advanced book", "可": "can ", "接": "accept", "随机": "Random", "已": "already ", "中级": "Intermediate", "高级": "Advanced", "初级": "Basic", "有": "has ", "获得": "Gain", "射": "Archer", "旁": "beside", "穿透": "Pierce", "接了": "accepted", "全效": "full effect", "术": "", "掉": "drop", "放": "Place", "的弹药": " ammo", "级": " tier", "烧": "smelt", "击退破甲": "knockback & armor break", "破甲击退": "armor break & knockback", "主动": "actively ", "打开": "Open", "先在": "First, in ", "叠穿": "wear together", "高": "high", "里": "in ", "都练到": "all reach", "边": "side", "出生": "spawn", "回血": "heal", "猎": "Hunt", "或": "or", "上船": "Board", "下船": "Disembark", "不够": "not enough", "线": "line", "个": "", "回满": "fully restored", "高级抄写": "advanced scribing", "没接": "not accepted", "提示": "Hint", "方向": "direction", "点开传送到": "Tap to teleport to", "后点开传送到": "then tap to teleport to", "近战": "Melee", "吸收": "absorbs ", "三相进度": "Triad progress", "战": "Warrior", "点按": "Tap", "取出": "Take out", "存入": "Store", "烧成": "smelt into", "覆盖": "coverage", "初": "Basic", "卖给": "Sell to", "点选": "Tap to select", "并": "and", "属性": "element", "跨存档": "across saves", "为": "as ", "船舱储物": "Hold Storage", "船舱": "Hold", "再点一次": "Tap again", "右键": "Right-click", "左键": "Left-click", "开战": "start the fight", "极寒": "Frost", "物资": "Supplies", "丢弃": "Discard", "采集": "Gather", "新星": "Nova", "术书": " Book", "冲锋": "Charge", "重生点已设在": "Respawn point set at", "重生点": "Respawn point", "重生": "Respawn", "掉回": "drop back", "撞击": "ramming", "命中回血": "heal on hit", "多重射击": "Multishot", "三相合成": "Triad craft", "放好了": "Placed", "拆掉了": "Removed", "拆了": "Removed", "挡怪": "blocks monsters", "接取": "Accept", "处买": "buy from", "照明驱怪": "lights the area and repels monsters", "屏幕边缘": "screen edge", "先去": "Go to ", "追踪": "track", "狙击蓄力": "Charged Snipe", "已满": "full", "石弹": "Stone Shot", "翻滚": "Roll", "还没有": "Not yet", "加速": "Speed up", "召唤": "Summon", "开": "open", "被动": "Passive", "进行中": "in progress", "点书": "tap the book", "处接最终": "accept the final hunt from", "靠近按": "walk up and press ", "掉对应属性": "drops the matching element", "或做": "or craft", "鞭": "Whip", "挖": "Mine", "可追踪": "can track", "可与": "can with", "也可切换": "also switches", "头追踪": "arrows track", "枚追踪飞弹各": " homing missiles, ", "秒移动": "s move speed", "秒夜里看得清": "s clear night vision", "张": "", "核心": "Core", "吸引": "attract", "高级双附魔": "Advanced dual enchant", "双附魔": "Dual enchant", "我明白": "I understand", "点物品存入": "Tap items to store", "点存入": "Tap to store", "投掷": "Throw", "范围爆炸": "area explosion", "战斗状态中不能": "Cannot do that in combat", "新": "New", "堂审判": " Judgement", "审判": "Judgement", "瞬移": "Teleport", "半径": "radius", "四大": "the Four", "的": "", "必须": "must", "世界": "World", "三相": "Triad", "记录保留": "record kept", "皮鞭": "Leather Whip", "点": "Tap ", "一": "one ", "得": "get ", "不属于": "does not belong to", "存": "save", "世界树庇护": "World Tree Blessing", "东北": "northeast", "西北": "northwest", "西南": "southwest", "东南": "southeast", "北": "north", "南": "south", "东": "east", "西": "west", "保留": "kept", "先击败四大": "Defeat the Four first", "先": "first ", "再附魔": "enchant again", "点开种在面前草地": "Tap to plant on the grass ahead", "成熟按": "when ripe, press ", "收购": "buys", "掉落的": "dropped", "晚上再来睡觉吧": "Come back at night to sleep", "完成": "Complete", "卖出": "Sell", "只有": "Only", "只能在": "only in ", "里找到": "find inside", "可拆走": "can be taken", "短暂无敌": "brief invincibility", "爆发": "Burst", "缠绕": "Entangle", "对": "to ", "井水": "Well water", "小": "small", "震术": "Quake", "圣光弹": "Holy Bolt", "圣光": "Holy Light", "复合": "Composite", "壁垒": "Barrier", "属性弹": "Elemental Shot", "元素效果": "elemental effect", "平铺可走过": "flat, walkable", "通用": "universal", "成长": "grows", "影袭": "Shadow Strike", "水边按": "at the water, press ", "放船": "launch the boat", "集齐": "Gather all", "合成中级": "craft the intermediate", "低魔按": "when mana is low, press ", "低血按": "when health is low, press ", "范围斩": "area slash", "高级配方": "advanced recipes", "模式": "mode", "斜面瓦": "sloped tiles", "斩": "Slash", "挡着": "in the way", "点按开关": "Tap to toggle", "头追踪四大": "arrows track the Four", "极坚硬": "extremely hard", "范围中": "medium range", "放船上船": "launch / board", "夜里更强": "stronger at night", "透明": "transparent", "处接": "accept from", "药水": "Potion", "情": "", "只能徒手采集": "gather by hand only", "球术": "Ball", "炼": "smelt", "烈焰鞭": "Flame Whip", "锭": "Ingot", "研磨": "Grind", "大补": "hearty", "不用喝": "no need to drink", "窗框": "window frame", "站在水边按": "Stand by the water and press ", "点按打开储物": "Tap to open storage", "约": "about ", "随": "with ", "还没学会": "not learned yet", "陷阱": "Trap", "在屋子上方": "above the house", "可从下面走过": "walk under it", "可以从下面走过": "walk under it", "可从下走过": "walk under it", "胎": "", "跃": "Leap", "个敌人": " enemies", "链": "Chain", "附近有": "Nearby: ", "附近没有敌人": "No enemies nearby", "附近没有": "Nothing nearby", "附近": "Nearby", "弹幕": "Barrage", "最终": "Final", "种下了": "Planted", "关": "close", "航行": "Sail", "点开看": "Tap to view", "附魔与": "Enchanting and ", "方式": "how to get them", "旧存档": "old saves", "不受限": "unrestricted", "一格": "one tile", "它才开战": "it to start the fight", "再点一次或按": "Tap again or press ", "杖形态": "Staff form", "可选加分": "optional bonus", "缩放": "Zoom", "客人更爱来": "guests prefer it", "站": "Stand", "旁在": "beside, in ", "新世界": "New world", "船速": "Boat speed", "学": "Learn", "后出现在这里": "will appear here", "在屋内格放": "place on indoor tiles", "代工免": "crafting service, no ", "随书": "with book", "随机中级": "random intermediate", "切到": "switch to", "射击": "Shoot", "中级附魔书": "Intermediate Enchanting Book", "交战中": "In combat", "可再种": "can replant", "可回": "can return to", "处再接": "accept again from", "分钟后恢复": "minutes to recover", "已有": "Already owned", "折成": "converted to", "有机会掉": "may drop", "收购作物也给": "buying crops also gives", "被动守在": "waits passively in", "中心": "center", "先施法": "Cast first", "挥": "swing", "涨": "gain", "打怪涨": "fight monsters to gain", "等蓝条": "wait for mana", "或喝": "or drink", "水边": "waterside", "藤蔓": "Vines", "面板里做一个": "craft one in the panel", "里找": "find in ", "都可能来访": "may both visit", "附近醒来": "wake near ", "边醒来": "wake beside ", "左键凿石挖矿": "Left-click to mine stone and ore", "左键或": "Left-click or ", "按钮放下": "button to place", "左键砍树": "Left-click to chop trees", "得到": "Got ", "挖矿更快": "mine faster", "放上": "Place ", "可吸引": "can attract", "更招客人": "attracts guests", "看边缘": "watch the edge", "地面或": "ground or ", "不卖给外行": "does not sell to outsiders", "消耗": "Costs ", "再来挑战最终": "then challenge the final", "法": "", "短暂无敌加速": "brief invincibility and speed", "秒受伤": "s damage taken", "秒近战": "s melee", "点条目": "Tap an entry", "空": "Empty", "会留在这里": "will stay here", "培养": "Growth", "施法": "Casting", "命中": "Hit", "封顶": "capped", "稀有掉": "rare drop", "合成中级书": "craft the intermediate book", "结构决定可抄": "structure decides scribable", "初任意": "basic: any", "买初": "buy basic", "中级书": "Intermediate Book", "完整": "full", "表在书页下方": "table below", "你有": "You have ", "三相形态": "Triad form", "与附魔全表": "and Enchanting Table", "船舱里": "in the hold", "每种初": "each basic", "或按": "or press ", "光闪闪": "glittering", "你获得了": "You got", "可在": "can in ", "存档升格": "ascend in this save", "不清档": "no wipe", "物资保留": "supplies kept", "可直接": "can directly ", "跨存档最高": "best across saves", "跨存档记录": "recorded across saves", "空的": "empty", "已点燃": "Lit", "快跑开": "Run", "切换到": "Switch to", "切换投掷": "Switch throw", "被厄兆": "by Omen", "持续掉血": "bleeding", "近战范围": "melee range", "按钮打怪": "button to fight", "按钮": "button", "老玩家物资不丢": "veterans keep their supplies", "警告": "Warning", "改选": "Switch to", "真的": "really", "象骤暗": "sky darkens", "苏醒了": "has awakened", "出现了": "has appeared", "打败它们再开箱": "defeat them, then open the chest", "麻痹": "Paralyze", "学会": "Learned", "附魔书生效": "Enchanting book applied", "射线": "Ray", "阵": "Circle", "冻结": "Freeze", "你出生在": "You spawn in", "刷怪很少": "few monsters spawn", "各守一方": "each guards a direction", "平时不伤人": "harmless until provoked", "再动手": "then strike", "也在我这买": "buy it from me too", "好": "Good", "走南闯北": "travelled far and wide", "就缺个落脚处": "just need a place to rest", "看看货吧": "take a look at my goods", "村里就我一个打": "I am the village smith", "明码标价": "fair prices", "田里的": "in the field", "熟了": "is ripe", "自己种也行": "grow your own too", "收成卖我": "sell me your harvest", "也收": "also buy", "配": "match", "好品味": "good taste", "与附魔用": "and enchanting", "高级书去找": "for advanced books, find", "或自己抄写": "or scribe your own", "无法恢复": "cannot be undone", "你已重生": "You have respawned", "物资清零": "supplies cleared", "你的船停在": "Your boat is at", "休息": "Rest", "一套": "a set", "先有一套": "get a set first", "再摆": "then place", "到": "to ", "再放": "place again", "存档": "Save", "收购你的收成": "buys your harvest", "站上去会滑行": "slippery to stand on", "晶": "Crystal", "才能开采": "to mine it", "还剩": "remaining", "冻结敌人": "freeze enemies", "蕴含神秘力量": "holds mysterious power", "击败最终": "Defeat the final", "做极寒": "craft Frost", "击退并破甲": "knockback and armor break", "后续": "follow-up", "击退敌人并短暂加速": "knock back enemies and speed up briefly", "凿石": "mine stone", "挖山掉落": "mining mountains drops", "的燃料": " fuel", "凿石更快": "mine stone faster", "可挖": "can mine", "凿石最快": "fastest stone mining", "矿石更多": "more ore", "凿石极快": "very fast stone mining", "凿石获得": "mine stone for", "刚休息过": "just rested", "刚喝过井水": "just drank well water", "歇一会儿再喝": "rest a while first", "中级抄写": "intermediate scribing", "初级抄写": "basic scribing", "受伤": "damage taken", "升起": "Rising", "墙推开敌人": "wall pushes enemies back", "半格台阶": "half-step", "可直接走上去叠放": "walk up and stack", "半格台阶可走上去": "half-step, walk up", "厄兆瘟疫": "Omen Plague", "树皮": "Bark", "年轮": "growth rings", "发光发热驱怪烫脚": "glows, repels monsters, hot underfoot", "受击反伤附近敌人": "reflect damage to nearby enemies", "受击时恢复": "restore when hit", "古朴苔砖": "rustic mossy bricks", "只有一件本": "Only one class", "有储物船舱": "has a storage hold", "在船上按": "aboard, press ", "摆在": "place around", "周围提升附魔": "to boost enchanting", "站在旁边附魔": "stand beside it to enchant", "周围摆": "place around", "提升": "boost", "只能往同种": "only stack on the same kind", "上叠": "", "先拆掉": "remove first", "只能徒手": "by hand only", "召唤圣林领域": "summon a Sacred Grove", "敌持续受伤减速": "enemies take damage and slow", "你持续回血": "you regenerate", "巨树光柱": "great tree light pillar", "落叶特效": "falling-leaf effect", "按住拆": "hold to break", "向前冲锋": "charge forward", "向后翻滚": "roll backward", "强冻结": "strong freeze", "周围再摆": "place more around", "周围没有岸": "No shore nearby", "先把船开到岸边再下船": "sail to shore first", "环特效": "ring effect", "命中使敌人中": "hit inflicts", "类更痛": "hurts more", "命中电弧": "hit arcs lightning", "跃附近敌人": "leaps to nearby enemies", "咔": "Clack", "招": "move", "喝了": "Drank", "田收获": "harvest", "更痛": "hurts more", "色光粒特效": "light-particle effect", "圣光新星": "Holy Nova", "圣光爆发": "Holy Burst", "翻倍": "doubled", "日轮光环特效": "sun-halo effect", "墙太少": "too few walls", "已打开": "Opened", "夜行": "Night", "大范围瘟疫": "wide plague", "持续": "lasting", "大量": "lots of", "高温炼制": "smelt at high heat", "黑了": "dark", "屏障": "Barrier", "湮灭": "Annihilation", "飞弹": "Missile", "守护": "Guard", "不能拆": "cannot break", "点按开箱": "Tap to open", "小心": "Careful", "已经开过了": "already opened", "空空如也": "empty", "审判光柱轰击至多": "judgement pillars strike up to", "敌各": "enemies for", "堂光柱特效": "pillar effect", "对应": "matching", "小憩一会儿": "rest a while", "苗": "Sprout", "屋内至少": "at least indoors", "盖好了": "roofed", "用完了": "used up", "切回普通": "back to normal", "极稀有的": "extremely rare", "开采": "Mine", "发光发热": "glows and heats", "站久了烫脚": "hot to stand on", "怕它": "fear it", "已拥有": "Owned", "已经": "already", "饱了": "full", "已经学会": "already learned", "已经很饱了": "already full", "已经是": "already", "已经有": "already have", "睡觉并设为重生点": "sleep and set respawn", "建造": "Build", "开关门": "open/close door", "怪过不来": "monsters cannot pass", "开局选定后": "Chosen at the start, then", "老玩家首次选": "veterans choosing first", "不丢任何东西": "lose nothing", "倾向": "preference", "必备": "essential", "改选其他": "switch to another", "待够了": "waited enough", "赶路": "travel", "微光": "faint light", "快速航行": "fast sailing", "稀有掉落": "rare drop", "持续回血光柱": "healing pillar", "慢速高伤": "slow, heavy damage", "震地范围": "slam area", "砸": "Smash", "快": "fast", "扇形射出": "fan shot", "打造": "Forge", "点按图标释放": "tap icon to cast", "血": "Health", "挖矿如切豆腐": "mines like butter", "挖矿飞快": "very fast mining", "矿获得": "ore for", "后才能": "before you can", "它": "it", "接取后去": "after accepting, go to", "距离更长": "longer range", "放下后炼": "place to smelt", "和合成": "and craft", "放下后烧": "place to smelt", "放下后睡觉回血并设重生点": "place, sleep to heal and set respawn", "放下后站在旁边": "place and stand beside it", "放下后": "place it", "站在旁边": "stand beside it", "后按": "then press ", "打开储物": "open storage", "点按格子放": "Tap a tile to place", "方约": " about ", "方": "", "旁边才能做": "beside it to craft", "冲击": "Impact", "击退周围敌人": "knock back nearby enemies", "自身加速": "speed yourself up", "龙卷特效": "tornado effect", "杖三形态": "staff, three forms", "时空疾驰": "Time Rush", "星辰熄灭": "The stars go out", "三相之影在黑暗中睁开眼睛": "the Triad shadow opens its eyes in the dark", "它戴着": "It wears", "等着": "waiting for", "的挑战者": " challenger", "普通": "Normal", "夜里": "at night", "紫黑拖尾特效": "violet trail effect", "最多叠": "stack up to", "格高": " tiles high", "有客人挡着": "a guest is in the way", "别把人砌进墙里": "do not wall people in", "做高级": "craft advanced", "装好了": "Installed", "未成形的": "unfinished", "里不能乱建": "cannot build freely in", "去村外找空地": "find open ground outside", "来了": "has arrived", "来到了你的": "came to your", "极寒领域": "Frost Domain", "批量": "batch", "树皮年轮": "bark and rings", "改为": "changed to", "被动守候": "waits passively", "卖种": "sells seeds", "格外": " tiles away", "先回去开它": "go back for it first", "别把船舱里的东西丢了": "do not lose what is in the hold", "格没有敌人": " tiles, no enemies", "别浪费": "do not waste it", "格的": "-tile", "靠墙放下后可攀爬高低差": "place against a wall to climb", "靠好了": "Leaned", "贴着它就能爬上高处": "climb beside it to get higher", "棍": "Stick", "横扫": "Sweep", "点燃": "Ignite", "针": "Needle", "针术": "Needle", "水不能": "water cannot", "航行一般": "average sailing", "水里不能": "cannot in water", "永夜降临周围": "eternal night falls around", "致盲减速": "blind and slow", "星空漩涡特效": "star-vortex effect", "永夜领域": "Eternal Night Domain", "沙": "Sand", "合成或烧制": "craft or smelt", "没有敌意": "is not hostile", "才有效": "to work", "没有船": "No boat", "没有这个图腾": "No such totem", "没有这本附魔书": "No such enchanting book", "找": "Find", "买或": "buy or", "没有这瓶药水": "No such potion", "去摘": "go pick", "或打猎吧": "or hunt", "颗": "", "水边挖地获得": "dig by the water", "做地毯": "make carpets", "掉或做": "drop or craft", "沿用": "uses", "体系": "system", "施法涨": "casting gains", "系各初": " schools, basic", "命中回魔": "restore mana on hit", "点开学": "Tap to learn", "减半其物理减伤": "halves its physical reduction", "丛摘取": "pick from bushes", "染色": "Dye", "插好了": "Planted", "夜里照明驱怪": "lights the night and repels monsters", "球": "Ball", "溅射": "Splash", "球术书": "Ball Book", "苗术": "Sprout", "挂好了": "Hung", "照得远": "shines far", "不敢靠近": "dare not approach", "石弹震地破甲": "stone shot slams and breaks armor", "点开或低血按": "Tap, or when health is low press", "点开或低魔按": "Tap, or when mana is low press", "点燃敌人持续掉血": "ignite enemies to burn over time", "煤": "Coal", "照明驱怪强于": "repels monsters better than", "燃料": "Fuel", "物品": "Item", "清除中": "Clearing", "不用": "no need", "绽放": "Bloom", "用了": "Used", "电弧": "Arc", "电弧术": "Arc", "步": "step", "睡了一觉": "Slept", "亮了": "dawn", "睡觉回血": "sleep to heal", "瞬移到最近敌人身后影袭": "teleport behind the nearest enemy and strike", "蝙蝠": "Bat", "特效": "effect", "建好了": "Built", "比": "than", "结实得多": "much sturdier", "合成或": "craft or", "烧制": "smelt", "结实": "Sturdy", "震地溅射": "slam splash", "石弹术": "Stone Shot", "砍树如切豆腐": "chops like butter", "砍树掉落": "chopping drops", "砍树更快": "chop faster", "砍树最快": "fastest chopping", "更多": "more", "砍树极快": "very fast chopping", "砍树获得": "chop for", "建造和": "building and", "的基础": " basics", "砍树飞快": "very fast chopping", "地面掉落": "ground drops", "按住格子拆": "hold a tile to break", "草地掉落": "grass drops", "祝福": "Blessing", "离开了": "left", "离得太近了": "Too close", "先退一步再放": "step back first", "空地": "open ground", "穿着": "Wearing", "穿透一线敌人": "pierce enemies in a line", "透光挡怪": "lets light in, blocks monsters", "站上去滑行": "slide when standing on it", "站起来了": "Standing", "烧砖": "fire bricks", "叠放": "Stack", "红色": "Red", "纺": "Spin", "结实的": "Sturdy", "结实石瓦": "sturdy stone tiles", "缺": "Missing", "耐久": "durability", "脚下放陷阱": "place a trap at your feet", "触发范围": "trigger area", "航行快": "fast sailing", "古朴": "Rustic", "和少量": "and a little", "点燃了": "Lit", "站在附近会慢慢回血": "stand nearby to slowly heal", "蓄力狙击": "Charged Snipe", "必": "surely", "蓝染": "Blue-dyed", "蓝色": "Blue", "藤蔓弹": "Vine Shot", "缠绕减速": "entangle and slow", "绿叶藤蔓特效": "leaf-vine effect", "藤蔓缠绕": "Vine Entangle", "藤蔓缠绕减速敌人": "vines entangle and slow enemies", "纺成": "spin into", "地毯": "Carpet", "要站在水边才能下水放船": "Stand by the water to launch a boat", "它开战": "fight it", "请用": "Use ", "之": "of ", "减伤减半": "damage reduction halved", "不能用": "cannot use", "书与": "book and", "书在": "book in", "里放": "place in", "会来用": "will come to use", "卖初": "sells basic", "还没有本": "No class", "面板做或找": "craft in the panel or find", "这个格子已经有东西了": "That tile is occupied", "这个格子有树": "That tile has a tree", "草丛": "bush", "先清掉再放": "clear it first", "这里已经是空地了": "Already open ground", "远程": "Ranged", "成长并有": "grows, with", "远程射": "ranged shots", "追踪飞弹": "homing missiles", "打开时你能过": "open: you can pass", "过不来": "cannot pass", "你可以": "You can", "照明驱怪比": "repels monsters better than", "强得多": "much stronger", "透光": "lets light through", "结实的石瓦": "sturdy stone tiles", "材": "material", "钻地中": "Burrowed", "打不到": "cannot hit it", "以上才能": "or above to", "代工": "crafting service", "免": "free", "界面": "UI", "才能": "to", "铛": "Clang", "长按": "Long-press", "按钮切换": "buttons", "门关上了": "Door closed", "门开了": "Door open", "还是过不来": "still cannot pass", "附近已经有一艘船了": "A boat is already nearby", "盯着你": "watching you", "先打跑或甩掉它们再睡": "drive them off before sleeping", "先做一张": "craft one first", "放下": "Place", "审判无处落下": "Judgement has nowhere to fall", "无处可劈": "nowhere to strike", "附近没有船": "No boat nearby", "附近没有门": "No door nearby", "可互动": "to interact with", "也掉": "also drops", "极稀有": "extremely rare", "附魔成功": "Enchanted", "砸向最强敌人": "smash the strongest enemy", "范围": "area", "矿掉落": "ore drops", "雷霆": "Thunder", "雷霆万钧": "Thunderfall", "旁边才能用附魔书": "beside it to use enchanting books", "旁边才能附魔": "beside it to enchant", "靠墙攀爬高低差": "climb height differences by walls", "面前这格有东西": "The tile ahead is occupied", "换一格空草地种": "try an empty grass tile", "图腾才能传送你过去": "totem to teleport there", "它就在前方": "It is just ahead", "边缘没有落脚点": "No footing at the edge", "图腾没有消耗": "Totem not consumed", "额外减伤": "extra damage reduction", "额外": "extra", "刃": "Blade", "强击退": "strong knockback", "青色旋": "cyan swirl", "拖尾特效": "trail effect", "刃术": "Blade", "暴之眼": "Storm Eye", "暴席卷": "storm sweeps", "大击退": "big knockback", "暴漩涡特效": "storm-vortex effect", "飞出再飞回": "flies out and returns", "高低差太大": "Too steep", "够不着这个格子": "Cannot reach that tile", "炼成": "smelt into", "魔力": "Mana", "不够挥": "not enough to swing", "不够释放": "not enough to cast", "不再耗": "no longer costs", "要种在草地": "plant on grass", "边的": "side", "里升格": "ascend in", "或新开局直接": "or choose in a new game", "升格成功": "Ascended", "各": "each", "线练满": "line maxed", "再挑战": "then challenge", "还差": "still need", "象": "sky", "领域": "Domain", "仆从": "minions", "影蚀": "Shadow Erosion", "大军": "army", "二": "II", "领域展开": "domain unfolds", "瞬移与": "teleport and", "只回应": "only answers", "终焉": "Finale", "击退": "Knockback", "走过才显示": "shown once explored", "还没熟": "not ripe yet", "再等一会儿": "wait a little", "黄色就能收": "harvest when yellow", "分钟成熟变": "minutes to ripen, turns", "黄": "yellow", "或在": "or in", "面板做": "craft in the panel", "开了": "open", "达成": "Achieved", "告示": "Notice", "东南客栈可休息": "southeast inn to rest", "门按": "door, press", "开关": "toggle", "建房": "Build a house", "墙": "Wall", "窗围合封闭": "windows enclose it", "占": "make up", "未完成": "unfinished", "门": "Door", "围出": "enclose", "会来访": "will visit", "这里是": "This is", "切换为": "Switched to", "钻地突袭": "Burrow Ambush", "到手": "got it", "大增": "greatly increased", "劈": "Cleave", "劈震地": "cleave slam", "以上才能开采": "or above to mine", "储物": "Storage", "有书": "has books", "能合成": "can craft", "书是": "book is", "这件": "this", "喷": "Spray", "破": "Break", "突袭": "Ambush", "休息回血": "rest to heal", "召唤水藤": "summon water vines", "还没学这个": "not learned yet", "买书": "buy the book", "底部有": "at the bottom", "全表": "full table", "距离": "distance", "标记": "Marker", "彩色圈": "colored ring", "已生效": "active", "看屏幕边缘": "watch the screen edge", "生效": "active", "头指向四大": "arrows point to the Four", "看": "look", "图腾传送": "Totem teleport", "已到": "arrived at", "图腾感应": "Totem sense", "睡觉": "Sleep", "打开船舱储物": "open the hold", "基础与": "Basics and", "存档已迁移": "Save migrated", "在你附近生成": "generated near you", "未接": "not accepted", "靠岸下船": "dock and disembark", "撞坏了": "crashed", "下潜行": "crouch to sneak", "很难发现你": "hard to spot you", "强化": "Empower", "陷阱布置": "Trap Set", "陷阱触发": "Trap triggered", "投石": "Rock Throw", "全": "all ", "去": "go ", "习": "", "是": "is ", "旋": "Whirl", "无": "No ", "留着": "keep", "速": "speed", "浏览器": "browser", "玩": "play", "生": "", "游戏": "game", "由": "by ", "种子程序生成": "seed-generated", "以无限向外探索": "explore endlessly", "雪山": "snowy mountains", "抵挡": "hold off", "俯视角像素": "top-down pixel", "支持键盘": "keyboard", "手机触屏": "touch", "自动保": "auto-save", "进度": "progress", "类似": "like", "简化版": "lite", "棵树": " tree", "块": " block", "下水": "launched", "船停": "boat moored", "再": "again ", "不灭结界": "Eternal Ward", "攻速极": "very fast attacks", "结构": "structure", "多余": "spare", "程远": "long range", "来": "come ", "你": "you", "不再符合条件": "no longer qualifies", "每次开局都会生成一张新地图": "Every run generates a new map", "向任何方向走都不会到头": "walk any direction and never reach the edge", "白天采集和打猎": "Gather and hunt by day", "天黑前生好营火": "light a campfire before dark", "移动": "Move", "加速奔跑": "sprint", "蹲下潜行": "crouch to sneak", "怪物很难发现你": "monsters will hardly spot you", "空格跳跃": "Space to jump", "鼠标": "Mouse", "攻击/采集": "Attack / gather", "朝鼠标方向": "toward the cursor", "放置或破坏": "Place or break", "由底部": "switched by the bottom", "被蛮王追击进入战斗状态时右键改为格挡": "right-click blocks while the Barbarian King hunts you", "砍树": "Chop trees", "摘浆果": "pick berries", "按住连续": "hold to repeat", "选要放的东西": "Choose what to place", "切换要放的东西": "Cycle placement", "反向": "reverse", "背包(点方块选中、点食物吃)": "Backpack (tap blocks to select, food to eat)", "制作面板": "Crafting panel", "吃食物/低血喝生命药水": "Eat / drink a health potion when low", "床边睡觉": "Sleep by a bed", "切换武器(剑/弓/矛/枪/法杖/鞭子/战锤/回旋镖/炸弹)": "Switch weapon (sword/bow/spear/gun/staff/whip/hammer/boomerang/bomb)", "放船/上下船": "Launch / board boat", "钢铁船船舱储物": "Steel boat hold", "开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以)": "Doors / chests / treasure / talk & trade with NPCs (right-click or tap works too)", "速度/夜视药水和Boss引导图腾在背包点开使用(接了讨伐任务后图腾传送到Boss领地边缘)": "Use speed/night-vision potions and boss guide totems from the backpack (totems teleport you to the boss territory edge once the hunt is accepted)", "释放已学法术(耗魔法值,蓝条自动回复)": "Cast learned spells (costs mana, which regenerates)", "切换法术": "Switch spell", "法杖攻击也耗魔法": "Staff attacks also cost mana", "魔导士用魔法石卖初/中级": "the Magister sells basic/intermediate for Magic Stones", "Boss掉高级": "bosses drop advanced", "遗迹宝箱随机中级": "ruin chests give random intermediate", "附魔台抄写": "scribe at an Enchanting Table", "怪物残页": "monster page fragments", "背包底部有完整法术表": "full spell table at the bottom of the backpack", "系各初/中/高": " schools, basic/intermediate/advanced", "释放技能栏": "Cast skill-bar", "技能(左下角小图标看冷却,手机点按)": "skills (cooldowns bottom-left, tap on mobile)", "切换技能组/三相武器形态": "Switch skill set / Triad weapon form", "开局选职业锁定": "Class locks at creation", "战士剑矛锤鞭": "Warrior: sword/spear/hammer/whip", "射手弓枪回旋镖": "Archer: bow/gun/boomerang", "法师法杖法术书": "Mage: staff/spell books", "斧镐工具与炸弹通用": "axes, pickaxes and bombs are universal", "转职=清档重开(菜单": "changing class = wipe and restart (menu", "按钮,二次确认)": "button, double-confirm)", "打开全屏大地图": "Open the full map", "已探索地形": "explored terrain", "房子/遗迹/宝箱/Boss标记": "house/ruin/chest/boss markers", "拖动缩放": "drag & zoom", "迷雾可开关": "fog toggle", "村庄猎人卖讨伐地图": "the village Hunter sells the Hunt Map", "并发布讨伐任务": "and posts hunt quests", "买后屏幕边缘箭头追踪四大Boss固定领地": "edge arrows then track the Four fixed territories", "打开菜单看按键/暂停": "Menu / keys / pause", "开关声音": "toggle sound", "底部四个按钮": "Bottom four buttons", "放置、破坏、制作、背包,就这四个": "Place, Break, Craft, Backpack — just those four", "左侧滑动": "Swipe left side", "按住屏幕任意位置出现摇杆": "hold anywhere for the joystick", "攻击按钮": "Attack button", "砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程)": "Chop, mine, pick, attack/shoot (ranged with bow/gun/staff)", "在背包里看铠甲武器": "check armor & weapons in the backpack", "制作面板做装备": "craft gear in the panel", "绿色按钮跳跃": "green button jumps", "右上角": "top-right", "打开背包": "opens the backpack", "在背包里选要放的方块、点食物吃东西": "pick blocks and eat food in the backpack", "点按 NPC 交易": "tap NPCs to trade", "紫色法术按钮释放法术(长按切换)": "purple spell button casts (long-press to switch)", "荒野之书": "Book of the Wilds", "点物品看简介": "Tap an item for details", "点方块/建筑选中放置": "tap blocks/buildings to select placement", "点食物吃掉": "tap food to eat", "合上书": "close the book", "你倒下了": "You have fallen", "物资清零 · 生命和饱食回满 · 有床在床边醒来,没有床在出生区附近重生": "Supplies cleared · health & food restored · wake by your bed, or near the spawn zone", "立即重生": "Respawn Now", "不点也会在几秒后自动重生": "Auto-respawn in a few seconds", "先不选": "Not now", "拖动平移 · 滚轮/双指缩放": "Drag to pan · scroll / pinch to zoom", "Boss固定领地": "Boss territories", "实线圈=已现身": "solid ring = present", "虚线圈=领地位置(猎人处买讨伐地图后追踪)": "dashed ring = territory (track after buying the Hunt Map)", "湖泊/海洋": "Lake/Ocean", "吃浆果": "Eat Berries", "吃鹿肉": "Eat Venison", "斧镐剑": "tools", "拆方块": "remove blocks", "放方块": "place blocks", "背包菜单": "Backpack", "帮助与菜单": "Help & menu", "关闭背包": "Close backpack", "物品分类": "Item categories", "声音已关闭": "Sound off", "声音已开启": "Sound on", "已关闭": "off", "已开启": "on", "出生安全区": "Spawn Safe Zone", "点开选中": "tap to select", "内魇天象": "Nightmare Sky", "神之内魇领域": "Domain of the Nightmare Within the God", "村庄(铁匠·农民·猎人)": "Village (Smith · Farmer · Hunter)", "你 ": "You "};
 Object.assign(I18N_DICT,{"沙丘之下传来隆隆声,热浪扭曲了空气——": "A rumble rolls beneath the dunes, heat twisting the air —", "虫母钻出黄沙,火焰在甲壳上流淌。": "the Broodmother bursts from the sand, flames flowing over her shell.", "山巅传来咆哮,碎石滚落悬崖——": "A roar rolls from the summit, scree tumbling down the cliffs —", "蛮王拄着巨棒,俯视着闯入者。": "the Barbarian King leans on his great club, glaring down at the intruder.", "寒风骤起,雪花在空中凝成冰晶——": "A cold wind rises, snowflakes freezing into crystals —", "巫妖自冰湖雾气中缓缓现身。": "the Lich emerges slowly from the frozen-lake mist.", "毒雾翻涌,萤火虫惊散——": "Poison fog churns, fireflies scatter —", "法皇的法阵在泥沼上亮起幽光。": "the Archmage's circle glows over the mire.", "星辰熄灭,三相之影在黑暗中睁开眼睛——": "The stars go out; a threefold shadow opens its eyes in the dark —", "它戴着荒野王冠,等着三位一体的挑战者。": "it wears the Crown of the Wilds, waiting for the Trinity challenger.", "讨伐任务进行中:主动攻击它,战斗开始!": "Hunt in progress: strike first and the battle begins!", "它暂时不会攻击你——先去村庄猎人处接讨伐任务": "It will not attack you yet — accept the hunt from the village Hunter first", "跳过 ▸": "Skip ▸", "终焉": "Finale", "内魇领地": "Nightmare Territory"});
@@ -9766,7 +9809,7 @@ const cur=$('qbCur');let sx=0,sy=0,t0=0,lastTap=0;
 cur.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;t0=Date.now();
 cur.setPointerCapture&&cur.setPointerCapture(e.pointerId);});
 cur.addEventListener('pointerup',e=>{
-const dx=e.clientX-sx,dy=e.clientY-sy;
+const _v=gyroVec(e.clientX-sx,e.clientY-sy),dx=_v.x,dy=_v.y;
 if(Math.abs(dx)>34&&Math.abs(dx)>Math.abs(dy)){ /* swipe gesture */
 const idx=Math.max(0,qbCurRef?qbItems.findIndex(x=>x.type===qbCurRef.type&&x.key===qbCurRef.key):qbItems.findIndex(x=>x.on));
 const next=qbItems[(idx+(dx<0?1:-1)+qbItems.length)%qbItems.length];
@@ -9804,7 +9847,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['混 沌 位 格 版','CHAOS RANK EDITION'];
+const CHAR_VER=['混 沌 位 格 版 · 角 度 感 应','CHAOS RANK · GYRO EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -13175,7 +13218,7 @@ function openGodTalk(){
   if(!godTalkEl){
     godTalkEl=document.createElement('div');godTalkEl.id='godTalk';
     godTalkEl.style.cssText='position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,16,40,.35);pointer-events:auto';
-    document.body.appendChild(godTalkEl);
+    ($('app')||document.body).appendChild(godTalkEl);
   }
   const lines=angelRank()
     ?['神·上帝:「位格已在你身。去吧,光与你同行。」']
@@ -14215,7 +14258,7 @@ function rankTalk(who){
   if(!rankTalkEl){
     rankTalkEl=document.createElement('div');rankTalkEl.id='rankTalk';
     rankTalkEl.style.cssText='position:fixed;inset:0;z-index:92;display:flex;align-items:flex-end;justify-content:center;background:rgba(16,8,28,.4);pointer-events:auto';
-    document.body.appendChild(rankTalkEl);
+    ($('app')||document.body).appendChild(rankTalkEl);
   }
   const dark=!god;
   let i=0;
@@ -14982,7 +15025,7 @@ function ensureLoadEl(){
   loadEl.id='loadOverlay';
   loadEl.innerHTML='<div class="ring"></div><div class="ttl">无 尽 荒 野</div>'
     +'<div class="bar"><i></i></div><div class="sub"></div>';
-  document.body.appendChild(loadEl);
+  ($('app')||document.body).appendChild(loadEl);
   return loadEl;
 }
 function showLoad(label){
@@ -15098,7 +15141,7 @@ function ensureFpsEl(){
     +'top:calc(64px + env(safe-area-inset-top));z-index:60;pointer-events:none;'
     +'background:rgba(10,10,24,.55);color:#b8ffc8;border:1px solid rgba(140,255,170,.35);'
     +'border-radius:8px;padding:2px 8px;font:700 12px monospace;display:none';
-  document.body.appendChild(fpsEl);
+  ($('app')||document.body).appendChild(fpsEl);
   return fpsEl;
 }
 const _renderFps=render;
@@ -15402,6 +15445,136 @@ window.__wilds.rank={netherRank,chaosRank,rankAttrBonus,triReady,tenKingsDone,
   testClearNeutral:rankTestClearNeutral};
 Object.assign(window.__wilds,{damageMonster,interactNearest});
 
+
+/* ================= 手机角度感应:检测手机角度自动旋转屏幕 =================
+   设置开关 SET.gyro(记住选择)。开启时按需请求 DeviceOrientation 权限
+   (iOS 需手势触发 requestPermission,安卓直接监听)。beta/gamma 判定
+   横持/竖持(阈值+迟滞+持续300ms防抖);与系统方向不一致时用 CSS
+   旋转 #app 根容器并交换尺寸(不依赖系统旋转锁),gyroMap/gyroVec
+   同步变换触摸/摇杆/瞄准坐标。事件 rAF 节流,不影响帧数。 */
+let gyroRot=0,gyroOn=false,gyroListening=false,gyroTarget=null,
+    gyroCand=null,gyroCandT=0,gyroLastEv=0,gyroRaf=0,gyroPending=null,gyroWarned=false;
+function gyroMap(cx,cy){ /* client 坐标 -> #app 局部坐标 */
+  const r=app.getBoundingClientRect();
+  if(!gyroRot)return{x:cx-r.left,y:cy-r.top};
+  const bx=cx-r.left,by=cy-r.top;
+  return gyroRot===90?{x:by,y:r.width-bx}:{x:r.height-by,y:bx};
+}
+function gyroVec(dx,dy){ /* client 位移向量 -> #app 局部向量 */
+  if(gyroRot===90)return{x:dy,y:-dx};
+  if(gyroRot===-90)return{x:-dy,y:dx};
+  return{x:dx,y:dy};
+}
+function gyroLandSync(){
+  const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  const land=gyroRot!==0||((coarse||(typeof isTouch!=='undefined'&&isTouch))
+    &&app.clientWidth>app.clientHeight);
+  app.classList.toggle('land',!!land);
+}
+function gyroApply(rot){
+  if(rot===gyroRot)return;
+  gyroRot=rot;
+  app.classList.toggle('gyro90',rot===90);
+  app.classList.toggle('gyro270',rot===-90);
+  try{joyId=null;joyO=null;joy.x=joy.y=0;$('stickBase').style.display='none';}catch(e){}
+  const relayout=()=>{gyroLandSync();try{resize();}catch(e){}
+    try{if(typeof cutOpen!=='undefined'&&cutOpen)cutResize();}catch(e){}
+    try{updateHud();}catch(e){}
+    try{if(typeof mapOpen!=='undefined'&&mapOpen)drawBigMap();}catch(e){}};
+  requestAnimationFrame(relayout);
+  setTimeout(relayout,340); /* 过渡动画结束后再对齐一次画布 */
+}
+function gyroDecide(beta,gamma){
+  let want=gyroTarget;
+  if(Math.abs(gamma)>=55)want='landscape';
+  else if(Math.abs(gamma)<=35&&Math.abs(beta)>=35)want='portrait';
+  if(want!==gyroTarget){
+    if(gyroCand!==want){gyroCand=want;gyroCandT=performance.now();return;}
+    if(performance.now()-gyroCandT<300)return; /* 持续约300ms才切换,防抖 */
+    gyroTarget=want;gyroCand=null;
+  }else gyroCand=null;
+  if(!gyroTarget)return;
+  const vpLand=window.innerWidth>window.innerHeight;
+  let rot=0;
+  if(gyroTarget==='landscape'&&!vpLand)rot=gamma>=0?90:-90;
+  else if(gyroTarget==='portrait'&&vpLand){
+    const ang=(window.screen&&screen.orientation&&screen.orientation.angle)||0;
+    rot=ang===90?90:-90;
+  }
+  gyroApply(rot);
+}
+function gyroOnEvent(e){
+  if(!e||e.beta===null||e.gamma===null||e.beta===undefined||e.gamma===undefined)return;
+  gyroLastEv=performance.now();
+  gyroPending={beta:e.beta,gamma:e.gamma};
+  if(gyroRaf)return;
+  gyroRaf=requestAnimationFrame(()=>{gyroRaf=0;
+    if(gyroOn&&gyroPending)gyroDecide(gyroPending.beta,gyroPending.gamma);});
+}
+async function gyroStart(){
+  try{
+    if(typeof DeviceOrientationEvent==='undefined')return false;
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();
+      if(r!=='granted')return false;
+    }
+    if(!gyroListening){window.addEventListener('deviceorientation',gyroOnEvent);gyroListening=true;}
+    return true;
+  }catch(e){return false;}
+}
+function gyroStop(){
+  gyroOn=false;gyroTarget=null;gyroCand=null;
+  if(gyroListening){window.removeEventListener('deviceorientation',gyroOnEvent);gyroListening=false;}
+  gyroApply(0);
+}
+window.addEventListener('resize',()=>{gyroLandSync();
+  if(gyroOn&&gyroPending)gyroDecide(gyroPending.beta,gyroPending.gamma);});
+try{gyroLandSync();}catch(e){}
+try{
+  const row=$('setRow');
+  if(row&&!$('sGyro')){
+    const b=document.createElement('button');b.id='sGyro';b.type='button';
+    const supported=typeof DeviceOrientationEvent!=='undefined';
+    const label=()=>{
+      b.textContent=!supported?L('📱 角度感应:不可用','📱 Gyro rotate: N/A')
+        :L('📱 角度感应:','📱 Gyro rotate: ')+(SET.gyro?L('开','On'):L('关','Off'));
+      b.classList.toggle('on',!!SET.gyro&&supported);};
+    if(!supported)b.disabled=true;
+    b.addEventListener('click',async()=>{
+      if(SET.gyro){SET.gyro=false;saveSet();gyroStop();label();
+        toast(L('角度感应已关闭,跟随系统方向','Gyro rotate off; following system orientation'));return;}
+      const ok=await gyroStart();
+      if(!ok){toast(L('角度感应权限被拒绝或设备不支持','Gyro permission denied or unsupported'));label();return;}
+      SET.gyro=true;gyroOn=true;saveSet();label();gyroWarned=false;
+      toast(L('📱 角度感应已开启:横持手机自动横屏','📱 Gyro rotate on: hold sideways for landscape'));
+      setTimeout(()=>{if(gyroOn&&!gyroWarned&&performance.now()-gyroLastEv>1800){
+        gyroWarned=true;toast(L('未检测到角度传感器信号','No orientation sensor signal detected'));}},2000);
+    });
+    label();row.appendChild(b);
+    window.__wilds.gyroLabel=label;
+    const _gyroRefresh=refreshOwnLabels;
+    refreshOwnLabels=function(){_gyroRefresh();label();};
+  }
+}catch(e){}
+/* 上次开启过:安卓直接恢复监听;iOS 需手势,在首次点按时请求权限 */
+try{
+  if(SET.gyro&&typeof DeviceOrientationEvent!=='undefined'){
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      const arm=async()=>{window.removeEventListener('pointerdown',arm,true);
+        if(!SET.gyro)return;
+        const ok=await gyroStart();
+        if(ok)gyroOn=true;
+        else{SET.gyro=false;saveSet();
+          if(window.__wilds.gyroLabel)window.__wilds.gyroLabel();}};
+      window.addEventListener('pointerdown',arm,true);
+    }else gyroStart().then(ok=>{if(ok)gyroOn=true;});
+  }
+}catch(e){}
+window.__wilds.gyro={get rot(){return gyroRot;},get on(){return gyroOn;},
+  get target(){return gyroTarget;},map:gyroMap,vec:gyroVec,
+  decide:gyroDecide,apply:gyroApply,start:gyroStart,stop:gyroStop,
+  setOn:v=>{gyroOn=!!v;},get joy(){return joy;},
+  tile:(x,y)=>screenToTile(x,y)};
 
 hasSave=load();
 if(!hasSave)newWorld();
