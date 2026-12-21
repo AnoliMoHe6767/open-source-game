@@ -258,7 +258,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #cutSkip{position:absolute;z-index:4;right:calc(14px + var(--safe-right));top:calc(10vh + 10px);min-height:46px;padding:9px 20px;border-radius:999px;border:1.5px solid rgba(255,255,255,.7);background:rgba(0,0,0,.5);color:#fff;font:700 14px var(--font);cursor:pointer;touch-action:manipulation}
 #cutNext{position:absolute;z-index:3;right:calc(16px + var(--safe-right));bottom:calc(10vh + 12px);color:rgba(255,255,255,.85);font-size:12px;text-shadow:0 1px 6px #000;animation:cutPulse 1.6s infinite}
 @keyframes cutPulse{0%,100%{opacity:.45}50%{opacity:1}}
-#respawnFade{position:absolute;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(20,30,20,.25),rgba(0,0,0,.88));color:#fff6dd;font-size:min(26px,6vw);font-weight:800;letter-spacing:.2em;text-align:center;padding:20px;box-sizing:border-box;cursor:pointer}
+#respawnFade{position:absolute;inset:0;pointer-events:none;z-index:47;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(20,30,20,.25),rgba(0,0,0,.88));color:#fff6dd;font-size:min(26px,6vw);font-weight:800;letter-spacing:.2em;text-align:center;padding:20px;box-sizing:border-box;cursor:pointer}
 #respawnFade[hidden]{display:none!important}
 .setRow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .setRow button{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--fg);font:700 13px var(--font);cursor:pointer;touch-action:manipulation}
@@ -511,24 +511,48 @@ const chunks=new Map();
 /* 流畅优化版: adaptive quality + per-frame tile cache. PERF.level
    0=full,1=phone smooth,2=emergency. FC memoizes getB/getH/objAt/stAt
    within one frame (they were recomputed ~8x per tile per frame). */
-const PERF={level:(typeof navigator!=='undefined'&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||''))?1:0,ema:16,slow:0,frame:0};
+const PERF={level:(typeof navigator!=='undefined'&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||''))?1:0,ema:16,slow:0,fast:0,frame:0};
 const FC={b:new Map(),h:new Map(),o:new Map(),s:new Map()};
 function fcClear(){FC.b.clear();FC.h.clear();FC.o.clear();FC.s.clear();}
 function fcKey(x,y){return (x+32768)*65536+(y+32768);}
 /* 0 deep,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert,8 destroyed,9 swamp,10 oasis,11 ice lake */
 const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[78,138,62],[138,141,145],[238,243,247],[217,179,106],[122,90,58],[74,96,58],[96,168,92],[178,222,238],[92,78,66],[58,56,62],[232,93,16]];
+/* precomputed ground palette: [biome][quantised light] -> colour string for
+   top / south cliff / east cliff, so render builds no colour strings */
+const PAL_TOP=[],PAL_CS=[],PAL_CE=[],PAL_WEDGE=[];
+for(let b=0;b<BASE.length;b++){
+  const c=BASE[b],top=[],cs=[],ce=[];
+  for(let q=0;q<=64;q++){const f=q/40;
+    top.push('rgb('+((c[0]*f)|0)+','+((c[1]*f)|0)+','+((c[2]*f)|0)+')');
+    const fs=f*.5,fe=f*.68;
+    cs.push('rgb('+((c[0]*fs)|0)+','+((c[1]*fs)|0)+','+((c[2]*fs)|0)+')');
+    ce.push('rgb('+((c[0]*fe)|0)+','+((c[1]*fe)|0)+','+((c[2]*fe)|0)+')');
+  }
+  PAL_TOP.push(top);PAL_CS.push(cs);PAL_CE.push(ce);
+  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.34)');
+}
 /* Gaussian-hash terrain: hashed lattice points splat Gaussian bumps;
    a ridged Gaussian layer carves steep mountain spines and valleys. */
+/* 极致流畅版: lattice-point memo for gaussField. Neighbouring tiles share
+   the same 3x3 lattice cells, so caching (px,py,amp) per cell removes
+   ~54 hash calls per elevation sample. Math is identical -> same world. */
+const latticeCache=new Map();
 function gaussField(x,y,s,cell){
   const cx=Math.floor(x/cell),cy=Math.floor(y/cell);
   let sum=0,wsum=0;
+  const inv=1/(2*(cell*.62)*(cell*.62));
   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
     const gx=cx+i,gy=cy+j;
-    const px=(gx+hash(gx,gy,s+1))*cell,py=(gy+hash(gx,gy,s+2))*cell;
-    const amp=hash(gx,gy,s)*2-1;
-    const dx=x-px,dy=y-py,sg=cell*.62;
-    const w=Math.exp(-(dx*dx+dy*dy)/(2*sg*sg));
-    sum+=amp*w;wsum+=w;
+    const key=((gx+8192)*16384+(gy+8192))*1048576+s*64+cell;
+    let lp=latticeCache.get(key);
+    if(lp===undefined){
+      lp=[(gx+hash(gx,gy,s+1))*cell,(gy+hash(gx,gy,s+2))*cell,hash(gx,gy,s)*2-1];
+      if(latticeCache.size>24000){let n=0;for(const k of latticeCache.keys()){latticeCache.delete(k);if(++n>=6000)break;}}
+      latticeCache.set(key,lp);
+    }
+    const dx=x-lp[0],dy=y-lp[1];
+    const w=Math.exp(-(dx*dx+dy*dy)*inv);
+    sum+=lp[2]*w;wsum+=w;
   }
   return sum/Math.max(wsum,.001);
 }
@@ -540,6 +564,9 @@ function elevationAt(x,y){
   return Math.max(0,Math.min(1,e));
 }
 function biomeAt(x,y){return biomeAtE(x,y,elevationAt(x,y));}
+/* biome and height from a single elevation sample (layout/ruin/cave
+   searches used to pay elevationAt twice per tile) */
+function biomeHeightAt(x,y){const e=elevationAt(x,y),b=biomeAtE(x,y,e);return [b,heightForE(b,x,y,e)];}
 function biomeAtE(x,y,e){
   const m=fbm(x/36+300,y/36+300,seed+101);
   if(e<.37)return 0;
@@ -608,7 +635,15 @@ function chunk(cx,cy){
   const key=(cx+32768)*65536+(cy+32768);
   let c=chunks.get(key);
   if(!c){
-    if(chunks.size>900){let n=0;for(const k of chunks.keys()){chunks.delete(k);if(++n>=250)break;}}
+    if(chunks.size>900){
+      /* never evict spawn/bed chunks: respawn must not pay a chunk-gen storm */
+      const pin=new Set();
+      if(Number.isFinite(S.sx))for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+        pin.add(((Math.floor(S.sx/16)+dx)+32768)*65536+(Math.floor(S.sy/16)+dy)+32768);
+      for(const b of bedList)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+        pin.add(((Math.floor(b.x/16)+dx)+32768)*65536+(Math.floor(b.y/16)+dy)+32768);
+      let n=0;for(const k of chunks.keys()){if(pin.has(k))continue;chunks.delete(k);if(++n>=250)break;}
+    }
     c={b:new Uint8Array(256),o:new Uint8Array(256),h:new Int8Array(256)};
     for(let j=0;j<16;j++)for(let i=0;i<16;i++){
       const x=cx*16+i,y=cy*16+j,e=elevationAt(x,y),b=biomeAtE(x,y,e);
@@ -639,7 +674,7 @@ function rawO(x,y){return chunk(x>>4,y>>4).o[((y&15)<<4)|(x&15)];}
    in S.st ('gone' tombstones), so old saves stay compatible. */
 const ruinCache=new Map();
 function ruinInfo(rx,ry){
-  const key=seed+':'+rx+','+ry;
+  const key=(rx+32768)*65536+(ry+32768);
   if(ruinCache.has(key))return ruinCache.get(key);
   let info=null;
   if(hash(rx,ry,seed+777)<.5){
@@ -654,9 +689,9 @@ function ruinInfo(rx,ry){
     // on top of a player's old building.
     let hMin=99,hMax=-99;
     for(let yy=y0;yy<y0+d&&land;yy++)for(let xx=x0;xx<x0+w;xx++){
-      const b=biomeAt(xx,yy);
+      const bh=layoutTileMemo(xx,yy),b=bh[0];
       if(!(b===2||b===3||b===4||b===7||b===10)){land=false;break;}
-      const hh=heightFor(b,xx,yy);if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
+      const hh=bh[1];if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
     }
     if(hMax-hMin>2)land=false;
     if(land&&Math.hypot(cx,cy)>22)info={cx,cy,x0,y0,w,d};
@@ -716,16 +751,16 @@ function wallLike(t){return t==='wall'||t==='stoneWall'||t==='block'||t==='rwall
    # wall . floor L lava W water T trap R rail M mushroom C chest
    D stairs-down U stairs-up G gate V lever. Ore objects embedded in
    walls: 20 coal 21 gold 22 magic crystal 23 endless shard 24 crystal. */
-const DG_X=200000,DG_Y=200000,DG_SIZE=44,DG_FLOORS=5;
-const dgCache=new Map(),caveCache=new Map();
+const DG_X=200000,DG_Y=200000,DG_SIZE=128,DG_FLOORS=5;
+const dgCache=new Map(),caveCache=new Map();let caveFirst={seed:-1,sx:0,sy:0,first:null};
 function dgLoc(x,y){
   const fx=x-DG_X,fy=y-DG_Y;
   if(fx<0||fy<0||fy>=DG_SIZE)return null;
-  const floor=Math.floor(fx/64)+1,lx=fx%64;
+  const floor=Math.floor(fx/160)+1,lx=fx%160;
   if(floor<1||floor>DG_FLOORS||lx>=DG_SIZE)return null;
   return {floor,lx,ly:fy};
 }
-function dgOrigin(floor){return {x:DG_X+(floor-1)*64,y:DG_Y};}
+function dgOrigin(floor){return {x:DG_X+(floor-1)*160,y:DG_Y};}
 function inDg(){return !!dgLoc(Math.floor(S.px),Math.floor(S.py));}
 function dgFloorNow(){const l=dgLoc(Math.floor(S.px),Math.floor(S.py));return l?l.floor:0;}
 function ensureDg(){
@@ -745,15 +780,15 @@ function dgGen(floor){
   const rooms=[];
   const carve=(cx,cy,w,h)=>{for(let y=cy-(h>>1);y<cy-(h>>1)+h;y++)for(let x=cx-(w>>1);x<cx-(w>>1)+w;x++)set(x,y,'.');
     rooms.push({cx,cy,w,h});return rooms[rooms.length-1];};
-  const entry=carve(6,22,8,8);
+  const entry=carve(12,64,11,11);
   let bossRoom=null;
-  if(floor===DG_FLOORS)bossRoom=carve(36,22,11,11);
-  const nRooms=6+floor;
+  if(floor===DG_FLOORS)bossRoom=carve(108,64,17,17);
+  const nRooms=20+floor*4;
   for(let i=0;i<nRooms;i++){
-    const cx=8+Math.floor(rnd()*30),cy=5+Math.floor(rnd()*34);
-    if(Math.hypot(cx-entry.cx,cy-entry.cy)<9)continue;
-    if(bossRoom&&Math.hypot(cx-bossRoom.cx,cy-bossRoom.cy)<10)continue;
-    carve(cx,cy,5+Math.floor(rnd()*5),5+Math.floor(rnd()*5));
+    const cx=10+Math.floor(rnd()*108),cy=8+Math.floor(rnd()*112);
+    if(Math.hypot(cx-entry.cx,cy-entry.cy)<14)continue;
+    if(bossRoom&&Math.hypot(cx-bossRoom.cx,cy-bossRoom.cy)<16)continue;
+    carve(cx,cy,6+Math.floor(rnd()*8),6+Math.floor(rnd()*8));
   }
   const corridor=(a,b)=>{
     let x=a.cx,y=a.cy;
@@ -791,10 +826,10 @@ function dgGen(floor){
   // chests, traps, pools, rails, mushrooms
   const chests=[];
   for(const r of chain.slice(2)){
-    if(chests.length<2&&rnd()<.75){const cx=r.cx+1,cy=r.cy-1;if(at(cx,cy)==='.'){set(cx,cy,'C');chests.push({x:cx,y:cy});}}
+    if(chests.length<6&&rnd()<.5){const cx=r.cx+1,cy=r.cy-1;if(at(cx,cy)==='.'){set(cx,cy,'C');chests.push({x:cx,y:cy});}}
   }
   if(bossRoom){set(bossRoom.cx-3,bossRoom.cy-3,'C');chests.push({x:bossRoom.cx-3,y:bossRoom.cy-3});}
-  for(let i=0;i<400;i++){
+  for(let i=0;i<2600;i++){
     const x=2+Math.floor(rnd()*(DG_SIZE-4)),y=2+Math.floor(rnd()*(DG_SIZE-4));
     if(at(x,y)!=='.'||Math.hypot(x-entry.cx,y-entry.cy)<5)continue;
     const r=rnd();
@@ -823,7 +858,7 @@ function dgGen(floor){
   }
   // glowing crystals on floors of deep layers
   const crystals={};
-  for(let i=0;i<300;i++){
+  for(let i=0;i<2200;i++){
     const x=2+Math.floor(rnd()*(DG_SIZE-4)),y=2+Math.floor(rnd()*(DG_SIZE-4));
     if(at(x,y)==='.'&&rnd()<.12+floor*.05)crystals[x+','+y]=24;
   }
@@ -845,22 +880,25 @@ function caveAt(x,y){
   // guaranteed first cave: nearest mountain tile 16..46 from spawn
   const L=layout();
   if(L){
-    const key='first:'+seed+':'+Math.round(L.sx)+','+Math.round(L.sy);
-    let first=caveCache.get(key);
-    if(first===undefined){
-      first=null;
+    if(caveFirst.seed!==seed||caveFirst.sx!==L.sx||caveFirst.sy!==L.sy){
+      let first=null;
       outer:
       for(let r=16;r<=46;r+=2)for(let i=0;i<r*4;i++){
         const a=i/(r*4)*6.2832,tx=Math.round(L.sx+Math.cos(a)*r),ty=Math.round(L.sy+Math.sin(a)*r);
-        const b=biomeAt(tx,ty);
+        const b=layoutTileMemo(tx,ty)[0];
         if((b===5||b===6)&&!ruinPiece(tx,ty)&&!inVillage(tx+.5,ty+.5,12)){first={x:tx,y:ty};break outer;}
       }
       if(!first)first={x:Math.round(L.sx)+18,y:Math.round(L.sy)};
-      caveCache.set(key,first);
+      caveFirst={seed,sx:L.sx,sy:L.sy,first};
     }
+    const first=caveFirst.first;
     if(first&&first.x===x&&first.y===y)return {t:'cave',x,y,first:true};
   }
-  const cx=Math.floor(x/56),cy=Math.floor(y/56),key=cx+','+cy;
+  /* regular caves only ever sit on mountain/snow: skip the cell search
+     (and its cache) for every other tile */
+  const cc=chunks.get(((x>>4)+32768)*65536+((y>>4)+32768));
+  if(cc){const rb=cc.b[((y&15)<<4)|(x&15)];if(rb!==5&&rb!==6)return null;}
+  const cx=Math.floor(x/56),cy=Math.floor(y/56),key=(cx+32768)*65536+(cy+32768);
   let info=caveCache.get(key);
   if(info===undefined){
     info=null;
@@ -869,7 +907,7 @@ function caveAt(x,y){
       const py=cy*56+10+Math.floor(hash(cx,cy,seed+7713)*36);
       outer2:
       for(let r=0;r<=14;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
-        const tx=px+i,ty=py+j,b=biomeAt(tx,ty);
+        const tx=px+i,ty=py+j,b=layoutTileMemo(tx,ty)[0];
         if((b===5||b===6)&&!ruinPiece(tx,ty)){info={x:tx,y:ty};break outer2;}
       }
     }
@@ -882,7 +920,7 @@ let dgFadeT=0,dgSpawnT=2,dgAmbientT=3,dgTrapCd=0,dgPromptT=0;
 function dgFade(text){
   const f=$('respawnFade');if(!f)return;
   f.textContent=text;f.hidden=false;
-  clearTimeout(dgFadeT);dgFadeT=setTimeout(()=>{f.hidden=true;},1500);
+  clearTimeout(dgFadeT);dgFadeT=setTimeout(()=>{f.hidden=true;},900);
 }
 function dgEnter(floor,fromX,fromY){
   const d=ensureDg();
@@ -1140,25 +1178,52 @@ const SPAWN_R=12;
 const BOSS_HOME_BIOME={bossFlame:7,boss:5,bossFrost:6,bossOmen:9};
 const BOSS_HOME_H={bossFlame:1,boss:5,bossFrost:3,bossOmen:0};
 let layoutCache=null,layoutKey='';
+/* exact [biome,height] memo for world-layout searches: candidate centres
+   overlap heavily, so most samples are cache hits */
+const layoutTileCache=new Map();
+function layoutTileMemo(x,y){
+  const k=(x+32768)*65536+(y+32768);
+  let v=layoutTileCache.get(k);
+  if(v===undefined){
+    v=biomeHeightAt(x,y);
+    if(layoutTileCache.size>30000){let n=0;for(const kk of layoutTileCache.keys()){layoutTileCache.delete(kk);if(++n>=8000)break;}}
+    layoutTileCache.set(k,v);
+  }
+  return v;
+}
 function layout(){
   if(!Number.isFinite(S.sx)||!Number.isFinite(S.sy))return null;
-  const key=seed+'|'+S.sx.toFixed(2)+'|'+S.sy.toFixed(2);
-  if(layoutCache&&layoutKey===key)return layoutCache;
+  if(layoutCache&&layoutCache.seed===seed&&layoutCache.sx===S.sx&&layoutCache.sy===S.sy)return layoutCache;
+  const key=seed+'|'+S.sx+'|'+S.sy;
   const sx=S.sx,sy=S.sy;
   /* --- village centre: seeded direction, searched for flat dry land --- */
   const vAng=hash(17,23,seed+9101)*6.2832;
-  let village=null,bestVS=-1e9;
+  let village=null,bestVS=-1e9,bestVIdx=1e9;
+  /* exact branch-and-bound: candidates evaluated best-bound-first and
+     pruned when their upper bound cannot beat (or tie-win against) the
+     incumbent, so the chosen village is identical to the full search */
+  const vCands=[];let vIdx=0;
   for(let dist=22;dist<=34;dist+=2)for(let ao=-.9;ao<=.901;ao+=.15){
     const cx=Math.round(sx+Math.cos(vAng+ao)*dist),cy=Math.round(sy+Math.sin(vAng+ao)*dist);
     const dc=Math.hypot(cx+.5-sx,cy+.5-sy);
-    if(dc<19||dc>36)continue;
-    let score=-Math.abs(dist-27)*2-Math.abs(ao)*14,hMin=99,hMax=-99,wet=0;
-    for(let dy=-8;dy<=8;dy+=2)for(let dx=-9;dx<=9;dx+=2){
-      const b=biomeAt(cx+dx,cy+dy);
+    const base=-Math.abs(dist-27)*2-Math.abs(ao)*14;
+    vCands.push({cx,cy,dc,base,bound:base+180,idx:vIdx++});
+  }
+  vCands.sort((a,b)=>b.bound-a.bound||a.idx-b.idx);
+  for(const cand of vCands){
+    if(cand.dc<19||cand.dc>36)continue;
+    if(cand.bound<bestVS||(cand.bound===bestVS&&cand.idx>bestVIdx))continue;
+    const cx=cand.cx,cy=cand.cy;
+    let score=cand.base,hMin=99,hMax=-99,wet=0,seen=0,dead=false;
+    for(let dy=-8;dy<=8&&!dead;dy+=2)for(let dx=-9;dx<=9;dx+=2){
+      const bh=layoutTileMemo(cx+dx,cy+dy),b=bh[0];
       if(b===3||b===4)score+=2;else if(b===2||b===10)score+=1;else if(b<2){score-=7;wet++;}
       else score-=2.5;
-      const hh=heightFor(b,cx+dx,cy+dy);if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
+      const hh=bh[1];if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
+      if(++seen%18===0){const ub=score+(90-seen)*2;
+        if(ub<bestVS||(ub===bestVS&&cand.idx>bestVIdx)){dead=true;break;}}
     }
+    if(dead)continue;
     score-=(hMax-hMin)*5;
     // keep clear of ruin plots so the two set pieces never overlap
     for(let ry=Math.floor((cy-20)/64);ry<=Math.floor((cy+20)/64);ry++)
@@ -1166,10 +1231,10 @@ function layout(){
         const ri=ruinInfo(rx,ry);
         if(ri&&Math.hypot(ri.cx-cx,ri.cy-cy)<20)score-=60;
       }
-    if(score>bestVS){bestVS=score;village={cx,cy,dist:dc,ang:Math.atan2(cy+.5-sy,cx+.5-sx)};}
+    if(score>bestVS||(score===bestVS&&cand.idx<bestVIdx)){bestVS=score;bestVIdx=cand.idx;village={cx,cy,dist:cand.dc,ang:Math.atan2(cy+.5-sy,cx+.5-sx)};}
   }
   if(!village)village={cx:Math.round(sx+Math.cos(vAng)*27),cy:Math.round(sy+Math.sin(vAng)*27),dist:27,ang:vAng};
-  village.h=Math.max(0,Math.min(3,heightFor(biomeAt(village.cx,village.cy),village.cx,village.cy)));
+  village.h=Math.max(0,Math.min(3,layoutTileMemo(village.cx,village.cy)[1]));
   village.pieces=new Map();village.walk=[];village.npcSpots={};
   buildVillage(village);
   /* --- four boss homes: seeded base angle, one per quadrant-ish sector --- */
@@ -1179,21 +1244,29 @@ function layout(){
     const target=BOSS_HOME_BIOME[kind];
     const ang0=baseAng+idx*Math.PI/2+(hash(idx,7,seed+9210)-.5)*.5;
     const pref=76+hash(idx,11,seed+9220)*46; // 76..122 preferred
-    let best=null,bestScore=-1e9;
+    let best=null,bestScore=-1e9,bestIdx=1e9;
+    const bCands=[];let bIdx=0;
     for(let dist=62;dist<=136;dist+=4)for(let ao=-.55;ao<=.551;ao+=.11){
       const cx=Math.round(sx+Math.cos(ang0+ao)*dist),cy=Math.round(sy+Math.sin(ang0+ao)*dist);
       const dc=Math.hypot(cx+.5-sx,cy+.5-sy);
+      const pen=Math.abs(dist-pref)*.35+Math.abs(ao)*9;
+      bCands.push({cx,cy,dc,pen,bound:80-pen,idx:bIdx++});
+    }
+    bCands.sort((a,b)=>b.bound-a.bound||a.idx-b.idx);
+    for(const cand of bCands){
+      if(cand.bound<bestScore||(cand.bound===bestScore&&cand.idx>bestIdx))continue;
+      const cx=cand.cx,cy=cand.cy,dc=cand.dc;
       if(dc<60||dc>140)continue;
       if(Math.hypot(cx-village.cx,cy-village.cy)<34)continue;
       let clash=false;
       for(const k2 in homes)if(Math.hypot(cx-homes[k2].x,cy-homes[k2].y)<44)clash=true;
       if(clash)continue;
-      if(biomeAt(cx,cy)!==target)continue;
+      if(layoutTileMemo(cx,cy)[0]!==target)continue;
       let match=0;
       for(const [dx,dy] of [[6,0],[-6,0],[0,6],[0,-6],[4,4],[-4,-4],[4,-4],[-4,4]])
-        if(biomeAt(cx+dx,cy+dy)===target)match++;
-      const score=match*10-Math.abs(dist-pref)*.35-Math.abs(ao)*9;
-      if(score>bestScore){bestScore=score;best={x:cx+.5,y:cy+.5,ang:Math.atan2(cy+.5-sy,cx+.5-sx),dist:dc,forced:false,match};}
+        if(layoutTileMemo(cx+dx,cy+dy)[0]===target)match++;
+      const score=match*10-cand.pen;
+      if(score>bestScore||(score===bestScore&&cand.idx<bestIdx)){bestScore=score;bestIdx=cand.idx;best={x:cx+.5,y:cy+.5,ang:Math.atan2(cy+.5-sy,cx+.5-sx),dist:dc,forced:false,match};}
     }
     if(!best){ // random terrain disagrees: force a territory block that way
       const cx=Math.round(sx+Math.cos(ang0)*pref),cy=Math.round(sy+Math.sin(ang0)*pref);
@@ -1202,8 +1275,8 @@ function layout(){
     best.kind=kind;best.biome=target;
     homes[kind]=best;
   });
-  const spawnH=Math.max(0,Math.min(3,heightFor(biomeAt(Math.floor(sx),Math.floor(sy)),Math.floor(sx),Math.floor(sy))));
-  layoutCache={sx,sy,spawnH,village,homes};
+  const spawnH=Math.max(0,Math.min(3,layoutTileMemo(Math.floor(sx),Math.floor(sy))[1]));
+  layoutCache={seed,sx,sy,spawnH,village,homes,homeList:Object.values(homes)};
   layoutKey=key;
   return layoutCache;
 }
@@ -1274,11 +1347,11 @@ function inSpawnZone(x,y){
 function bossHome(kind){if(kind==='bossNightmare')return nightmareHome();const L=layout();return L?L.homes[kind]:null;}
 function territoryAt(x,y){
   const L=layout();if(!L)return null;
-  for(const kind in L.homes){
-    const h=L.homes[kind],dx=x+.5-h.x,dy=y+.5-h.y;
+  for(const h of L.homeList){
+    const dx=x+.5-h.x,dy=y+.5-h.y;
     if(dx>15.5||dx<-15.5||dy>15.5||dy<-15.5)continue;
-    const d=Math.hypot(dx,dy);
-    if(d<15.5)return {kind,home:h,d};
+    const d2=dx*dx+dy*dy;
+    if(d2<240.25)return {kind:h.kind,home:h,d:Math.sqrt(d2)};
   }
   return null;
 }
@@ -1458,21 +1531,24 @@ function moveEnt(e,mx,my,r){
   if(!collide(e.x+mx,e.y,r))e.x+=mx;
   if(!collide(e.x,e.y+my,r))e.y+=my;
 }
-let stChunks=new Map(),tntList=[],magmaList=[],stIndexDirty=true;
+let stChunks=new Map(),tntList=[],magmaList=[],bedList=[],fireList=[],stIndexDirty=true;
 function rebuildStIndex(){
-  stChunks=new Map();tntList=[];magmaList=[];
+  stChunks=new Map();tntList=[];magmaList=[];bedList=[];fireList=[];
   for(const key in S.st){const st=S.st[key];if(!st||st.t==='gone')continue;
     const ck=(st.x>>4)*65536+(st.y>>4);
     let a=stChunks.get(ck);if(!a){a=[];stChunks.set(ck,a);}
     a.push(st);
     if(st.t==='tnt')tntList.push(st);
     else if(st.t==='block'&&st.kind==='magmaBlock')magmaList.push(st);
+    else if(st.t==='bed')bedList.push(st);
+    if(st.t==='fire'||st.t==='torch'||st.t==='lamp')fireList.push(st);
   }
   stIndexDirty=false;
 }
 function rebuildFires(){
+  fcClear();
   rebuildStIndex();
-  fires=Object.values(S.st||{}).filter(s=>s.t==='fire'||s.t==='torch'||s.t==='lamp');
+  fires=fireList.slice();
   const L=layout();
   if(L)for(const st of L.village.pieces.values())
     if(st.t==='lamp'&&!(S.st&&S.st[st.x+','+st.y]))fires.push(st);
@@ -1482,6 +1558,7 @@ function nearestFire(x,y,r,onlyCamp){
   for(const f of fires){
     if(onlyCamp&&f.t!=='fire')continue;
     const rr=f.t==='torch'?r*.55:f.t==='lamp'?r*1.45:r;
+    if(Math.abs(f.x+.5-x)>rr||Math.abs(f.y+.5-y)>rr)continue;
     const d=Math.hypot(f.x+.5-x,f.y+.5-y);
     if(d<rr&&d<bd){bd=d;best={x:f.x+.5,y:f.y+.5,d};}
   }
@@ -1508,7 +1585,7 @@ function findSpawn(){
 }
 function newWorld(){
   seed=(Math.random()*1e9)|0;
-  chunks.clear();layoutCache=null;layoutKey='';
+  chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
   for(const k in S)delete S[k];
   S.terr={};
   const sp=findSpawn();
@@ -1534,12 +1611,12 @@ function load(){
     if(!j)return false;
     const d=JSON.parse(j);
     if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
-    seed=d.seed;chunks.clear();layoutCache=null;layoutKey='';
+    seed=d.seed;chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
     const b=baseState(d.seed,d.px,d.py);
     Object.assign(b,{mana:Number.isFinite(d.mana)?d.mana:undefined,robe:d.robe||0,shieldHp:d.shieldHp||0,shieldT:d.shieldT||0,swiftT:d.swiftT||0,healHotT:0,mage:d.mage||null,sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{},invCat:['all','weapon','food','equip','block','material'].includes(d.invCat)?d.invCat:'all',
     spawnV:d.spawnV||0,bedX:Number.isFinite(d.bedX)?d.bedX:null,bedY:Number.isFinite(d.bedY)?d.bedY:null,
     quest:(d.quest&&typeof d.quest==='object')?d.quest:{},questDone:(d.questDone&&typeof d.questDone==='object')?d.questDone:{},cls:['warrior','archer','mage','tri'].includes(d.cls)?d.cls:null,prog:(d.prog&&typeof d.prog==='object')?d.prog:null,triForm:['blade','bow','staff'].includes(d.triForm)?d.triForm:'blade',skillGroup:['warrior','archer','mage'].includes(d.skillGroup)?d.skillGroup:'warrior',
-    bossIntro:(d.bossIntro&&typeof d.bossIntro==='object')?d.bossIntro:{},bossDown:(d.bossDown&&typeof d.bossDown==='object')?d.bossDown:{},seenOpening:!!d.seenOpening,seenEnding:!!d.seenEnding,seenNightmare:!!d.seenNightmare,appearance:(d.appearance&&typeof d.appearance==='object')?d.appearance:null,attrs:(d.attrs&&typeof d.attrs==='object')?d.attrs:null,stamina:Number.isFinite(d.stamina)?d.stamina:undefined,wx:(d.wx&&typeof d.wx==='object')?d.wx:null,dungeon:(d.dungeon&&typeof d.dungeon==='object')?d.dungeon:null,pet:(d.pet&&typeof d.pet==='object')?d.pet:null,mount:(d.mount&&typeof d.mount==='object')?d.mount:null,dur:(d.dur&&typeof d.dur==='object')?d.dur:null});
+    bossIntro:(d.bossIntro&&typeof d.bossIntro==='object')?d.bossIntro:{},bossDown:(d.bossDown&&typeof d.bossDown==='object')?d.bossDown:{},seenOpening:!!d.seenOpening,seenEnding:!!d.seenEnding,seenNightmare:!!d.seenNightmare,appearance:(d.appearance&&typeof d.appearance==='object')?d.appearance:null,attrs:(d.attrs&&typeof d.attrs==='object')?d.attrs:null,stamina:Number.isFinite(d.stamina)?d.stamina:undefined,wx:(d.wx&&typeof d.wx==='object')?d.wx:null,dungeon:(d.dungeon&&typeof d.dungeon==='object')?d.dungeon:null,pet:(d.pet&&typeof d.pet==='object')?d.pet:null,mount:(d.mount&&typeof d.mount==='object')?d.mount:null,dur:(d.dur&&typeof d.dur==='object')?d.dur:null,myth:(d.myth&&typeof d.myth==='object')?d.myth:null});
     for(const k in b.inv){const v=b.inv[k];b.inv[k]=Number.isFinite(v)?Math.max(0,Math.floor(v)):0;}
     for(const k in b.tools)b.tools[k]=Math.max(0,Math.min(6,Math.floor(b.tools[k])||0));
     for(const k in b.weapons)b.weapons[k]=Math.max(0,Math.min(3,Math.floor(b.weapons[k])||0));
@@ -1570,19 +1647,31 @@ function load(){
     return true;
   }catch(e){return false;}
 }
+/* 极致流畅版: saves are coalesced into idle time (JSON+localStorage of a
+   mature world blocked the frame for tens of ms on phones, twice per
+   death/respawn). flushSave() runs on pagehide/hidden, so nothing is lost. */
+let saveDirty=false,saveTimer=0;
 function save(){
-  stIndexDirty=true;fcClear();
   if(typeof MP!=='undefined'&&MP.guest)return; // co-op guest never overwrites solo save
+  saveDirty=true;
+  if(saveTimer)return;
+  const run=()=>{saveTimer=0;if(saveDirty){flushSave();if(stIndexDirty)rebuildStIndex();}};
+  if(window.requestIdleCallback)saveTimer=requestIdleCallback(run,{timeout:2500});
+  else saveTimer=setTimeout(run,900);
+}
+function flushSave(){
+  if(typeof MP!=='undefined'&&MP.guest)return;
+  saveDirty=false;
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null}));
   }catch(e){}
 }
 
 /* ---------- size ---------- */
 let W=0,H=0,DPR=1,TS=36;
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,PERF.level>=2?1:PERF.level===1?1.3:(typeof isTouch!=='undefined'&&isTouch)?1.5:2);
+  DPR=Math.min(window.devicePixelRatio||1,PERF.level>=2?1:PERF.level===1?1.2:PERF.level<0?((typeof isTouch!=='undefined'&&isTouch)?2.5:3):(typeof isTouch!=='undefined'&&isTouch)?1.5:2);
   W=app.clientWidth;H=app.clientHeight;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   lightCv.width=cv.width;lightCv.height=cv.height;
@@ -1751,6 +1840,23 @@ function randomRespawnPoint(){
   }
   return {x:cx,y:cy};
 }
+let respawnCache=null;
+function computeRespawnPoint(){
+  if(stIndexDirty)rebuildStIndex();
+  let bed=null,bd=1e18;
+  for(const b of bedList){
+    const d=Math.hypot(b.x+.5-(S.bedX??b.x),b.y+.5-(S.bedY??b.y));
+    if(d<bd){bd=d;bed=b;}
+  }
+  if(bed){
+    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[2,0],[0,-2],[-2,0]]){
+      const x=bed.x+dx,y=bed.y+dy;
+      if(getB(x,y)>=2&&!objAt(x,y)&&!S.st[x+','+y]&&!ruinPiece(x,y)&&!blockedTile(x,y)&&Math.abs(getH(x,y)-getH(bed.x,bed.y))<=1)
+        return {x:x+.5,y:y+.5,bed:true};
+    }
+  }
+  const sp=randomRespawnPoint();sp.bed=false;return sp;
+}
 function die(){
   if(S.dead>0)return;
   SFX.die();
@@ -1762,31 +1868,27 @@ function die(){
   const cb=$('crouchBtn');if(cb)cb.classList.remove('on');
   clearInventory();
   slimes=[];npcs=[];openTradeNpc=null;particles=[];hazards=[];AU.boss=false;AU.bossKind=null;hideBossIntro();
+  /* use the death-screen seconds productively: decide the respawn point
+     now and pre-generate its chunks in idle slices, so tapping 立即重生
+     (or the watchdog) lands instantly instead of hitching on world gen */
+  try{respawnCache=computeRespawnPoint();warmAround(respawnCache.x,respawnCache.y,2);}catch(e){respawnCache=null;}
   updateHud();
   save();
 }
-function respawn(showToast=true){
+function respawn(showToast=true,skipHud){
   S.dead=0;deathAt=0;
   const dov=$('deathOverlay');if(dov)dov.hidden=true;
   closeInvMenu();closeCraftPanel();closeActionMenu();
-  const beds=Object.values(S.st).filter(st=>st.t==='bed');
-  const bed=beds.length?beds.sort((a,b2)=>Math.hypot(a.x+.5-(S.bedX??a.x),a.y+.5-(S.bedY??a.y))-Math.hypot(b2.x+.5-(S.bedX??b2.x),b2.y+.5-(S.bedY??b2.y)))[0]:null;
-  let sp=null;
-  if(bed){
-    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[2,0],[0,-2],[-2,0]]){
-      const x=bed.x+dx,y=bed.y+dy;
-      if(getB(x,y)>=2&&!objAt(x,y)&&!S.st[x+','+y]&&!ruinPiece(x,y)&&!blockedTile(x,y)&&Math.abs(getH(x,y)-getH(bed.x,bed.y))<=1){sp={x:x+.5,y:y+.5};break;}
-    }
-  }
-  if(!sp)sp=randomRespawnPoint();
+  const sp=respawnCache||computeRespawnPoint();respawnCache=null;
   S.px=sp.x;S.py=sp.y;
   S.hp=maxHp();S.food=100;ensureMage();S.mana=maxMana();S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
   touchCrouch=false;crouching=false;lockTarget=null;btnDestroy=false;destroyTarget=null;combatState=false;
   clearInventory();
   slimes=[];
-  updateHud();
+  if(!skipHud)updateHud();
   save();
-  if(showToast)toast('你已重生:物资清零,生命/饱食/魔法回满,职业等级/熟练度与已学法术保留'+(Object.values(S.st).some(st=>st.t==='bed')?',在床边醒来':',在出生区附近醒来'));
+  try{warmAround(S.px,S.py,3);}catch(e){}
+  if(showToast)toast('你已重生:物资清零,生命/饱食/魔法回满,职业等级/熟练度与已学法术保留'+(sp.bed?',在床边醒来':',在出生区附近醒来'));
 }
 function syncBlkLabel(){const b=$('blkBtn');if(b)b.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';}
 function setMouseMode(destroy){
@@ -3051,6 +3153,10 @@ addItem('potionMana','魔法药水','🧪','点开或低魔按Q:恢复60魔法',
 })();
 function learnedSpells(){return SPELL_ORDER.filter(k=>S.spells&&S.spells[k]);}
 function ensureMage(fromLoad){
+if(S._mageOk&&S.inv&&S.mage&&S.prog){
+  S.mana=Math.max(0,Math.min(maxMana(),Number.isFinite(S.mana)?S.mana:maxMana()));
+  return;
+}
 if(!S.inv)S.inv={};
 for(const [k] of INV_NAMES)if(!Number.isFinite(S.inv[k]))S.inv[k]=0;
 if(!S.mage||typeof S.mage!=='object'){
@@ -3066,6 +3172,7 @@ S.swiftT=Math.max(0,+S.swiftT||0);S.healHotT=Math.max(0,+S.healHotT||0);
 if(!Number.isFinite(S.mana))S.mana=maxMana();
 S.mana=Math.max(0,Math.min(maxMana(),S.mana));
 if(typeof ensureClass==='function')ensureClass();
+S._mageOk=true;
 }
 function mageLv(){return (S.mage&&S.mage.lv)||1;}
 function mageXpNext(){return 40+(mageLv()-1)*35;}
@@ -3288,8 +3395,13 @@ function analyzeHouseAt(sx,sy){
 function findHouses(){
   const seeds=[[Math.floor(S.px),Math.floor(S.py)]],seedSeen=new Set([seeds[0].join(',')]);
   let wallNear=0;
-  for(const key in S.st){
-    const st=S.st[key];
+  if(stIndexDirty)rebuildStIndex();
+  const nearSt=[];
+  for(let ccy=Math.floor((S.py-34)/16);ccy<=Math.floor((S.py+34)/16);ccy++)
+    for(let ccx=Math.floor((S.px-34)/16);ccx<=Math.floor((S.px+34)/16);ccx++){
+      const a=stChunks.get(ccx*65536+ccy);if(a)for(const st of a)nearSt.push(st);
+    }
+  for(const st of nearSt){
     if(Math.abs(st.x-S.px)>34||Math.abs(st.y-S.py)>34)continue;
     if(Math.abs(st.x-S.px)<=9&&Math.abs(st.y-S.py)<=9&&(houseBarrierKind(st)||st.t==='roofWood'||st.t==='roofStone'))wallNear++;
     if(st.t!=='door'&&st.t!=='ench')continue;
@@ -3320,7 +3432,11 @@ function findHouses(){
   }
   return houseCache;
 }
+let houseHudCache='',houseHudCacheT=0;
 function houseHudText(){
+  const nowMs=performance.now();
+  if(nowMs-houseHudCacheT<700&&houseHudCache)return houseHudCache;
+  houseHudCacheT=nowMs;
   let base='';
   const p=houseCache.player;
   if(p&&p.enclosed){
@@ -3344,7 +3460,8 @@ extra.push('📜讨伐'+BOSS_DEFS[kind].name+' '+dirName(h.x-S.px,h.y-S.py)+'方
 }
 if(questState('bossNightmare')==='active'){const h=bossHome('bossNightmare');if(h)extra.push('🌑最终讨伐神之内魇 '+dirName(h.x-S.px,h.y-S.py)+'方'+Math.round(Math.hypot(h.x-S.px,h.y-S.py))+'格');}
   }
-  return base+(extra.length?'\n'+extra.join(' · '):'');
+  houseHudCache=base+(extra.length?'\n'+extra.join(' · '):'');
+  return houseHudCache;
 }
 function npcFreeTile(house){
   const list=[...house.tiles].sort(()=>Math.random()-.5);
@@ -4690,7 +4807,7 @@ function trySpawn(){
 function update(dt){
   S.time+=dt;S.cd=Math.max(0,S.cd-dt);S.hurt=Math.max(0,S.hurt-dt);S.swing=Math.max(0,S.swing-dt);
   for(const k in shakes){shakes[k]-=dt;if(shakes[k]<=0)delete shakes[k];}
-  for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0)floats.splice(i,1);}
+  for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0){floats[i]=floats[floats.length-1];floats.pop();}}
   S.safeT=Math.max(0,(S.safeT||0)-dt);
   S.buffSpeed=Math.max(0,(S.buffSpeed||0)-dt);
 ensureMage();
@@ -4829,18 +4946,25 @@ updateSpellFx(dt);
   const di=dayInfo();
   audioAmbient(dt,di);
 
+  const playerSafe=inSpawnZone(S.px,S.py);
   for(let i=slimes.length-1;i>=0&&!(typeof MP!=='undefined'&&MP.guest);i--){
     const e=slimes[i],dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
+    /* AI tiering: far, calm monsters tick at 1/4 rate with scaled dt;
+       anything aggro/boss/near keeps full-rate updates */
+    if(!e.aggro&&d>24&&!(isBoss(e)&&e.engaged)){
+      if(((PERF.frame+i)&3)!==0)continue;
+      e._dtMul=4;
+    }else e._dtMul=1;
     e.px0=e.x;e.py0=e.y;
     const ghE=getH(Math.floor(e.x),Math.floor(e.y));
     e.vh=e.vh===undefined?ghE:e.vh+(ghE-e.vh)*Math.min(1,dt*5);
-    e.cd=Math.max(0,e.cd-dt);e.ph+=dt;
-    if((!isBoss(e)&&d>40)||(isBoss(e)&&!e.engaged&&d>72)||e.hp<=0){slimes.splice(i,1);continue;}
+    const eDt=dt*(e._dtMul||1);
+    e.cd=Math.max(0,e.cd-eDt);e.ph+=eDt;
+    if((!isBoss(e)&&d>40&&!e.mythRealm)||(isBoss(e)&&!e.engaged&&d>72&&!e.dg)||e.hp<=0){slimes.splice(i,1);continue;}
     if(e.hx===undefined){e.hx=e.x;e.hy=e.y;}
     // bosses are passive: only a quest + the player's own attack engages them
     const aggroRange=isBoss(e)?0:(crouching?3.5:12),leashRange=isBoss(e)?27:19;
     if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
-    const playerSafe=inSpawnZone(S.px,S.py);
     if(!isBoss(e)&&e.aggro&&playerSafe&&!e.provoked){e.aggro=false;e.returning=true;}
     if(!e.aggro&&!e.returning&&d<aggroRange&&!(playerSafe&&!e.provoked)&&(d<2.2||!losBlocked(e.x,e.y,S.px,S.py)))e.aggro=true;
     if(e.aggro&&crouching&&d>(isBoss(e)?9:6)){
@@ -4852,7 +4976,7 @@ updateSpellFx(dt);
       else{e.aggro=false;e.returning=true;}
     }
     if(isBoss(e)&&!e.engaged&&d<16)maybeBossIntro(e.kind);
-    if(di.dark<.15&&(e.kind==='slime'||e.kind==='zombie'||e.kind==='spider'||e.kind==='skeleton'||!e.kind))e.hp-=dt*.8;
+    if(di.dark<.15&&!e.mythRealm&&(e.kind==='slime'||e.kind==='zombie'||e.kind==='spider'||e.kind==='skeleton'||!e.kind))e.hp-=eDt*.8;
     let vx=0,vy=0;
     const f=isBoss(e)||e.kind==='skeleton'||e.kind==='firebug'||e.kind==='magmaSlime'||e.kind==='gargoyle'?null:nearestFire(e.x,e.y,5.5);
     if(isBoss(e)&&!e.engaged){e.burnT=0;e.poisonT=0;}
@@ -4925,11 +5049,11 @@ updateSpellFx(dt);
         }
       }
     }else if(e.kind==='ghost'||e.kind==='vine'){
-      const nx=e.x+vx*dt,ny=e.y+vy*dt;
+      const nx=e.x+vx*eDt,ny=e.y+vy*eDt;
       if(getB(Math.floor(nx),Math.floor(e.y))<2)e.x=nx;
       if(getB(Math.floor(e.x),Math.floor(ny))<2)e.y=ny;
-    }else if(isBoss(e)&&(e.burrowT>0||e.leapT>0)){e.x+=vx*dt;e.y+=vy*dt;}
-    else moveEnt(e,vx*dt,vy*dt,isBoss(e)?.42:.28);
+    }else if(isBoss(e)&&(e.burrowT>0||e.leapT>0)){e.x+=vx*eDt;e.y+=vy*eDt;}
+    else moveEnt(e,vx*eDt,vy*eDt,isBoss(e)?.42:.28);
     { // stuck on a wall/cliff corner? sidestep, and a returning monster
       // that still cannot get home fades back to its nest instead of
       // grinding against the wall forever.
@@ -5061,33 +5185,38 @@ else hit=true;
     if(vx>.05)e.dir=1;else if(vx<-.05)e.dir=-1;
   }
 
-  hudT-=dt;if(hudT<=0){hudT=PERF.level>=1?.2:.12;updateHud();}
+  hudT-=dt;if(hudT<=0){hudT=PERF.level>=2?.4:PERF.level===1?.28:.12;updateHud();}
   saveT-=dt;if(saveT<=0){saveT=8;save();}
 }
 
 /* ---------- particles, hazards, tracks (capped for performance) ---------- */
 let particles=[],hazards=[],tracks=[];
 const P_COL={flame:['#ff8a3c','#ffc93c','#e85d10'],frost:['#aef3ff','#ffffff','#59d6f2'],poison:['#8fe36a','#c8ff9a','#4a9a3a'],star:['#ffe9a8','#c792ff','#ffffff'],dust:['#d8c8a8','#b8a888','#e8dcc0'],splash:['#aef3ff','#59b6e8','#ffffff'],leaf:['#6ab85c','#a8d86a','#3f8a44'],snow:['#ffffff','#e8f4ff','#cfe8ff'],spark:['#ffe27a','#ffffff','#ffb35c'],bubble:['#c8ffd8','#8fe3a8','#ffffff'],firefly:['#ffe98a','#fff6c0','#d8ff8a'],sand:['#e8d29c','#d8bc7c','#f4e4b8'],smoke:['rgba(230,235,240,.7)','rgba(200,210,220,.55)','rgba(255,255,255,.8)']};
+const particlePool=[];
 function spawnP(x,y,kind,n){
   n=n||6;
-  const cap=PERF.level>=2?90:PERF.level===1?160:280;
+  const cap=PERF.level>=2?90:PERF.level===1?160:PERF.level<0?460:280;
   for(let i=0;i<n;i++){
     if(particles.length>=cap)return;
     const a=Math.random()*6.2832,sp=.3+Math.random()*1.5;
-    particles.push({x:x+(Math.random()-.5)*.5,y:y+(Math.random()-.5)*.5,z:Math.random()*.7,
-      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:kind==='flame'||kind==='smoke'||kind==='firefly'?.7+Math.random()*.9:kind==='snow'||kind==='leaf'?-.25-Math.random()*.3:Math.random()*1.4-.2,
-      t:0,max:.55+Math.random()*.95,kind,size:.5+Math.random()*.9,ph:Math.random()*6.28});
+    const q=particlePool.pop()||{};
+    q.x=x+(Math.random()-.5)*.5;q.y=y+(Math.random()-.5)*.5;q.z=Math.random()*.7;
+    q.vx=Math.cos(a)*sp;q.vy=Math.sin(a)*sp;
+    q.vz=kind==='flame'||kind==='smoke'||kind==='firefly'?.7+Math.random()*.9:kind==='snow'||kind==='leaf'?-.25-Math.random()*.3:Math.random()*1.4-.2;
+    q.t=0;q.max=.55+Math.random()*.95;q.kind=kind;q.size=.5+Math.random()*.9;q.ph=Math.random()*6.28;
+    particles.push(q);
   }
 }
 function updateParticles(dt){
   for(let i=particles.length-1;i>=0;i--){const q=particles[i];q.t+=dt;
-    if(q.t>=q.max){particles.splice(i,1);continue;}
+    if(q.t>=q.max){particles[i]=particles[particles.length-1];particles.pop();
+      if(particlePool.length<320)particlePool.push(q);continue;}
     q.x+=q.vx*dt+(q.kind==='snow'||q.kind==='leaf'?Math.sin(q.t*4+q.ph)*dt*.7:0);
     q.y+=q.vy*dt;q.z+=q.vz*dt;
     if(q.kind!=='flame'&&q.kind!=='smoke'&&q.kind!=='firefly'&&q.kind!=='snow')q.vz-=2.6*dt;
     if(q.z<0){q.z=0;q.vz*=-.3;}
   }
-  for(let i=tracks.length-1;i>=0;i--){tracks[i].t-=dt;if(tracks[i].t<=0)tracks.splice(i,1);}
+  for(let i=tracks.length-1;i>=0;i--){tracks[i].t-=dt;if(tracks[i].t<=0){tracks[i]=tracks[tracks.length-1];tracks.pop();}}
 }
 function addTrack(x,y,kind){
   if(tracks.length>=130)tracks.shift();
@@ -7073,15 +7202,26 @@ function render(t){
   }
   /* ground tiles, back to front (batched by colour via Path2D) */
   const useBatch=typeof Path2D!=='undefined';
-  const gCliff=new Map(),gTop=new Map(),gWedge=new Map();
+  const gCliff=render._gc||(render._gc=new Map()),gTop=render._gt||(render._gt=new Map()),gWedge=render._gw||(render._gw=new Map());
+  gCliff.clear();gTop.clear();gWedge.clear();
   let gCliffLine=null,gSpeckD=null,gSpeckL=null;
-  const gTiles=[];
+  const gTiles=render._tiles||(render._tiles=[]);gTiles.length=0;
   const batchPoly=(map,col,pts)=>{
     let path=map.get(col);
     if(!path){path=new Path2D();map.set(col,path);}
     path.moveTo(pts[0],pts[1]);
     for(let i=2;i<pts.length;i+=2)path.lineTo(pts[i],pts[i+1]);
     path.closePath();
+  };
+  const flushGround=()=>{
+    if(!useBatch)return;
+    for(const [col,path] of gCliff){ctx.fillStyle=col;ctx.fill(path);}
+    if(gCliffLine){ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1.5;ctx.stroke(gCliffLine);gCliffLine=null;}
+    for(const [col,path] of gTop){ctx.fillStyle=col;ctx.fill(path);}
+    for(const [col,path] of gWedge){ctx.fillStyle=col;ctx.fill(path);}
+    if(gSpeckD){ctx.fillStyle='rgba(0,0,0,.11)';ctx.fill(gSpeckD);gSpeckD=null;}
+    if(gSpeckL){ctx.fillStyle='rgba(255,255,255,.09)';ctx.fill(gSpeckL);gSpeckL=null;}
+    gCliff.clear();gTop.clear();gWedge.clear();
   };
   for(let sum=sum0;sum<=sum1;sum++){
     const xa=Math.ceil((sum+vC-vR)/2),xb=Math.floor((sum+vC+vR)/2);
@@ -7091,11 +7231,11 @@ function render(t){
       const cx=isoX(x+.5,y+.5),cy=isoY(x+.5,y+.5,h);
       if(cx<-TS*2||cx>W+TS*2||cy<-TS*3||cy>H+TS*3)continue;
       gTiles.push(x,y,b,cx,cy,h);
-      const fq=Math.round(f*40)/40;
+      const fq=Math.max(0,Math.min(64,Math.round(f*40)));
       const hs=getH(x,y+1),he=getH(x+1,y);
       if(h>hs){
-        const cf=fq*.5,d=(h-hs)*HS;
-        const col='rgb('+((c[0]*cf)|0)+','+((c[1]*cf)|0)+','+((c[2]*cf)|0)+')';
+        const d=(h-hs)*HS;
+        const col=PAL_CS[b][fq];
         if(useBatch)batchPoly(gCliff,col,[cx-IW,cy,cx,cy+IH,cx,cy+IH+d,cx-IW,cy+d]);
         else{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(cx-IW,cy);ctx.lineTo(cx,cy+IH);ctx.lineTo(cx,cy+IH+d);ctx.lineTo(cx-IW,cy+d);ctx.closePath();ctx.fill();}
         if(PERF.level===0)for(let li=1;li<=Math.min(3,h-hs);li++){const ly=cy+(d/(h-hs))*li*.82;
@@ -7103,15 +7243,15 @@ function render(t){
           else{ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-IW,ly);ctx.lineTo(cx,ly+IH);ctx.stroke();}}
       }
       if(h>he){
-        const cf=fq*.68,d=(h-he)*HS;
-        const col='rgb('+((c[0]*cf)|0)+','+((c[1]*cf)|0)+','+((c[2]*cf)|0)+')';
+        const d=(h-he)*HS;
+        const col=PAL_CE[b][fq];
         if(useBatch)batchPoly(gCliff,col,[cx,cy+IH,cx+IW,cy,cx+IW,cy+d,cx,cy+IH+d]);
         else{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(cx,cy+IH);ctx.lineTo(cx+IW,cy);ctx.lineTo(cx+IW,cy+d);ctx.lineTo(cx,cy+IH+d);ctx.closePath();ctx.fill();}
         if(PERF.level===0)for(let li=1;li<=Math.min(3,h-he);li++){const ly=cy+(d/(h-he))*li*.82;
           if(useBatch){if(!gCliffLine)gCliffLine=new Path2D();gCliffLine.moveTo(cx,ly+IH);gCliffLine.lineTo(cx+IW,ly);}
           else{ctx.strokeStyle='rgba(0,0,0,.18)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx,ly+IH);ctx.lineTo(cx+IW,ly);ctx.stroke();}}
       }
-      {const col='rgb('+((c[0]*fq)|0)+','+((c[1]*fq)|0)+','+((c[2]*fq)|0)+')';
+      {const col=PAL_TOP[b][fq];
        if(useBatch)batchPoly(gTop,col,[cx,cy-IH-.5,cx+IW+.5,cy,cx,cy+IH+.5,cx-IW-.5,cy]);
        else{ctx.fillStyle=col;diamond(cx,cy,IW+.5,IH+.5);ctx.fill();}}
       // biome boundary transition: blend a wedge toward each differing neighbour
@@ -7122,14 +7262,14 @@ function render(t){
         const ex=cx+(dx-dy)*IW,ey=cy+(dx+dy)*IH;
         const mx=(cx+ex)/2,my=(cy+ey)/2;
         const px=(dx+dy)*IW*.5,py=-(dx-dy)*IH*.5;
-        const wcol='rgba('+nc[0]+','+nc[1]+','+nc[2]+',.34)';
+        const wcol=PAL_WEDGE[nb];
         if(useBatch)batchPoly(gWedge,wcol,[cx,cy,mx+px,my+py,ex,ey,mx-px,my-py]);
         else{ctx.fillStyle=wcol;ctx.beginPath();ctx.moveTo(cx,cy);
         ctx.lineTo(mx+px,my+py);ctx.lineTo(ex,ey);ctx.lineTo(mx-px,my-py);
         ctx.closePath();ctx.fill();}
       }
       // ground texture speckles (stable per tile, one hash, quality-scaled)
-      const spN=PERF.level>=2?0:PERF.level===1?2:4;
+      const spN=PERF.level>=2?0:PERF.level===1?2:PERF.level<0?7:4;
       if(spN){let th=hash(x,y,seed+41);
         for(let i=0;i<spN;i++){
           th=(th*7.13+.317)%1;const hx=th;th=(th*5.71+.613)%1;const hy=th;
@@ -7140,16 +7280,9 @@ function render(t){
           ctx.fillRect(px,py,b===5||b===6?2.5:3.5,1.8);}
         }}
     }
+    flushGround();
   }
-  /* flush batched ground, then per-tile animated details on top */
-  if(useBatch){
-    for(const [col,path] of gCliff){ctx.fillStyle=col;ctx.fill(path);}
-    if(gCliffLine){ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1.5;ctx.stroke(gCliffLine);}
-    for(const [col,path] of gTop){ctx.fillStyle=col;ctx.fill(path);}
-    for(const [col,path] of gWedge){ctx.fillStyle=col;ctx.fill(path);}
-    if(gSpeckD){ctx.fillStyle='rgba(0,0,0,.11)';ctx.fill(gSpeckD);}
-    if(gSpeckL){ctx.fillStyle='rgba(255,255,255,.09)';ctx.fill(gSpeckL);}
-  }
+  /* ground flushed per row (painter order, bounded Path2D), details on top */
   const dStroke=new Map(),dFill=new Map();
   const dPath=(map,key)=>{let pth=map.get(key);if(!pth){pth=new Path2D();map.set(key,pth);}return pth;};
   for(let gi2=0;gi2<gTiles.length;gi2+=6){
@@ -7313,7 +7446,7 @@ function render(t){
     }
   }
   /* everything standing on tiles, sorted by x+y */
-  const ents=[];
+  const ents=render._ents||(render._ents=[]);ents.length=0;
   if(S.boat)ents.push({k:'boat',d:S.boat.x+S.boat.y-.1});
   ents.push({k:'p',d:S.px+S.py});
   for(const e of slimes)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)ents.push({k:'m',d:e.x+e.y,e});
@@ -7539,30 +7672,74 @@ let miniT=0;
 // map palette: each biome reads at a glance (deep water / ice lake / beach /
 // grassland / forest / mountain / snow / desert / rock / swamp / oasis)
 const MAP_COL=[[24,84,140],[86,160,210],[232,214,160],[110,196,92],[44,120,58],[128,124,132],[240,246,252],[238,196,110],[150,120,96],[74,110,74],[86,200,150],[170,228,248],[110,92,72],[52,50,58],[255,110,30]];
+function chunkMini(c){
+if(c.mini)return c.mini;
+const m=new Uint8Array(256*3);
+for(let i=0;i<256;i++){
+const b=c.b[i],o=b>1?c.o[i]:0;
+let col=MAP_COL[b];
+if(o===1)col=[34,96,48];else if(o===2)col=[96,98,104];
+const hf=.8+c.h[i]*.07;
+m[i*3]=Math.min(255,col[0]*hf);m[i*3+1]=Math.min(255,col[1]*hf);m[i*3+2]=Math.min(255,col[2]*hf);
+}
+c.mini=m;return m;
+}
+const MINI_RP={treasure:[255,205,60],ench:[190,140,255],shelf:[190,140,255],rwall:[150,140,130],rroof:[150,140,130],lamp:[255,180,80],road:[210,186,140],vwall:[168,110,62],roofWood:[168,110,62],crop:[232,196,84],well:[80,170,230],cave:[30,30,36],dgDown:[255,160,60],dgUp:[140,230,160],dgChest:[255,205,60],dgGate:[230,80,80]};
 function renderMini(){
-  const cx=Math.floor(S.px)-27,cy=Math.floor(S.py)-27,d=miniImg.data;
-  for(let j=0;j<55;j++)for(let i=0;i<55;i++){
-    const x=cx+i,y=cy+j,b=getB(x,y),o=b>1?rawO(x,y):0;
-    let c=MAP_COL[b];
-    if(o===1)c=[34,96,48];else if(o===2)c=[96,98,104];
-    const rp=(S.st&&S.st[x+','+y])||villagePiece(x,y)||ruinPiece(x,y);
-    if(rp){if(rp.t==='treasure')c=rp.opened?[120,110,90]:[255,205,60];
-      else if(rp.t==='ench'||rp.t==='shelf')c=[190,140,255];
-      else if(rp.t==='rwall'||rp.t==='rroof')c=[150,140,130];
-      else if(rp.t==='lamp')c=[255,180,80];
-      else if(rp.t==='road')c=[210,186,140];
-      else if(rp.t==='vwall'||rp.t==='roofWood')c=[168,110,62];
-      else if(rp.t==='crop')c=[232,196,84];
-      else if(rp.t==='well')c=[80,170,230];
- else if(rp.t==='cave')c=[30,30,36];
- else if(rp.t==='dgDown')c=[255,160,60];
- else if(rp.t==='dgUp')c=[140,230,160];
- else if(rp.t==='dgChest')c=[255,205,60];
- else if(rp.t==='dgGate')c=[230,80,80];}
-    const hf=.8+getH(x,y)*.07;c=[Math.min(255,c[0]*hf),Math.min(255,c[1]*hf),Math.min(255,c[2]*hf)];
-    const p=(j*55+i)*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
-  }
-  mctx.putImageData(miniImg,0,0);
+const cx=Math.floor(S.px)-27,cy=Math.floor(S.py)-27,d=miniImg.data;
+const lay=layout();
+/* base layer from per-chunk precomputed colours (no getB/getH/ruinPiece
+per tile); override zones (village/spawn/boss territory/dungeon) and
+destroyed ground fall back to the exact slow path for those tiles */
+const inDgNow=dgLoc(Math.floor(S.px),Math.floor(S.py));
+for(let j=0;j<55;j++){
+const y=cy+j;
+for(let i=0;i<55;i++){
+const x=cx+i,p=(j*55+i)*4;
+let slow=inDgNow||(S.terr&&S.terr[x+','+y]!==undefined);
+if(!slow&&lay){
+if(Math.abs(x-lay.village.cx)<=10&&Math.abs(y-lay.village.cy)<=9)slow=true;
+else if(Math.abs(x+.5-lay.sx)<=16&&Math.abs(y+.5-lay.sy)<=16)slow=true;
+else for(const h of lay.homeList)if(Math.abs(x+.5-h.x)<=16&&Math.abs(y+.5-h.y)<=16){slow=true;break;}
+}
+if(slow){
+const b=getB(x,y),o=b>1?rawO(x,y):0;
+let c=MAP_COL[b];
+if(o===1)c=[34,96,48];else if(o===2)c=[96,98,104];
+const hf=.8+getH(x,y)*.07;
+d[p]=Math.min(255,c[0]*hf);d[p+1]=Math.min(255,c[1]*hf);d[p+2]=Math.min(255,c[2]*hf);
+}else{
+const m=chunkMini(chunk(x>>4,y>>4)),ti=((y&15)<<4)|(x&15);
+d[p]=m[ti*3];d[p+1]=m[ti*3+1];d[p+2]=m[ti*3+2];
+}
+d[p+3]=255;
+}
+}
+/* structure overlay from the spatial index + village/ruin pieces in range */
+const paint=(x,y,rp)=>{
+const i=x-cx,j=y-cy;if(i<0||i>=55||j<0||j>=55)return;
+let c=MINI_RP[rp.t];if(!c)return;
+if(rp.t==='treasure'&&rp.opened)c=[120,110,90];
+const p=(j*55+i)*4,hf=.8+getH(x,y)*.07;
+d[p]=Math.min(255,c[0]*hf);d[p+1]=Math.min(255,c[1]*hf);d[p+2]=Math.min(255,c[2]*hf);
+};
+if(stIndexDirty)rebuildStIndex();
+for(let ccy=Math.floor(cy/16);ccy<=Math.floor((cy+54)/16);ccy++)
+for(let ccx=Math.floor(cx/16);ccx<=Math.floor((cx+54)/16);ccx++){
+const a=stChunks.get(ccx*65536+ccy);if(a)for(const st of a)paint(st.x,st.y,st);
+}
+if(lay&&Math.abs(lay.village.cx-(cx+27))<40&&Math.abs(lay.village.cy-(cy+27))<40)
+for(const st of lay.village.pieces.values())
+if(!(S.st&&S.st[st.x+','+st.y]))paint(st.x,st.y,st);
+for(let ry=Math.floor(cy/64);ry<=Math.floor((cy+54)/64);ry++)
+for(let rx=Math.floor(cx/64);rx<=Math.floor((cx+54)/64);rx++){
+const ri=ruinInfo(rx,ry);if(!ri)continue;
+for(let yy=ri.y0;yy<ri.y0+ri.d;yy++)for(let xx=ri.x0;xx<ri.x0+ri.w;xx++){
+if(S.st&&S.st[xx+','+yy])continue;
+const rp=ruinPiece(xx,yy);if(rp)paint(xx,yy,rp);
+}
+}
+ mctx.putImageData(miniImg,0,0);
   mctx.fillStyle='#ff9b2f';
   for(const f of fires){const i=f.x-cx,j=f.y-cy;if(i>=0&&i<55&&j>=0&&j<55)mctx.fillRect(i-1,j-1,3,3);}
   mctx.fillStyle='#d6334f';
@@ -7831,11 +8008,17 @@ function frame(now){
   requestAnimationFrame(frame);
   const rawDt=(now-last)/1000;
   const dt=Math.max(0,Math.min(.05,rawDt));last=now;
-  PERF.frame++;fcClear();
+  PERF.frame++;
+  /* tile memo persists 4 frames (mutations flush it via save/rebuildFires);
+     size-capped so walking far cannot grow it without bound */
+  if(PERF.frame%4===0||FC.b.size>7000)fcClear();
   if(running&&rawDt>0&&rawDt<.25){
     PERF.ema=PERF.ema*.95+rawDt*1000*.05;
-    if(PERF.ema>30&&PERF.level<2){if(++PERF.slow>90){PERF.slow=0;PERF.level++;resize();}}
-    else PERF.slow=Math.max(0,PERF.slow-2);
+    if(PERF.ema>30&&PERF.level<2){if(++PERF.slow>90){PERF.slow=0;PERF.fast=0;PERF.level++;resize();}}
+    else{PERF.slow=Math.max(0,PERF.slow-2);
+      /* sustained fast frames earn one quality step back up */
+      if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&PERF.ema<13.5){if(++PERF.fast>900){PERF.fast=0;PERF.level--;resize();}}
+      else PERF.fast=0;}
   }
   // Death watchdog: whatever state the UI is in, a dead player always
   // restarts within a few seconds.
@@ -7853,7 +8036,7 @@ function frame(now){
       miniT-=dt;if(miniT<=0){miniT=PERF.level>=1?.45:.3;renderMini();}
     }
   }catch(e){/* one bad frame must never freeze the game */
-    window.__frameErr=(window.__frameErr||0)+1;
+    window.__frameErr=(window.__frameErr||0)+1;window.__lastErr=String(e&&e.stack||e);
     if(window.__frameErr===30){try{toast('⚠️ 画面恢复中…');S.px=S.sx;S.py=S.sy;S.pz=0;slimes.length=0;}catch(_){}}
     if(window.__frameErr>60){try{ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#7fb069';ctx.fillRect(0,0,W,H);
       ctx.font='700 18px '+FONT;ctx.textAlign='center';ctx.fillStyle='#fff';
@@ -8397,7 +8580,7 @@ cropStage,harvestCrop,plantSeed,getH,stAt,get bossIntroOpen(){return bossIntroOp
 var LANG='zh',zoomF=1;
 try{LANG=localStorage.getItem('endless-wilds-lang')==='en'?'en':'zh';}catch(e){}
 var SET={cut:true,vib:true};
-try{const _s=JSON.parse(localStorage.getItem('endless-wilds-set')||'null');if(_s)SET={cut:_s.cut!==false,vib:_s.vib!==false};}catch(e){}
+try{const _s=JSON.parse(localStorage.getItem('endless-wilds-set')||'null');if(_s)SET={cut:_s.cut!==false,vib:_s.vib!==false,quality:_s.quality||'auto'};}catch(e){}
 function saveSet(){try{localStorage.setItem('endless-wilds-set',JSON.stringify(SET));}catch(e){}}
 const I18N_DICT={"简洁耐久版":"Minimal Durability Edition","地下城":"Dungeon","矿洞入口":"Mine Entrance","矿洞钥匙":"Mine Key","魔法水晶":"Magic Crystal","无尽碎片":"Endless Shard","矿主之心":"Mine Lord Heart","蝙蝠翅膀":"Bat Wing","深渊矿主":"Abyssal Mine Lord","矿主铠甲":"Mine Lord Armor","洞穴蜘蛛":"Cave Spider","骷髅矿工":"Miner Skeleton","石像鬼":"Gargoyle","熔岩史莱姆":"Magma Slime","机关门":"Mechanism Gate","尖刺陷阱":"Spike Trap","回到地面":"Back to the surface","无尽荒野": "Endless Wilds", "荒野三相者": "Triad of the Wilds", "三位一体": "Trinity", "无尽·三相终焉": "Endless · Triad Finale", "三相终焉": "Triad Finale", "神之内魇": "Nightmare Within the God", "荒野王冠": "Crown of the Wilds", "孤高蛮王": "Solitary Barbarian King", "烈焰虫母": "Flame Broodmother", "极寒巫妖": "Frost Lich", "厄兆法皇": "Omen Archmage", "蛮王": "Barbarian King", "虫母": "Broodmother", "巫妖": "Lich", "法皇": "Archmage", "内魇": "Nightmare", "大地之心": "Heart of the Earth", "战士": "Warrior", "射手": "Archer", "法师": "Mage", "职业": "Class", "选择你的职业": "Choose Your Class", "选择职业": "Choose Class", "当前职业": "Current class", "未选职业": "No class chosen", "隐藏职业": "Hidden class", "转职": "Change class", "清档重开": "wipe the save and start over", "清档转职": "Wipe save and change class", "职业锁定": "Class locked", "技能组": "Skill set", "技能栏": "Skill bar", "技能": "Skill", "专属武器": "Signature weapon", "武器": "Weapon", "铠甲": "Armor", "法袍": "Robe", "重甲": "heavy armor", "轻甲": "light armor", "木材": "Wood", "石头": "Stone", "浆果": "Berries", "鹿肉": "Venison", "铁": "Iron", "草方块": "Grass Block", "泥土": "Dirt", "沙子": "Sand", "木板": "Planks", "石砖": "Stone Bricks", "玻璃": "Glass", "木棍": "Stick", "苹果": "Apple", "煤炭": "Coal", "金": "Gold", "粗铁": "Raw Iron", "制作台": "Crafting Table", "熔炉": "Furnace", "床": "Bed", "钢": "Steel", "钻石": "Diamond", "无尽锭": "Endless Ingot", "高炉": "Blast Furnace", "魔法石": "Magic Stone", "蛛丝": "Silk", "绷带": "Bandage", "箭": "Arrow", "火药": "Gunpowder", "子弹": "Bullet", "附魔台": "Enchanting Table", "书架": "Bookshelf", "火把": "Torch", "木船": "Wooden Boat", "钢铁船": "Steel Boat", "箱子": "Chest", "木门": "Wooden Door", "木屋顶": "Wooden Roof", "石屋顶": "Stone Roof", "窗户": "Window", "灯": "Lamp", "栅栏": "Fence", "红砖": "Red Bricks", "苔石砖": "Mossy Stone Bricks", "原木": "Log", "石台阶": "Stone Slab", "沙岩": "Sandstone", "雪块": "Snow Block", "冰块": "Ice Block", "黑曜石": "Obsidian", "粘土砖": "Clay Bricks", "红羊毛": "Red Wool", "蓝羊毛": "Blue Wool", "红地毯": "Red Carpet", "梯子": "Ladder", "岩浆块": "Magma Block", "蘑菇块": "Mushroom Block", "粘土": "Clay", "羊毛": "Wool", "芦苇": "Reeds", "蘑菇": "Mushroom", "烈焰核心": "Flame Core", "蛮王之心": "Barbarian Heart", "极寒核心": "Frost Core", "厄兆核心": "Omen Core", "大地核心": "Earth Core", "毒核心": "Venom Core", "炸弹": "Bomb", "生命药水": "Health Potion", "速度药水": "Speed Potion", "夜视药水": "Night Vision Potion", "魔法药水": "Mana Potion", "烈焰图腾": "Flame Totem", "蛮王图腾": "Barbarian Totem", "极寒图腾": "Frost Totem", "厄兆图腾": "Omen Totem", "讨伐地图": "Hunt Map", "麦种": "Wheat Seeds", "小麦": "Wheat", "面包": "Bread", "椰子": "Coconut", "棕榈": "Palm", "营火": "Campfire", "木墙": "Wooden Wall", "石墙": "Stone Wall", "方块": "Block", "建筑": "Building", "材料": "Materials", "食物": "Food", "装备": "Gear", "全部": "All", "工具": "Tools", "斧": "Axe", "镐": "Pickaxe", "剑": "Sword", "弓": "Bow", "矛": "Spear", "枪": "Gun", "法杖": "Staff", "鞭子": "Whip", "战锤": "War Hammer", "锤": "Hammer", "回旋镖": "Boomerang", "长弓": "Longbow", "剑刃": "Blade", "弓矢": "Bow", "未制作": "Not crafted", "石制": "Stone", "铁制": "Iron", "金制": "Gold", "钢制": "Steel", "无尽": "Endless", "荒野剑刃": "Wilds Blade", "无尽剑刃": "Endless Blade", "荒野长弓": "Wilds Longbow", "无尽弓矢": "Endless Bow", "荒野法杖": "Wilds Staff", "无尽法杖": "Endless Staff", "手枪": "Pistol", "步枪": "Rifle", "狙击枪": "Sniper Rifle", "长矛": "Spear", "皮革": "Leather", "锁链": "Chain", "学徒": "Apprentice", "奥术": "Arcane", "大法师": "Archmage", "星界": "Astral", "草原": "Plains", "森林": "Forest", "沙漠": "Desert", "雪地": "Snowfield", "高山": "Highlands", "山地": "Mountains", "沼泽": "Swamp", "湖泊": "Lake", "海洋": "Ocean", "沙滩": "Beach", "冰湖": "Frozen Lake", "绿洲": "Oasis", "深水": "Deep Water", "浅水": "Shallow Water", "村庄": "Village", "出生区": "Spawn", "出生点": "Spawn Point", "安全区": "Safe Zone", "遗迹": "Ruins", "房屋遗迹": "House Ruins", "宝箱": "Chest", "领地": "Territory", "固定领地": "Fixed territory", "铁匠": "Blacksmith", "农民": "Farmer", "猎人": "Hunter", "游行商人": "Wandering Merchant", "商人": "Merchant", "魔导士": "Magister", "法阵": "Magic Circle", "法阵方块": "Magic-circle blocks", "屋顶": "Roof", "木屋": "Wooden House", "石屋": "Stone House", "房子": "House", "房屋": "House", "农田": "Farmland", "水井": "Well", "道路": "Road", "生命": "Health", "饱食": "Food", "魔法": "Mana", "魔法值": "Mana", "魔法上限": "Max mana", "经验": "XP", "等级": "Level", "满级": "Max level", "熟练度": "Proficiency", "熟练": "Prof.", "伤害": "damage", "移速": "move speed", "移动速度": "move speed", "冷却": "Cooldown", "耗魔": "Mana cost", "法伤": "spell damage", "回复": "regen", "暴击": "Critical hit", "坐标": "Pos", "第": "Day ", "天": "", "夜晚": "Night", "白天": "Daytime", "背包": "Backpack", "制作": "Craft", "放置": "Place", "破坏": "Break", "攻击": "Attack", "格挡": "Block", "跳": "Jump", "蹲": "Crouch", "吃": "Eat", "法术": "Spell", "菜单": "Menu", "设置": "Settings", "帮助": "Help", "静音": "Mute", "声音": "Sound", "音乐": "Music", "音效": "SFX", "开始探索": "Start Exploring", "继续冒险": "Continue Adventure", "新建世界": "New World", "开始": "Start", "继续": "Continue", "关闭": "Close", "取消": "Cancel", "确认": "Confirm", "跳过": "Skip", "放大": "Zoom in", "缩小": "Zoom out", "迷雾": "Fog", "地图": "Map", "大地图": "World Map", "小地图": "Minimap", "回到玩家": "Center on player", "关闭地图": "Close map", "拖动平移": "Drag to pan", "滚轮/双指缩放": "Scroll / pinch to zoom", "地形": "Terrain", "已探索": "Explored", "成就": "Achievement", "讨伐": "Hunt", "讨伐任务": "Hunt quest", "任务": "Quest", "奖励": "Reward", "交易": "Trade", "交谈": "Talk", "购买": "Buy", "出售": "Sell", "升级": "Upgrade", "修理": "Repair", "价格": "Price", "现有": "Owned", "需要": "Requires", "需": "Requires ", "解锁": "Unlock", "已解锁": "Unlocked", "未解锁": "Locked", "锁定": "Locked", "当前": "Current", "选择": "Choose", "选中": "Selected", "使用": "Use", "学习": "Learn", "已学": "Learned", "获取": "Source", "简介": "About", "分类": "Category", "史莱姆": "Slime", "僵尸": "Zombie", "骷髅": "Skeleton", "蜘蛛": "Spider", "鹿": "Deer", "水鬼": "Drowned Wraith", "水藤精": "Vine Spirit", "火虫": "Firebug", "雪灵": "Frostling", "沼泽怪": "Swampling", "怪物": "Monster", "小怪": "minion", "守卫": "Guard", "亡灵": "Undead", "陨星": "Meteor", "冰锥": "Ice Spike", "毒雾": "Poison Fog", "诅咒": "Curse", "护盾": "Shield", "疾风": "Swift Wind", "速度": "Speed", "夜视": "Night Vision", "狂暴": "Enraged", "阶段": "Phase", "反击": "Counter", "架势": "Stance", "火": "Fire", "土": "Earth", "冰": "Ice", "毒": "Venom", "雷电": "Lightning", "自然": "Nature", "暗影": "Shadow", "神圣": "Holy", "风": "Wind", "治疗": "Healing", "迅捷": "Swift", "火焰": "Flame", "冰冻": "Frost", "闪电": "Lightning", "大地": "Earth", "剧毒": "Venom", "锋利": "Sharpness", "吸血": "Vampirism", "荆棘": "Thorns", "残页": "Page Fragment", "附魔书": "Enchanting Book", "法术书": "Spell books", "附魔": "Enchant", "抄写": "Scribe", "合成": "craft", "点开": "Tap to use", "切换": "Switch", "站在": "Stand", "减伤": "damage reduction", "击败": "Defeat", "掉落": "Drop", "可能来访": "may visit", "减速冻结": "slow & freeze", "引导图腾": "Guide Totem", "图腾": "Totem", "边缘": "edge", "没有": "No ", "释放": "Cast", "面板": "panel", "形态": "form", "战斗状态": "Combat", "战斗": "Combat", "状态": "state", "秒": "s", "书": "Book", "购": "buy", "买": "Buy", "卖": "Sell", "做": "craft", "按": "Press ", "在": "at ", "了": "", "中": "", "格": " tiles", "石": "Stone", "木": "Wood", "耗": "cost", "用": "use", "后": "after", "三": "three ", "弹": "shot", "与": "and", "专属": "signature ", "旁点开": "Tap beside it to use", "燃烧": "Burn", "恢复": "Restore", "矿": "Ore", "现": "now ", "周围": "around", "震地": "Ground Slam", "回": "return", "不能": "cannot", "和": "and", "烈焰": "Flame", "厄兆": "Omen", "收获": "Harvest", "减速": "Slow", "掉高级书": "drops the advanced book", "可": "can ", "接": "accept", "随机": "Random", "已": "already ", "中级": "Intermediate", "高级": "Advanced", "初级": "Basic", "有": "has ", "获得": "Gain", "射": "Archer", "旁": "beside", "穿透": "Pierce", "接了": "accepted", "全效": "full effect", "术": "", "掉": "drop", "放": "Place", "的弹药": " ammo", "级": " tier", "烧": "smelt", "击退破甲": "knockback & armor break", "破甲击退": "armor break & knockback", "主动": "actively ", "打开": "Open", "先在": "First, in ", "叠穿": "wear together", "高": "high", "里": "in ", "都练到": "all reach", "边": "side", "出生": "spawn", "回血": "heal", "猎": "Hunt", "或": "or", "上船": "Board", "下船": "Disembark", "不够": "not enough", "线": "line", "个": "", "回满": "fully restored", "高级抄写": "advanced scribing", "没接": "not accepted", "提示": "Hint", "方向": "direction", "点开传送到": "Tap to teleport to", "后点开传送到": "then tap to teleport to", "近战": "Melee", "吸收": "absorbs ", "三相进度": "Triad progress", "战": "Warrior", "点按": "Tap", "取出": "Take out", "存入": "Store", "烧成": "smelt into", "覆盖": "coverage", "初": "Basic", "卖给": "Sell to", "点选": "Tap to select", "并": "and", "属性": "element", "跨存档": "across saves", "为": "as ", "船舱储物": "Hold Storage", "船舱": "Hold", "再点一次": "Tap again", "右键": "Right-click", "左键": "Left-click", "开战": "start the fight", "极寒": "Frost", "物资": "Supplies", "丢弃": "Discard", "采集": "Gather", "新星": "Nova", "术书": " Book", "冲锋": "Charge", "重生点已设在": "Respawn point set at", "重生点": "Respawn point", "重生": "Respawn", "掉回": "drop back", "撞击": "ramming", "命中回血": "heal on hit", "多重射击": "Multishot", "三相合成": "Triad craft", "放好了": "Placed", "拆掉了": "Removed", "拆了": "Removed", "挡怪": "blocks monsters", "接取": "Accept", "处买": "buy from", "照明驱怪": "lights the area and repels monsters", "屏幕边缘": "screen edge", "先去": "Go to ", "追踪": "track", "狙击蓄力": "Charged Snipe", "已满": "full", "石弹": "Stone Shot", "翻滚": "Roll", "还没有": "Not yet", "加速": "Speed up", "召唤": "Summon", "开": "open", "被动": "Passive", "进行中": "in progress", "点书": "tap the book", "处接最终": "accept the final hunt from", "靠近按": "walk up and press ", "掉对应属性": "drops the matching element", "或做": "or craft", "鞭": "Whip", "挖": "Mine", "可追踪": "can track", "可与": "can with", "也可切换": "also switches", "头追踪": "arrows track", "枚追踪飞弹各": " homing missiles, ", "秒移动": "s move speed", "秒夜里看得清": "s clear night vision", "张": "", "核心": "Core", "吸引": "attract", "高级双附魔": "Advanced dual enchant", "双附魔": "Dual enchant", "我明白": "I understand", "点物品存入": "Tap items to store", "点存入": "Tap to store", "投掷": "Throw", "范围爆炸": "area explosion", "战斗状态中不能": "Cannot do that in combat", "新": "New", "堂审判": " Judgement", "审判": "Judgement", "瞬移": "Teleport", "半径": "radius", "四大": "the Four", "的": "", "必须": "must", "世界": "World", "三相": "Triad", "记录保留": "record kept", "皮鞭": "Leather Whip", "点": "Tap ", "一": "one ", "得": "get ", "不属于": "does not belong to", "存": "save", "世界树庇护": "World Tree Blessing", "东北": "northeast", "西北": "northwest", "西南": "southwest", "东南": "southeast", "北": "north", "南": "south", "东": "east", "西": "west", "保留": "kept", "先击败四大": "Defeat the Four first", "先": "first ", "再附魔": "enchant again", "点开种在面前草地": "Tap to plant on the grass ahead", "成熟按": "when ripe, press ", "收购": "buys", "掉落的": "dropped", "晚上再来睡觉吧": "Come back at night to sleep", "完成": "Complete", "卖出": "Sell", "只有": "Only", "只能在": "only in ", "里找到": "find inside", "可拆走": "can be taken", "短暂无敌": "brief invincibility", "爆发": "Burst", "缠绕": "Entangle", "对": "to ", "井水": "Well water", "小": "small", "震术": "Quake", "圣光弹": "Holy Bolt", "圣光": "Holy Light", "复合": "Composite", "壁垒": "Barrier", "属性弹": "Elemental Shot", "元素效果": "elemental effect", "平铺可走过": "flat, walkable", "通用": "universal", "成长": "grows", "影袭": "Shadow Strike", "水边按": "at the water, press ", "放船": "launch the boat", "集齐": "Gather all", "合成中级": "craft the intermediate", "低魔按": "when mana is low, press ", "低血按": "when health is low, press ", "范围斩": "area slash", "高级配方": "advanced recipes", "模式": "mode", "斜面瓦": "sloped tiles", "斩": "Slash", "挡着": "in the way", "点按开关": "Tap to toggle", "头追踪四大": "arrows track the Four", "极坚硬": "extremely hard", "范围中": "medium range", "放船上船": "launch / board", "夜里更强": "stronger at night", "透明": "transparent", "处接": "accept from", "药水": "Potion", "情": "", "只能徒手采集": "gather by hand only", "球术": "Ball", "炼": "smelt", "烈焰鞭": "Flame Whip", "锭": "Ingot", "研磨": "Grind", "大补": "hearty", "不用喝": "no need to drink", "窗框": "window frame", "站在水边按": "Stand by the water and press ", "点按打开储物": "Tap to open storage", "约": "about ", "随": "with ", "还没学会": "not learned yet", "陷阱": "Trap", "在屋子上方": "above the house", "可从下面走过": "walk under it", "可以从下面走过": "walk under it", "可从下走过": "walk under it", "胎": "", "跃": "Leap", "个敌人": " enemies", "链": "Chain", "附近有": "Nearby: ", "附近没有敌人": "No enemies nearby", "附近没有": "Nothing nearby", "附近": "Nearby", "弹幕": "Barrage", "最终": "Final", "种下了": "Planted", "关": "close", "航行": "Sail", "点开看": "Tap to view", "附魔与": "Enchanting and ", "方式": "how to get them", "旧存档": "old saves", "不受限": "unrestricted", "一格": "one tile", "它才开战": "it to start the fight", "再点一次或按": "Tap again or press ", "杖形态": "Staff form", "可选加分": "optional bonus", "缩放": "Zoom", "客人更爱来": "guests prefer it", "站": "Stand", "旁在": "beside, in ", "新世界": "New world", "船速": "Boat speed", "学": "Learn", "后出现在这里": "will appear here", "在屋内格放": "place on indoor tiles", "代工免": "crafting service, no ", "随书": "with book", "随机中级": "random intermediate", "切到": "switch to", "射击": "Shoot", "中级附魔书": "Intermediate Enchanting Book", "交战中": "In combat", "可再种": "can replant", "可回": "can return to", "处再接": "accept again from", "分钟后恢复": "minutes to recover", "已有": "Already owned", "折成": "converted to", "有机会掉": "may drop", "收购作物也给": "buying crops also gives", "被动守在": "waits passively in", "中心": "center", "先施法": "Cast first", "挥": "swing", "涨": "gain", "打怪涨": "fight monsters to gain", "等蓝条": "wait for mana", "或喝": "or drink", "水边": "waterside", "藤蔓": "Vines", "面板里做一个": "craft one in the panel", "里找": "find in ", "都可能来访": "may both visit", "附近醒来": "wake near ", "边醒来": "wake beside ", "左键凿石挖矿": "Left-click to mine stone and ore", "左键或": "Left-click or ", "按钮放下": "button to place", "左键砍树": "Left-click to chop trees", "得到": "Got ", "挖矿更快": "mine faster", "放上": "Place ", "可吸引": "can attract", "更招客人": "attracts guests", "看边缘": "watch the edge", "地面或": "ground or ", "不卖给外行": "does not sell to outsiders", "消耗": "Costs ", "再来挑战最终": "then challenge the final", "法": "", "短暂无敌加速": "brief invincibility and speed", "秒受伤": "s damage taken", "秒近战": "s melee", "点条目": "Tap an entry", "空": "Empty", "会留在这里": "will stay here", "培养": "Growth", "施法": "Casting", "命中": "Hit", "封顶": "capped", "稀有掉": "rare drop", "合成中级书": "craft the intermediate book", "结构决定可抄": "structure decides scribable", "初任意": "basic: any", "买初": "buy basic", "中级书": "Intermediate Book", "完整": "full", "表在书页下方": "table below", "你有": "You have ", "三相形态": "Triad form", "与附魔全表": "and Enchanting Table", "船舱里": "in the hold", "每种初": "each basic", "或按": "or press ", "光闪闪": "glittering", "你获得了": "You got", "可在": "can in ", "存档升格": "ascend in this save", "不清档": "no wipe", "物资保留": "supplies kept", "可直接": "can directly ", "跨存档最高": "best across saves", "跨存档记录": "recorded across saves", "空的": "empty", "已点燃": "Lit", "快跑开": "Run", "切换到": "Switch to", "切换投掷": "Switch throw", "被厄兆": "by Omen", "持续掉血": "bleeding", "近战范围": "melee range", "按钮打怪": "button to fight", "按钮": "button", "老玩家物资不丢": "veterans keep their supplies", "警告": "Warning", "改选": "Switch to", "真的": "really", "象骤暗": "sky darkens", "苏醒了": "has awakened", "出现了": "has appeared", "打败它们再开箱": "defeat them, then open the chest", "麻痹": "Paralyze", "学会": "Learned", "附魔书生效": "Enchanting book applied", "射线": "Ray", "阵": "Circle", "冻结": "Freeze", "你出生在": "You spawn in", "刷怪很少": "few monsters spawn", "各守一方": "each guards a direction", "平时不伤人": "harmless until provoked", "再动手": "then strike", "也在我这买": "buy it from me too", "好": "Good", "走南闯北": "travelled far and wide", "就缺个落脚处": "just need a place to rest", "看看货吧": "take a look at my goods", "村里就我一个打": "I am the village smith", "明码标价": "fair prices", "田里的": "in the field", "熟了": "is ripe", "自己种也行": "grow your own too", "收成卖我": "sell me your harvest", "也收": "also buy", "配": "match", "好品味": "good taste", "与附魔用": "and enchanting", "高级书去找": "for advanced books, find", "或自己抄写": "or scribe your own", "无法恢复": "cannot be undone", "你已重生": "You have respawned", "物资清零": "supplies cleared", "你的船停在": "Your boat is at", "休息": "Rest", "一套": "a set", "先有一套": "get a set first", "再摆": "then place", "到": "to ", "再放": "place again", "存档": "Save", "收购你的收成": "buys your harvest", "站上去会滑行": "slippery to stand on", "晶": "Crystal", "才能开采": "to mine it", "还剩": "remaining", "冻结敌人": "freeze enemies", "蕴含神秘力量": "holds mysterious power", "击败最终": "Defeat the final", "做极寒": "craft Frost", "击退并破甲": "knockback and armor break", "后续": "follow-up", "击退敌人并短暂加速": "knock back enemies and speed up briefly", "凿石": "mine stone", "挖山掉落": "mining mountains drops", "的燃料": " fuel", "凿石更快": "mine stone faster", "可挖": "can mine", "凿石最快": "fastest stone mining", "矿石更多": "more ore", "凿石极快": "very fast stone mining", "凿石获得": "mine stone for", "刚休息过": "just rested", "刚喝过井水": "just drank well water", "歇一会儿再喝": "rest a while first", "中级抄写": "intermediate scribing", "初级抄写": "basic scribing", "受伤": "damage taken", "升起": "Rising", "墙推开敌人": "wall pushes enemies back", "半格台阶": "half-step", "可直接走上去叠放": "walk up and stack", "半格台阶可走上去": "half-step, walk up", "厄兆瘟疫": "Omen Plague", "树皮": "Bark", "年轮": "growth rings", "发光发热驱怪烫脚": "glows, repels monsters, hot underfoot", "受击反伤附近敌人": "reflect damage to nearby enemies", "受击时恢复": "restore when hit", "古朴苔砖": "rustic mossy bricks", "只有一件本": "Only one class", "有储物船舱": "has a storage hold", "在船上按": "aboard, press ", "摆在": "place around", "周围提升附魔": "to boost enchanting", "站在旁边附魔": "stand beside it to enchant", "周围摆": "place around", "提升": "boost", "只能往同种": "only stack on the same kind", "上叠": "", "先拆掉": "remove first", "只能徒手": "by hand only", "召唤圣林领域": "summon a Sacred Grove", "敌持续受伤减速": "enemies take damage and slow", "你持续回血": "you regenerate", "巨树光柱": "great tree light pillar", "落叶特效": "falling-leaf effect", "按住拆": "hold to break", "向前冲锋": "charge forward", "向后翻滚": "roll backward", "强冻结": "strong freeze", "周围再摆": "place more around", "周围没有岸": "No shore nearby", "先把船开到岸边再下船": "sail to shore first", "环特效": "ring effect", "命中使敌人中": "hit inflicts", "类更痛": "hurts more", "命中电弧": "hit arcs lightning", "跃附近敌人": "leaps to nearby enemies", "咔": "Clack", "招": "move", "喝了": "Drank", "田收获": "harvest", "更痛": "hurts more", "色光粒特效": "light-particle effect", "圣光新星": "Holy Nova", "圣光爆发": "Holy Burst", "翻倍": "doubled", "日轮光环特效": "sun-halo effect", "墙太少": "too few walls", "已打开": "Opened", "夜行": "Night", "大范围瘟疫": "wide plague", "持续": "lasting", "大量": "lots of", "高温炼制": "smelt at high heat", "黑了": "dark", "屏障": "Barrier", "湮灭": "Annihilation", "飞弹": "Missile", "守护": "Guard", "不能拆": "cannot break", "点按开箱": "Tap to open", "小心": "Careful", "已经开过了": "already opened", "空空如也": "empty", "审判光柱轰击至多": "judgement pillars strike up to", "敌各": "enemies for", "堂光柱特效": "pillar effect", "对应": "matching", "小憩一会儿": "rest a while", "苗": "Sprout", "屋内至少": "at least indoors", "盖好了": "roofed", "用完了": "used up", "切回普通": "back to normal", "极稀有的": "extremely rare", "开采": "Mine", "发光发热": "glows and heats", "站久了烫脚": "hot to stand on", "怕它": "fear it", "已拥有": "Owned", "已经": "already", "饱了": "full", "已经学会": "already learned", "已经很饱了": "already full", "已经是": "already", "已经有": "already have", "睡觉并设为重生点": "sleep and set respawn", "建造": "Build", "开关门": "open/close door", "怪过不来": "monsters cannot pass", "开局选定后": "Chosen at the start, then", "老玩家首次选": "veterans choosing first", "不丢任何东西": "lose nothing", "倾向": "preference", "必备": "essential", "改选其他": "switch to another", "待够了": "waited enough", "赶路": "travel", "微光": "faint light", "快速航行": "fast sailing", "稀有掉落": "rare drop", "持续回血光柱": "healing pillar", "慢速高伤": "slow, heavy damage", "震地范围": "slam area", "砸": "Smash", "快": "fast", "扇形射出": "fan shot", "打造": "Forge", "点按图标释放": "tap icon to cast", "血": "Health", "挖矿如切豆腐": "mines like butter", "挖矿飞快": "very fast mining", "矿获得": "ore for", "后才能": "before you can", "它": "it", "接取后去": "after accepting, go to", "距离更长": "longer range", "放下后炼": "place to smelt", "和合成": "and craft", "放下后烧": "place to smelt", "放下后睡觉回血并设重生点": "place, sleep to heal and set respawn", "放下后站在旁边": "place and stand beside it", "放下后": "place it", "站在旁边": "stand beside it", "后按": "then press ", "打开储物": "open storage", "点按格子放": "Tap a tile to place", "方约": " about ", "方": "", "旁边才能做": "beside it to craft", "冲击": "Impact", "击退周围敌人": "knock back nearby enemies", "自身加速": "speed yourself up", "龙卷特效": "tornado effect", "杖三形态": "staff, three forms", "时空疾驰": "Time Rush", "星辰熄灭": "The stars go out", "三相之影在黑暗中睁开眼睛": "the Triad shadow opens its eyes in the dark", "它戴着": "It wears", "等着": "waiting for", "的挑战者": " challenger", "普通": "Normal", "夜里": "at night", "紫黑拖尾特效": "violet trail effect", "最多叠": "stack up to", "格高": " tiles high", "有客人挡着": "a guest is in the way", "别把人砌进墙里": "do not wall people in", "做高级": "craft advanced", "装好了": "Installed", "未成形的": "unfinished", "里不能乱建": "cannot build freely in", "去村外找空地": "find open ground outside", "来了": "has arrived", "来到了你的": "came to your", "极寒领域": "Frost Domain", "批量": "batch", "树皮年轮": "bark and rings", "改为": "changed to", "被动守候": "waits passively", "卖种": "sells seeds", "格外": " tiles away", "先回去开它": "go back for it first", "别把船舱里的东西丢了": "do not lose what is in the hold", "格没有敌人": " tiles, no enemies", "别浪费": "do not waste it", "格的": "-tile", "靠墙放下后可攀爬高低差": "place against a wall to climb", "靠好了": "Leaned", "贴着它就能爬上高处": "climb beside it to get higher", "棍": "Stick", "横扫": "Sweep", "点燃": "Ignite", "针": "Needle", "针术": "Needle", "水不能": "water cannot", "航行一般": "average sailing", "水里不能": "cannot in water", "永夜降临周围": "eternal night falls around", "致盲减速": "blind and slow", "星空漩涡特效": "star-vortex effect", "永夜领域": "Eternal Night Domain", "沙": "Sand", "合成或烧制": "craft or smelt", "没有敌意": "is not hostile", "才有效": "to work", "没有船": "No boat", "没有这个图腾": "No such totem", "没有这本附魔书": "No such enchanting book", "找": "Find", "买或": "buy or", "没有这瓶药水": "No such potion", "去摘": "go pick", "或打猎吧": "or hunt", "颗": "", "水边挖地获得": "dig by the water", "做地毯": "make carpets", "掉或做": "drop or craft", "沿用": "uses", "体系": "system", "施法涨": "casting gains", "系各初": " schools, basic", "命中回魔": "restore mana on hit", "点开学": "Tap to learn", "减半其物理减伤": "halves its physical reduction", "丛摘取": "pick from bushes", "染色": "Dye", "插好了": "Planted", "夜里照明驱怪": "lights the night and repels monsters", "球": "Ball", "溅射": "Splash", "球术书": "Ball Book", "苗术": "Sprout", "挂好了": "Hung", "照得远": "shines far", "不敢靠近": "dare not approach", "石弹震地破甲": "stone shot slams and breaks armor", "点开或低血按": "Tap, or when health is low press", "点开或低魔按": "Tap, or when mana is low press", "点燃敌人持续掉血": "ignite enemies to burn over time", "煤": "Coal", "照明驱怪强于": "repels monsters better than", "燃料": "Fuel", "物品": "Item", "清除中": "Clearing", "不用": "no need", "绽放": "Bloom", "用了": "Used", "电弧": "Arc", "电弧术": "Arc", "步": "step", "睡了一觉": "Slept", "亮了": "dawn", "睡觉回血": "sleep to heal", "瞬移到最近敌人身后影袭": "teleport behind the nearest enemy and strike", "蝙蝠": "Bat", "特效": "effect", "建好了": "Built", "比": "than", "结实得多": "much sturdier", "合成或": "craft or", "烧制": "smelt", "结实": "Sturdy", "震地溅射": "slam splash", "石弹术": "Stone Shot", "砍树如切豆腐": "chops like butter", "砍树掉落": "chopping drops", "砍树更快": "chop faster", "砍树最快": "fastest chopping", "更多": "more", "砍树极快": "very fast chopping", "砍树获得": "chop for", "建造和": "building and", "的基础": " basics", "砍树飞快": "very fast chopping", "地面掉落": "ground drops", "按住格子拆": "hold a tile to break", "草地掉落": "grass drops", "祝福": "Blessing", "离开了": "left", "离得太近了": "Too close", "先退一步再放": "step back first", "空地": "open ground", "穿着": "Wearing", "穿透一线敌人": "pierce enemies in a line", "透光挡怪": "lets light in, blocks monsters", "站上去滑行": "slide when standing on it", "站起来了": "Standing", "烧砖": "fire bricks", "叠放": "Stack", "红色": "Red", "纺": "Spin", "结实的": "Sturdy", "结实石瓦": "sturdy stone tiles", "缺": "Missing", "耐久": "durability", "脚下放陷阱": "place a trap at your feet", "触发范围": "trigger area", "航行快": "fast sailing", "古朴": "Rustic", "和少量": "and a little", "点燃了": "Lit", "站在附近会慢慢回血": "stand nearby to slowly heal", "蓄力狙击": "Charged Snipe", "必": "surely", "蓝染": "Blue-dyed", "蓝色": "Blue", "藤蔓弹": "Vine Shot", "缠绕减速": "entangle and slow", "绿叶藤蔓特效": "leaf-vine effect", "藤蔓缠绕": "Vine Entangle", "藤蔓缠绕减速敌人": "vines entangle and slow enemies", "纺成": "spin into", "地毯": "Carpet", "要站在水边才能下水放船": "Stand by the water to launch a boat", "它开战": "fight it", "请用": "Use ", "之": "of ", "减伤减半": "damage reduction halved", "不能用": "cannot use", "书与": "book and", "书在": "book in", "里放": "place in", "会来用": "will come to use", "卖初": "sells basic", "还没有本": "No class", "面板做或找": "craft in the panel or find", "这个格子已经有东西了": "That tile is occupied", "这个格子有树": "That tile has a tree", "草丛": "bush", "先清掉再放": "clear it first", "这里已经是空地了": "Already open ground", "远程": "Ranged", "成长并有": "grows, with", "远程射": "ranged shots", "追踪飞弹": "homing missiles", "打开时你能过": "open: you can pass", "过不来": "cannot pass", "你可以": "You can", "照明驱怪比": "repels monsters better than", "强得多": "much stronger", "透光": "lets light through", "结实的石瓦": "sturdy stone tiles", "材": "material", "钻地中": "Burrowed", "打不到": "cannot hit it", "以上才能": "or above to", "代工": "crafting service", "免": "free", "界面": "UI", "才能": "to", "铛": "Clang", "长按": "Long-press", "按钮切换": "buttons", "门关上了": "Door closed", "门开了": "Door open", "还是过不来": "still cannot pass", "附近已经有一艘船了": "A boat is already nearby", "盯着你": "watching you", "先打跑或甩掉它们再睡": "drive them off before sleeping", "先做一张": "craft one first", "放下": "Place", "审判无处落下": "Judgement has nowhere to fall", "无处可劈": "nowhere to strike", "附近没有船": "No boat nearby", "附近没有门": "No door nearby", "可互动": "to interact with", "也掉": "also drops", "极稀有": "extremely rare", "附魔成功": "Enchanted", "砸向最强敌人": "smash the strongest enemy", "范围": "area", "矿掉落": "ore drops", "雷霆": "Thunder", "雷霆万钧": "Thunderfall", "旁边才能用附魔书": "beside it to use enchanting books", "旁边才能附魔": "beside it to enchant", "靠墙攀爬高低差": "climb height differences by walls", "面前这格有东西": "The tile ahead is occupied", "换一格空草地种": "try an empty grass tile", "图腾才能传送你过去": "totem to teleport there", "它就在前方": "It is just ahead", "边缘没有落脚点": "No footing at the edge", "图腾没有消耗": "Totem not consumed", "额外减伤": "extra damage reduction", "额外": "extra", "刃": "Blade", "强击退": "strong knockback", "青色旋": "cyan swirl", "拖尾特效": "trail effect", "刃术": "Blade", "暴之眼": "Storm Eye", "暴席卷": "storm sweeps", "大击退": "big knockback", "暴漩涡特效": "storm-vortex effect", "飞出再飞回": "flies out and returns", "高低差太大": "Too steep", "够不着这个格子": "Cannot reach that tile", "炼成": "smelt into", "魔力": "Mana", "不够挥": "not enough to swing", "不够释放": "not enough to cast", "不再耗": "no longer costs", "要种在草地": "plant on grass", "边的": "side", "里升格": "ascend in", "或新开局直接": "or choose in a new game", "升格成功": "Ascended", "各": "each", "线练满": "line maxed", "再挑战": "then challenge", "还差": "still need", "象": "sky", "领域": "Domain", "仆从": "minions", "影蚀": "Shadow Erosion", "大军": "army", "二": "II", "领域展开": "domain unfolds", "瞬移与": "teleport and", "只回应": "only answers", "终焉": "Finale", "击退": "Knockback", "走过才显示": "shown once explored", "还没熟": "not ripe yet", "再等一会儿": "wait a little", "黄色就能收": "harvest when yellow", "分钟成熟变": "minutes to ripen, turns", "黄": "yellow", "或在": "or in", "面板做": "craft in the panel", "开了": "open", "达成": "Achieved", "告示": "Notice", "东南客栈可休息": "southeast inn to rest", "门按": "door, press", "开关": "toggle", "建房": "Build a house", "墙": "Wall", "窗围合封闭": "windows enclose it", "占": "make up", "未完成": "unfinished", "门": "Door", "围出": "enclose", "会来访": "will visit", "这里是": "This is", "切换为": "Switched to", "钻地突袭": "Burrow Ambush", "到手": "got it", "大增": "greatly increased", "劈": "Cleave", "劈震地": "cleave slam", "以上才能开采": "or above to mine", "储物": "Storage", "有书": "has books", "能合成": "can craft", "书是": "book is", "这件": "this", "喷": "Spray", "破": "Break", "突袭": "Ambush", "休息回血": "rest to heal", "召唤水藤": "summon water vines", "还没学这个": "not learned yet", "买书": "buy the book", "底部有": "at the bottom", "全表": "full table", "距离": "distance", "标记": "Marker", "彩色圈": "colored ring", "已生效": "active", "看屏幕边缘": "watch the screen edge", "生效": "active", "头指向四大": "arrows point to the Four", "看": "look", "图腾传送": "Totem teleport", "已到": "arrived at", "图腾感应": "Totem sense", "睡觉": "Sleep", "打开船舱储物": "open the hold", "基础与": "Basics and", "存档已迁移": "Save migrated", "在你附近生成": "generated near you", "未接": "not accepted", "靠岸下船": "dock and disembark", "撞坏了": "crashed", "下潜行": "crouch to sneak", "很难发现你": "hard to spot you", "强化": "Empower", "陷阱布置": "Trap Set", "陷阱触发": "Trap triggered", "投石": "Rock Throw", "全": "all ", "去": "go ", "习": "", "是": "is ", "旋": "Whirl", "无": "No ", "留着": "keep", "速": "speed", "浏览器": "browser", "玩": "play", "生": "", "游戏": "game", "由": "by ", "种子程序生成": "seed-generated", "以无限向外探索": "explore endlessly", "雪山": "snowy mountains", "抵挡": "hold off", "俯视角像素": "top-down pixel", "支持键盘": "keyboard", "手机触屏": "touch", "自动保": "auto-save", "进度": "progress", "类似": "like", "简化版": "lite", "棵树": " tree", "块": " block", "下水": "launched", "船停": "boat moored", "再": "again ", "不灭结界": "Eternal Ward", "攻速极": "very fast attacks", "结构": "structure", "多余": "spare", "程远": "long range", "来": "come ", "你": "you", "不再符合条件": "no longer qualifies", "每次开局都会生成一张新地图": "Every run generates a new map", "向任何方向走都不会到头": "walk any direction and never reach the edge", "白天采集和打猎": "Gather and hunt by day", "天黑前生好营火": "light a campfire before dark", "移动": "Move", "加速奔跑": "sprint", "蹲下潜行": "crouch to sneak", "怪物很难发现你": "monsters will hardly spot you", "空格跳跃": "Space to jump", "鼠标": "Mouse", "攻击/采集": "Attack / gather", "朝鼠标方向": "toward the cursor", "放置或破坏": "Place or break", "由底部": "switched by the bottom", "被蛮王追击进入战斗状态时右键改为格挡": "right-click blocks while the Barbarian King hunts you", "砍树": "Chop trees", "摘浆果": "pick berries", "按住连续": "hold to repeat", "选要放的东西": "Choose what to place", "切换要放的东西": "Cycle placement", "反向": "reverse", "背包(点方块选中、点食物吃)": "Backpack (tap blocks to select, food to eat)", "制作面板": "Crafting panel", "吃食物/低血喝生命药水": "Eat / drink a health potion when low", "床边睡觉": "Sleep by a bed", "切换武器(剑/弓/矛/枪/法杖/鞭子/战锤/回旋镖/炸弹)": "Switch weapon (sword/bow/spear/gun/staff/whip/hammer/boomerang/bomb)", "放船/上下船": "Launch / board boat", "钢铁船船舱储物": "Steel boat hold", "开门/开箱子/开宝箱/和NPC交谈交易(右键或点按也可以)": "Doors / chests / treasure / talk & trade with NPCs (right-click or tap works too)", "速度/夜视药水和Boss引导图腾在背包点开使用(接了讨伐任务后图腾传送到Boss领地边缘)": "Use speed/night-vision potions and boss guide totems from the backpack (totems teleport you to the boss territory edge once the hunt is accepted)", "释放已学法术(耗魔法值,蓝条自动回复)": "Cast learned spells (costs mana, which regenerates)", "切换法术": "Switch spell", "法杖攻击也耗魔法": "Staff attacks also cost mana", "魔导士用魔法石卖初/中级": "the Magister sells basic/intermediate for Magic Stones", "Boss掉高级": "bosses drop advanced", "遗迹宝箱随机中级": "ruin chests give random intermediate", "附魔台抄写": "scribe at an Enchanting Table", "怪物残页": "monster page fragments", "背包底部有完整法术表": "full spell table at the bottom of the backpack", "系各初/中/高": " schools, basic/intermediate/advanced", "释放技能栏": "Cast skill-bar", "技能(左下角小图标看冷却,手机点按)": "skills (cooldowns bottom-left, tap on mobile)", "切换技能组/三相武器形态": "Switch skill set / Triad weapon form", "开局选职业锁定": "Class locks at creation", "战士剑矛锤鞭": "Warrior: sword/spear/hammer/whip", "射手弓枪回旋镖": "Archer: bow/gun/boomerang", "法师法杖法术书": "Mage: staff/spell books", "斧镐工具与炸弹通用": "axes, pickaxes and bombs are universal", "转职=清档重开(菜单": "changing class = wipe and restart (menu", "按钮,二次确认)": "button, double-confirm)", "打开全屏大地图": "Open the full map", "已探索地形": "explored terrain", "房子/遗迹/宝箱/Boss标记": "house/ruin/chest/boss markers", "拖动缩放": "drag & zoom", "迷雾可开关": "fog toggle", "村庄猎人卖讨伐地图": "the village Hunter sells the Hunt Map", "并发布讨伐任务": "and posts hunt quests", "买后屏幕边缘箭头追踪四大Boss固定领地": "edge arrows then track the Four fixed territories", "打开菜单看按键/暂停": "Menu / keys / pause", "开关声音": "toggle sound", "底部四个按钮": "Bottom four buttons", "放置、破坏、制作、背包,就这四个": "Place, Break, Craft, Backpack — just those four", "左侧滑动": "Swipe left side", "按住屏幕任意位置出现摇杆": "hold anywhere for the joystick", "攻击按钮": "Attack button", "砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程)": "Chop, mine, pick, attack/shoot (ranged with bow/gun/staff)", "在背包里看铠甲武器": "check armor & weapons in the backpack", "制作面板做装备": "craft gear in the panel", "绿色按钮跳跃": "green button jumps", "右上角": "top-right", "打开背包": "opens the backpack", "在背包里选要放的方块、点食物吃东西": "pick blocks and eat food in the backpack", "点按 NPC 交易": "tap NPCs to trade", "紫色法术按钮释放法术(长按切换)": "purple spell button casts (long-press to switch)", "荒野之书": "Book of the Wilds", "点物品看简介": "Tap an item for details", "点方块/建筑选中放置": "tap blocks/buildings to select placement", "点食物吃掉": "tap food to eat", "合上书": "close the book", "你倒下了": "You have fallen", "物资清零 · 生命和饱食回满 · 有床在床边醒来,没有床在出生区附近重生": "Supplies cleared · health & food restored · wake by your bed, or near the spawn zone", "立即重生": "Respawn Now", "不点也会在几秒后自动重生": "Auto-respawn in a few seconds", "先不选": "Not now", "拖动平移 · 滚轮/双指缩放": "Drag to pan · scroll / pinch to zoom", "Boss固定领地": "Boss territories", "实线圈=已现身": "solid ring = present", "虚线圈=领地位置(猎人处买讨伐地图后追踪)": "dashed ring = territory (track after buying the Hunt Map)", "湖泊/海洋": "Lake/Ocean", "吃浆果": "Eat Berries", "吃鹿肉": "Eat Venison", "斧镐剑": "tools", "拆方块": "remove blocks", "放方块": "place blocks", "背包菜单": "Backpack", "帮助与菜单": "Help & menu", "关闭背包": "Close backpack", "物品分类": "Item categories", "声音已关闭": "Sound off", "声音已开启": "Sound on", "已关闭": "off", "已开启": "on", "出生安全区": "Spawn Safe Zone", "点开选中": "tap to select", "内魇天象": "Nightmare Sky", "神之内魇领域": "Domain of the Nightmare Within the God", "村庄(铁匠·农民·猎人)": "Village (Smith · Farmer · Hunter)", "你 ": "You "};
 Object.assign(I18N_DICT,{"沙丘之下传来隆隆声,热浪扭曲了空气——": "A rumble rolls beneath the dunes, heat twisting the air —", "虫母钻出黄沙,火焰在甲壳上流淌。": "the Broodmother bursts from the sand, flames flowing over her shell.", "山巅传来咆哮,碎石滚落悬崖——": "A roar rolls from the summit, scree tumbling down the cliffs —", "蛮王拄着巨棒,俯视着闯入者。": "the Barbarian King leans on his great club, glaring down at the intruder.", "寒风骤起,雪花在空中凝成冰晶——": "A cold wind rises, snowflakes freezing into crystals —", "巫妖自冰湖雾气中缓缓现身。": "the Lich emerges slowly from the frozen-lake mist.", "毒雾翻涌,萤火虫惊散——": "Poison fog churns, fireflies scatter —", "法皇的法阵在泥沼上亮起幽光。": "the Archmage's circle glows over the mire.", "星辰熄灭,三相之影在黑暗中睁开眼睛——": "The stars go out; a threefold shadow opens its eyes in the dark —", "它戴着荒野王冠,等着三位一体的挑战者。": "it wears the Crown of the Wilds, waiting for the Trinity challenger.", "讨伐任务进行中:主动攻击它,战斗开始!": "Hunt in progress: strike first and the battle begins!", "它暂时不会攻击你——先去村庄猎人处接讨伐任务": "It will not attack you yet — accept the hunt from the village Hunter first", "跳过 ▸": "Skip ▸", "终焉": "Finale", "内魇领地": "Nightmare Territory"});
@@ -8844,13 +9027,13 @@ die=function(){
     const p=lines[Math.floor(Math.random()*lines.length)];line.textContent=L(p[0],p[1]);}
 };
 const _respawn=respawn;
-respawn=function(showToast){
-  _respawn(showToast);
+respawn=function(showToast,skipHud){
+  _respawn(showToast,skipHud);
   if(SET.cut&&showToast!==false&&running){
     const f=$('respawnFade');
     f.textContent=L('🌅 你再次醒来……','🌅 You wake again…');
     f.hidden=false;
-    clearTimeout(f._t);f._t=setTimeout(()=>{f.hidden=true;},1500);
+    clearTimeout(f._t);f._t=setTimeout(()=>{f.hidden=true;},650);
   }
 };
 $('respawnFade').addEventListener('pointerdown',()=>{$('respawnFade').hidden=true;});
@@ -8901,7 +9084,7 @@ mobile quick-switch bar. Old saves: only adds S.wx (optional). Bottom
 bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const WX_VER=['流 畅 优 化 版','SMOOTH PERFORMANCE EDITION'];
+const WX_VER=['神 话 天 界 版','MYTHIC REALMS EDITION'];
 /* ---------- element counter table: beats x1.5, resisted x0.7 ---------- */
 const BEATS={fire:['nature','frost'],frost:['wind','fire'],earth:['bolt','fire'],
 bolt:['wind','arcane'],wind:['poison','earth'],nature:['earth','poison'],
@@ -8932,6 +9115,7 @@ fog:{icon:'🌫️',zh:'雾',en:'Fog'}};
 const SEASONS=[['🌸 春','🌸 Spring'],['☀️ 夏','☀️ Summer'],['🍂 秋','🍂 Autumn'],['❄️ 冬','❄️ Winter']];
 const seasonIdx=()=>{const d=dayInfo().day;return Number.isFinite(d)?((Math.floor((Math.max(1,d)-1)/7)%4)+4)%4:0;};
 let wxKind='sunny',wxPrev='sunny',wxBlend=1,wxUntil=0,wxInit=false;
+window.__wxState=()=>({kind:wxKind,prev:wxPrev,blend:wxBlend,bolt:boltFlash});window.__thunder=()=>{try{sfx2.thunder();}catch(e){}};
 let boltT=8,boltWarn=null,boltFlash=0,villageSfxT=0,wxAmbT=0;
 function wxWeights(){
 const b=getB(Math.floor(S.px),Math.floor(S.py)),se=seasonIdx();
@@ -9444,7 +9628,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['流 畅 优 化 版','SMOOTH PERFORMANCE EDITION'];
+const CHAR_VER=['神 话 天 界 版','MYTHIC REALMS EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -9547,7 +9731,20 @@ function equipBonus(){
   return {bonus,detail};
 }
 function attrName(k){const d=ATTR_DEFS.find(x=>x.k===k);return d?L(d.zh,d.en):k;}
+let attrCacheSig='',attrCacheVal=null,derivedCacheVal=null;
+function attrSig(){
+  const at=S.attrs||{},al=at.alloc||{},en=S.ench||{};
+  const e=k=>en[k]?en[k].id+':'+(en[k].lv||1):'';
+  return [S.cls,S.armor||0,S.robe||0,S.weapon,(S.weapons&&S.weapons[S.weapon])||0,
+    (S.tools&&S.tools.sword)||0,at.points||0,
+    al.endurance||0,al.strength||0,al.manaAttr||0,al.defense||0,al.vitality||0,
+    al.critDmg||0,al.critRate||0,al.agility||0,al.focus||0,
+    e('weapon'),e('weapon2'),e('armor'),e('armor2'),
+    (typeof LANG!=='undefined'?LANG:'')].join('|');
+}
 function attrTotals(){
+  const sig=attrSig();
+  if(sig===attrCacheSig&&attrCacheVal)return attrCacheVal;
   ensureLook();const at=ensureAttrs();
   const prof=(S.cls&&PROF_BONUS[S.cls])||{};
   const eq=equipBonus();
@@ -9556,11 +9753,15 @@ function attrTotals(){
     total[k]=5+(at.alloc[k]||0)+(prof[k]||0)+(eq.bonus[k]||0);
     excess[k]=Math.max(0,total[k]-5);
   }
-  return {total,excess,prof,equip:eq.bonus,equipDetail:eq.detail,alloc:at.alloc,points:at.points};
+  attrCacheSig=sig;derivedCacheVal=null;
+  attrCacheVal={total,excess,prof,equip:eq.bonus,equipDetail:eq.detail,alloc:at.alloc,points:at.points};
+  return attrCacheVal;
 }
 function derived(){
-  const x=attrTotals().excess;
-  return {
+  const at=attrTotals();
+  if(derivedCacheVal)return derivedCacheVal;
+  const x=at.excess;
+  derivedCacheVal={
     maxHp:100+x.vitality*6,
     maxStamina:100+x.endurance*6,
     staminaRegen:13+x.endurance*.55,
@@ -9579,6 +9780,7 @@ function derived(){
     hpRegenBonus:x.vitality*.03,
     costMul:Math.max(.55,1-x.endurance*.015),
   };
+  return derivedCacheVal;
 }
 maxHp=function(){return derived().maxHp;};
 function maxStamina(){return derived().maxStamina;}
@@ -10822,7 +11024,7 @@ chooseClass=function(c){
 const _ascendTri=ascendTri;
 ascendTri=function(){_ascendTri();ensureCharData();syncAttrPoints(true);updateHud();save();};
 const _respawn=respawn;
-respawn=function(showToast){_respawn(showToast);ensureCharData();
+respawn=function(showToast){_respawn(showToast,true);ensureCharData();
   S.stamina=maxStamina();stamExhausted=false;updateHud();};
 const _sleepInBed=sleepInBed;
 sleepInBed=function(){const hp0=S.hp;_sleepInBed();
@@ -10962,8 +11164,8 @@ function refreshCharLabels(){
   const tip=document.querySelector('.tip');
   if(tip){let extra=tip.querySelector('.charTip');
     if(!extra){extra=document.createElement('span');extra.className='charTip';tip.appendChild(extra);}
-    extra.textContent=L(' 【流畅优化版】加载与游玩性能优化:地形区块预热、视野裁剪、帧缓存与画质自动分级,手机默认流畅档。自定义外观:性别男/女、7种发型、发色肤色衣服款式颜色、眼睛颜色、瘦/标准/壮+高/矮体型、胡须配饰,实时预览自动存档随时改,纯外观不影响数值,铠甲法袍适配体型(标题画面/职业选择/背包「角色」页/I键属性 O键外观)。九大属性:耐力(体力条,奔跑攻击技能施法跳跃格挡消耗,耗尽不能奔跑且攻击变弱)、力量、法力、防御、生命上限、暴击伤害、暴击率、敏捷(移速+闪避)、专注;每级+3属性点在背包「属性」页加点(+1/+5),旧存档补发过去等级点数;装备/附魔/职业倾向加成逐项明细并真实影响战斗,三职业各有初始倾向,隐藏三相者全属性+3;洗点耗魔法石×1或找魔导士付5金。底部仍四按钮。',
-      ' [Smooth Performance Edition] Faster loading and gameplay: terrain chunk warm-up, view culling, per-frame tile cache and adaptive quality (phones default to smooth mode). Customize your look: male/female, 7 hairstyles, hair/skin/outfit/eye colors, slim/standard/strong and short/tall builds, beard and accessories — live preview, auto-saved, change anytime, purely cosmetic; armor and robes adapt to your build (title screen / class pick / Backpack Character tab; I = Stats, O = look). Nine attributes: Endurance (stamina bar; sprint/attack/skill/cast/jump/block drain it, exhausted = no sprint and weaker attacks), Strength, Mana, Defense, Vitality, Crit Damage, Crit Rate, Agility (speed + dodge), Focus. +3 points per level in Backpack > Stats (+1/+5), granted retroactively to old saves; gear/enchant/class bonuses are itemized and truly affect combat; each class has its own tendency and the hidden Triad gains +3 to all attributes. Respec for 1 Magic Stone or 5 gold via the Magister. Bottom bar stays four buttons.');}
+    extra.textContent=L(' 【流畅优化版】死亡重生秒进(预计算重生点+区块预热+存档异步),底层深挖:格点缓存、布局剪枝、调色板、小地图预计算、实体分级、粒子池,画质自动分级保流畅。自定义外观:性别男/女、7种发型、发色肤色衣服款式颜色、眼睛颜色、瘦/标准/壮+高/矮体型、胡须配饰,实时预览自动存档随时改,纯外观不影响数值,铠甲法袍适配体型(标题画面/职业选择/背包「角色」页/I键属性 O键外观)。九大属性:耐力(体力条,奔跑攻击技能施法跳跃格挡消耗,耗尽不能奔跑且攻击变弱)、力量、法力、防御、生命上限、暴击伤害、暴击率、敏捷(移速+闪避)、专注;每级+3属性点在背包「属性」页加点(+1/+5),旧存档补发过去等级点数;装备/附魔/职业倾向加成逐项明细并真实影响战斗,三职业各有初始倾向,隐藏三相者全属性+3;洗点耗魔法石×1或找魔导士付5金。底部仍四按钮。',
+      ' [Ultra Smooth Edition] Instant respawn (precomputed point, chunk pre-warm, async saves) and deep engine optimisation: lattice cache, layout pruning, palette, minimap precompute, AI tiering, particle pool, adaptive quality. Customize your look: male/female, 7 hairstyles, hair/skin/outfit/eye colors, slim/standard/strong and short/tall builds, beard and accessories — live preview, auto-saved, change anytime, purely cosmetic; armor and robes adapt to your build (title screen / class pick / Backpack Character tab; I = Stats, O = look). Nine attributes: Endurance (stamina bar; sprint/attack/skill/cast/jump/block drain it, exhausted = no sprint and weaker attacks), Strength, Mana, Defense, Vitality, Crit Damage, Crit Rate, Agility (speed + dodge), Focus. +3 points per level in Backpack > Stats (+1/+5), granted retroactively to old saves; gear/enchant/class bonuses are itemized and truly affect combat; each class has its own tendency and the hidden Triad gains +3 to all attributes. Respec for 1 Magic Stone or 5 gold via the Magister. Bottom bar stays four buttons.');}
   if(!lookOverlay.hidden)renderLookControls();
   charPanelSig='';
 }
@@ -10993,26 +11195,34 @@ Object.assign(window.__wilds||{},{petInteract,toggleRide,MP,mpEncode,mpDecode,ge
 })();
 /* Pre-generate chunks around the player in idle slices while the title
    screen is up, so entering the game does not hitch on terrain gen. */
-let warmQueue=null,warmTimer=0;
-function warmWorld(){
+let warmQueue=null,warmTimer=0,warmIdx=0;
+/* budgeted chunk pre-generation in idle slices (title, death screen,
+   respawn, entering a new area) so world gen never hitches a frame */
+function warmAround(wx,wy,rad){
   try{
-    layout();
-    const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16),q=[];
-    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)
-      q.push([Math.abs(dx)+Math.abs(dy),pcx+dx,pcy+dy]);
+    const pcx=Math.floor(wx/16),pcy=Math.floor(wy/16),q=[];
+    for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){
+      const cx=pcx+dx,cy=pcy+dy;
+      if(!chunks.has((cx+32768)*65536+(cy+32768)))q.push([Math.abs(dx)+Math.abs(dy),cx,cy]);
+    }
+    if(!q.length)return;
     q.sort((a,b)=>a[0]-b[0]);
-    warmQueue=q;
+    warmQueue=q;warmIdx=0;
     clearTimeout(warmTimer);
     const step=()=>{
-      if(!warmQueue||!warmQueue.length)return;
+      if(!warmQueue||warmIdx>=warmQueue.length){warmQueue=null;return;}
       const t0=performance.now();
-      while(warmQueue.length&&performance.now()-t0<6){
-        const it=warmQueue.shift();chunk(it[1],it[2]);
+      while(warmIdx<warmQueue.length&&performance.now()-t0<5){
+        const it=warmQueue[warmIdx++];chunk(it[1],it[2]);
       }
-      if(warmQueue.length)warmTimer=setTimeout(step,30);
+      if(warmIdx<warmQueue.length)warmTimer=setTimeout(step,16);
+      else warmQueue=null;
     };
-    warmTimer=setTimeout(step,60);
+    warmTimer=setTimeout(step,0);
   }catch(e){}
+}
+function warmWorld(){
+  try{layout();warmAround(S.px,S.py,3);}catch(e){}
 }
 if('ontouchstart' in window||(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){
   isTouch=true;app.classList.add('touch');
@@ -11027,10 +11237,266 @@ setInterval(()=>{
     if(Date.now()-deathAt>3600){try{respawn();}catch(e){S.dead=0;S.hp=maxHp();S.food=100;S.px=S.sx;S.py=S.sy;deathAt=0;const d2=$('deathOverlay');if(d2)d2.hidden=true;clearInventory();updateHud();save();}}
   }
 },400);
+window.addEventListener('pagehide',()=>{if(saveDirty)flushSave();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveDirty)flushSave();});
 $('respawnBtn').addEventListener('click',()=>{try{respawn();}catch(e){S.dead=0;S.hp=maxHp();S.food=100;$('deathOverlay').hidden=true;updateHud();}});
 window.addEventListener('keydown',e=>{
   if(S.hp<=0&&$('intro').hidden&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();try{respawn();}catch(_){}}
 });
+
+/* ===== 神话天界版: quality tiers / weather+ / boss arenas / realms / mythic names / clean UI ===== */
+const WXS=()=>window.__wxState?window.__wxState():{kind:'sunny',prev:'sunny',blend:1,bolt:0};
+const MYTH_VER=['神 话 天 界 版','MYTHIC REALMS EDITION'];
+try{const tv=$('titleVer');if(tv)tv.textContent=MYTH_VER[LANG==='en'?1:0];}catch(e){}
+/* ---- mythic renames (keys unchanged: old saves keep every item) ---- */
+const MYTH_NAMES={boss:'撼地者·泰坦蛮王',bossFlame:'焚天者·熔火虫母',bossFrost:'永冻者·极寒巫妖',bossOmen:'瘟疫君王·厄兆法皇',bossMine:'深渊之主·噬矿魔君',bossNightmare:'神之内魇·梦魇之源'};
+for(const k in MYTH_NAMES)if(BOSS_DEFS[k])BOSS_DEFS[k].name=MYTH_NAMES[k];
+const MYTH_ITEMS={magicStone:'星核魔法石',infIngot:'无尽神锭',diamond:'苍穹钻石',steel:'龙纹钢',flameCore:'焚天核心',barbHeart:'泰坦之心',frostCore:'永冻核心',omenCore:'瘟疫核心',earthCore:'大地母神核心',mineHeart:'深渊之心',magicCrystal:'星辉水晶',infShard:'无尽神格碎片',totemFlame:'焚天图腾',totemBarb:'泰坦图腾',totemFrost:'永冻图腾',totemOmen:'瘟疫图腾',huntMap:'讨伐神谕图',bandage:'圣光绷带',potionHp:'生命圣泉',potionMana:'法力星泉',enchantTable:'星界附魔台',blastFurnace:'熔火神炉',mineKey:'深渊之钥'};
+for(const e of INV_NAMES)if(MYTH_ITEMS[e[0]])e[1]=MYTH_ITEMS[e[0]];
+INV_NAMES.push(['soulCrystal','冥界魂晶'],['starlight','天界星辉'],['angelFeather','天使之羽'],['soulShard','亡魂碎片']);
+Object.assign(ITEM_ICONS,{soulCrystal:'🔮',starlight:'⭐',angelFeather:'🪶',soulShard:'👻'});
+try{Object.assign(I18N_DICT,{'撼地者·泰坦蛮王':'Earthshaker, Titan Barbarian King','焚天者·熔火虫母':'Skyburner, Molten Broodmother','永冻者·极寒巫妖':'Eternal Frost Lich','瘟疫君王·厄兆法皇':'Plague Sovereign, Omen Archmage','深渊之主·噬矿魔君':'Lord of the Abyss, Ore-Devourer','神之内魇·梦魇之源':'Nightmare Within the God, Source of Nightmares','星核魔法石':'Starcore Magic Stone','无尽神锭':'Endless Divine Ingot','苍穹钻石':'Firmament Diamond','龙纹钢':'Dragonsteel','焚天核心':'Skyburn Core','泰坦之心':'Titan Heart','永冻核心':'Eternal Frost Core','瘟疫核心':'Plague Core','大地母神核心':'Earthmother Core','深渊之心':'Heart of the Abyss','星辉水晶':'Starlight Crystal','无尽神格碎片':'Divine Endless Shard','讨伐神谕图':'Hunt Oracle Map','冥界魂晶':'Nether Soul Crystal','天界星辉':'Heaven Starlight','天使之羽':'Angel Feather','亡魂碎片':'Wraith Shard','神 话 天 界 版':'MYTHIC REALMS EDITION'});}catch(e){}
+/* ---- quality tiers: 极速2 / 流畅1 / 精美0 / 极致-1, manual = ceiling, auto-drop keeps fps ---- */
+const QUALITY={turbo:{lv:2,zh:'⚡极速',en:'⚡Turbo'},smooth:{lv:1,zh:'🍃流畅',en:'🍃Smooth'},pretty:{lv:0,zh:'✨精美',en:'✨Pretty'},ultra:{lv:-1,zh:'🌟极致',en:'🌟Ultra'},auto:{lv:null,zh:'🤖自动',en:'🤖Auto'}};
+if(!QUALITY[SET.quality])SET.quality='auto';
+function applyQuality(){
+  const q=QUALITY[SET.quality];
+  PERF.minLevel=q.lv===null?(isTouch?0:-1):q.lv;
+  PERF.level=q.lv===null?(isTouch?1:0):q.lv;
+  PERF.slow=0;PERF.fast=0;resize();
+  const b=$('sQuality');if(b)b.textContent=L('画质 ','Quality ')+L(q.zh,q.en);
+}
+try{
+  const row=$('setRow');
+  if(row&&!$('sQuality')){const b=document.createElement('button');b.id='sQuality';b.type='button';
+    b.addEventListener('click',()=>{const order=['auto','turbo','smooth','pretty','ultra'];
+      SET.quality=order[(order.indexOf(SET.quality)+1)%order.length];
+      try{localStorage.setItem('endless-wilds-set',JSON.stringify(SET));}catch(e){}
+      applyQuality();toast(L('画质:','Quality: ')+L(QUALITY[SET.quality].zh,QUALITY[SET.quality].en));});
+    row.appendChild(b);}
+}catch(e){}
+/* ---- realms: heaven & nether ---- */
+const REALM={heaven:{x:300000,y:300000,size:128,zh:'☁️ 天界',en:'☁️ Heaven'},nether:{x:400000,y:300000,size:128,zh:'💀 冥界',en:'💀 Nether'}};
+function realmAt(x,y){for(const k in REALM){const r=REALM[k];if(x>=r.x&&x<r.x+r.size&&y>=r.y&&y<r.y+r.size)return k;}return null;}
+function ensureMyth(){if(!S.myth||typeof S.myth!=='object')S.myth={};return S.myth;}
+function portalPos(kind){const m=ensureMyth();if(!m[kind+'Portal'])m[kind+'Portal']=kind==='heaven'?{x:Math.round(S.sx)+7,y:Math.round(S.sy)-7}:{x:Math.round(S.sx)-7,y:Math.round(S.sy)-7};return m[kind+'Portal'];}
+function heavenUnlocked(){return fourBossDone()>=4||['bossFlame','boss','bossFrost','bossOmen'].every(k=>S.bossDown&&S.bossDown[k]);}
+function netherUnlocked(){return !!(S.bossDown&&S.bossDown.bossMine);}
+const _getB0=getB,_getH0=getH,_objAt0=objAt;
+getB=function(x,y){const r=realmAt(x,y);if(!r)return _getB0(x,y);
+  const R=REALM[r],lx=x-R.x,ly=y-R.y,d=Math.hypot(lx-64,ly-64);
+  if(d>58)return r==='heaven'?0:1;
+  const h=hash(x,y,seed+(r==='heaven'?9100:9200));
+  if(r==='heaven')return h<.08?11:h<.16?2:3;
+  return h<.10?14:h<.2?1:h<.3?8:12;};
+getH=function(x,y){const r=realmAt(x,y);if(!r)return _getH0(x,y);
+  const R=REALM[r],d=Math.hypot(x-R.x-64,y-R.y-64);
+  return d>58?-1:(r==='heaven'?1+Math.floor(hash(x>>3,y>>3,seed+9300)*2):0);};
+objAt=function(x,y){if(realmAt(x,y))return 0;return _objAt0(x,y);};
+let portalCd=0,realmSpawnT=0,mythT=0;
+function realmTeleport(kind){
+  const m=ensureMyth();portalCd=3;
+  if(kind==='return'){S.px=m.returnX!==undefined?m.returnX:S.sx;S.py=m.returnY!==undefined?m.returnY:S.sy;
+    dgFade('🌤️ '+L('回到荒野','Back to the Wilds'));}
+  else{m.returnX=S.px;m.returnY=S.py;const R=REALM[kind];
+    S.px=R.x+64.5;S.py=R.y+69.5;dgFade(L(REALM[kind].zh,REALM[kind].en));
+    toast(kind==='heaven'?L('☁️ 天界:云端浮岛,天使守卫巡逻,采集天界星辉','☁️ Heaven: floating isles, angel guards, gather starlight')
+      :L('💀 冥界:冥河与亡灵,审判庭在中央,采集冥界魂晶','💀 Nether: river of souls and wraiths, gather soul crystals'));}
+  S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;realmSpawnT=0;
+  warmAround(S.px,S.py,2);SFX.door();vibrate(50);updateHud();save();
+}
+function mythTick(dt){
+  portalCd=Math.max(0,portalCd-dt);mythT+=dt;
+  if(!running||S.hp<=0)return;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(portalCd<=0){
+    if(here){const R=REALM[here];
+      if(Math.hypot(S.px-(R.x+64.5),S.py-(R.y+64.5))<1.1)realmTeleport('return');}
+    else if(!dgLoc(Math.floor(S.px),Math.floor(S.py))){
+      if(heavenUnlocked()){const p=portalPos('heaven');
+        if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<1.1)realmTeleport('heaven');}
+      if(netherUnlocked()){const p=portalPos('nether');
+        if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<1.1)realmTeleport('nether');}
+    }
+  }
+  /* realm guards + gather nodes */
+  if(here){
+    realmSpawnT-=dt;
+    const guards=slimes.filter(e=>e.mythRealm===here).length;
+    if(realmSpawnT<=0&&guards<6){realmSpawnT=4;
+      const a=Math.random()*6.283,d=12+Math.random()*8;
+      const gx=S.px+Math.cos(a)*d,gy=S.py+Math.sin(a)*d;
+      if(realmAt(Math.floor(gx),Math.floor(gy))===here){
+        const kind=here==='heaven'?'skeleton':(Math.random()<.5?'zombie':'skeleton');
+        slimes.push({x:gx,y:gy,hx:gx,hy:gy,hp:here==='heaven'?90:75,maxHp:here==='heaven'?90:75,
+          cd:0,ph:Math.random()*6.28,kind,aggro:false,mythRealm:here,
+          mythName:here==='heaven'?L('天使守卫','Angel Guard'):L('冥界亡灵','Nether Wraith')});}}
+    const m=ensureMyth();m.nodes=m.nodes||{};
+    const nx=Math.floor(S.px),ny=Math.floor(S.py);
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+      const x=nx+i,y=ny+j,key=x+','+y;
+      if(hash(x,y,seed+(here==='heaven'?9400:9500))>.06)continue;
+      if(m.nodes[key]&&S.time<m.nodes[key])continue;
+      if(Math.hypot(S.px-(x+.5),S.py-(y+.5))<.9){
+        m.nodes[key]=S.time+240;
+        const item=here==='heaven'?'starlight':'soulCrystal';
+        S.inv[item]=(S.inv[item]||0)+1;
+        if(Math.random()<.25){const b=here==='heaven'?'angelFeather':'soulShard';S.inv[b]=(S.inv[b]||0)+1;}
+        spawnDrop(item,x+.5,y+.5);toast((ITEM_ICONS[item]||'')+' '+L(here==='heaven'?'天界星辉 +1':'冥界魂晶 +1',here==='heaven'?'Starlight +1':'Soul Crystal +1'));
+        save();}}
+  }
+  /* boss arena: confine + themed hazards while a boss is engaged */
+  const boss=slimes.find(e=>isBoss(e)&&e.aggro&&e.hp>0);
+  if(boss){
+    const dx=S.px-boss.hx,dy=S.py-boss.hy,d=Math.hypot(dx,dy),R=15;
+    if(d>R){S.px=boss.hx+dx/d*R;S.py=boss.hy+dy/d*R;}
+    boss._arenaT=(boss._arenaT||0)-dt;
+    if(boss._arenaT<=0){boss._arenaT=3.2;
+      const a=Math.random()*6.283,rr=3+Math.random()*7;
+      const kind={bossFlame:'fire',boss:'earth',bossFrost:'frost',bossOmen:'poison',bossMine:'earth',bossNightmare:'shadow'}[boss.kind]||'earth';
+      try{addHazard(boss.hx+Math.cos(a)*rr,boss.hy+Math.sin(a)*rr,2.2,1.6,kind,10);}catch(e){}}
+  }
+  /* delayed thunder after lightning flash */
+  if(WXS().bolt>.25&&!mythTick._th){mythTick._th=1;
+    setTimeout(()=>{try{window.__thunder&&window.__thunder();}catch(e){}mythTick._th=0;},350+Math.random()*800);}
+  /* rainbow timer after rain clears */
+  if((WXS().prev==='rain'||WXS().prev==='storm')&&WXS().kind==='sunny'&&WXS().blend<.2)mythTick._rb=26;
+  if(mythTick._rb>0)mythTick._rb-=dt;
+  if(WXS().kind==='snow')mythTick._snow=Math.min(1,(mythTick._snow||0)+dt*.02);
+  else mythTick._snow=Math.max(0,(mythTick._snow||0)-dt*.01);
+}
+const _update0=update;
+update=function(dt){_update0(dt);try{mythTick(dt);}catch(e){window.__mythErr=String(e&&e.stack||e);}};
+/* ---- overlay drawing: portals, arenas, weather+, realm decor, ultra post ---- */
+const ARENA={bossFlame:{zh:'🔥 火山祭坛',c:'255,110,40'},boss:{zh:'⛰️ 高山之巅',c:'220,180,110'},bossFrost:{zh:'❄️ 冰封王座',c:'140,220,255'},bossOmen:{zh:'☠️ 沼泽法阵',c:'170,110,255'},bossMine:{zh:'⛏️ 深渊矿坑',c:'90,200,240'},bossNightmare:{zh:'🌑 梦魇空间',c:'200,90,255'}};
+const _renderMyth=render;
+render=function(t){
+  _renderMyth(t);
+  if(!running)return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+  const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  const drawPortal=(x,y,col,label)=>{
+    const cx=ix(x+.5,y+.5),cy=iy(x+.5,y+.5,getH(x,y));
+    if(cx<-80||cx>W+80||cy<-120||cy>H+80)return;
+    ctx.globalAlpha=.8;ctx.drawImage(glowSprite(),cx-TS*1.6,cy-TS*2.6,TS*3.2,TS*3.2);ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=4;
+    ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.62,TS*1.05,0,0,6.283);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.44,TS*.82,t*.8,t*.8+4.2);ctx.stroke();
+    for(let i=0;i<6;i++){const a=t*2.2+i*1.047;
+      ctx.fillStyle='rgba('+col+',.9)';
+      ctx.beginPath();ctx.arc(cx+Math.cos(a)*TS*.62,cy-TS*1.05+Math.sin(a)*TS*1.05,3,0,6.283);ctx.fill();}
+    ctx.font='700 '+Math.round(TS*.42)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=6;
+    ctx.fillText(label,cx,cy-TS*2.35);ctx.shadowBlur=0;};
+  if(here){const R=REALM[here];drawPortal(R.x+64,R.y+64,here==='heaven'?'255,220,130':'170,120,255',L('↩ 荒野','↩ Wilds'));
+    /* realm ambience */
+    ctx.fillStyle=here==='heaven'?'rgba(255,244,200,.10)':'rgba(60,30,90,.16)';ctx.fillRect(0,0,W,H);
+    for(let i=0;i<(PERF.level>=2?10:26);i++){
+      const px=((hash(i,7,seed)+t*.012*(i%3+1))%1)*W,py=((hash(i,13,seed)+t*.02)%1)*H;
+      ctx.fillStyle=here==='heaven'?'rgba(255,240,180,.8)':'rgba(190,150,255,.7)';
+      ctx.beginPath();ctx.arc(px,py,1.8+((i*7)%3),0,6.283);ctx.fill();}
+    /* gather nodes near player */
+    for(let j=-9;j<=9;j++)for(let i=-9;i<=9;i++){
+      const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j;
+      if(hash(x,y,seed+(here==='heaven'?9400:9500))>.06)continue;
+      const m=ensureMyth();if(m.nodes&&m.nodes[x+','+y]&&S.time<m.nodes[x+','+y])continue;
+      const cx=ix(x+.5,y+.5),cy=iy(x+.5,y+.5,getH(x,y));
+      ctx.font=Math.round(TS*.6)+'px serif';ctx.textAlign='center';
+      ctx.fillText(here==='heaven'?'⭐':'🔮',cx,cy-TS*.25+Math.sin(t*3+x+y)*3);}}
+  else if(!dgLoc(Math.floor(S.px),Math.floor(S.py))){
+    if(heavenUnlocked()){const p=portalPos('heaven');drawPortal(p.x,p.y,'255,220,130',L('☁️ 天界','☁️ Heaven'));}
+    if(netherUnlocked()){const p=portalPos('nether');drawPortal(p.x,p.y,'170,120,255',L('💀 冥界','💀 Nether'));}
+  }
+  /* boss arena ring + pillars + name */
+  const boss=slimes.find(e=>isBoss(e)&&e.aggro&&e.hp>0);
+  if(boss&&ARENA[boss.kind]){
+    const A=ARENA[boss.kind],cx=ix(boss.hx,boss.hy),cy=iy(boss.hx,boss.hy,getH(Math.floor(boss.hx),Math.floor(boss.hy)));
+    ctx.strokeStyle='rgba('+A.c+',.85)';ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.ellipse(cx,cy,15*IW*1.414,15*IH*1.414,0,0,6.283);ctx.stroke();
+    ctx.strokeStyle='rgba('+A.c+',.35)';ctx.lineWidth=9;
+    ctx.beginPath();ctx.ellipse(cx,cy,15*IW*1.414,15*IH*1.414,t*.15,t*.15+5.4);ctx.stroke();
+    for(let i=0;i<8;i++){const a=i/8*6.283+t*.05;
+      const px=ix(boss.hx+Math.cos(a)*15,boss.hy+Math.sin(a)*15);
+      const py=iy(boss.hx+Math.cos(a)*15,boss.hy+Math.sin(a)*15,getH(Math.floor(boss.hx+Math.cos(a)*15),Math.floor(boss.hy+Math.sin(a)*15)));
+      ctx.fillStyle='rgba('+A.c+',.9)';
+      ctx.beginPath();ctx.moveTo(px,py-TS*1.7);ctx.lineTo(px+TS*.22,py);ctx.lineTo(px-TS*.22,py);ctx.closePath();ctx.fill();
+      ctx.globalAlpha=.55;ctx.drawImage(glowSprite(),px-TS*.8,py-TS*2.3,TS*1.6,TS*1.6);ctx.globalAlpha=1;}
+    ctx.font='700 '+Math.round(TS*.5)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=7;
+    ctx.fillText(A.zh+' · '+(BOSS_DEFS[boss.kind]?BOSS_DEFS[boss.kind].name:''),W/2,86);ctx.shadowBlur=0;
+  }
+  /* weather+: rainbow, cloud shadows, rain splashes, snow blanket, sand veil, bolt */
+  if(mythTick._rb>0&&PERF.level<2){
+    const cols=['255,90,90','255,170,80','255,230,110','130,230,140','110,190,255','180,140,255'];
+    ctx.lineWidth=TS*.34;
+    cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+','+(.34*Math.min(1,mythTick._rb/4))+')';
+      ctx.beginPath();ctx.arc(W/2,H*1.02,W*.62-i*TS*.36,Math.PI*1.08,Math.PI*1.92);ctx.stroke();});}
+  if((WXS().kind==='sunny'||WXS().kind==='cloudy')&&dayInfo().dark<.4&&PERF.level<1){
+    for(let i=0;i<4;i++){const cx=(((t*.008*(i+1)+i*.31)%1.4)-.2)*W,cy=H*(.18+i*.2);
+      const g=ctx.createRadialGradient(cx,cy,10,cx,cy,W*.22);
+      g.addColorStop(0,'rgba(30,45,60,.16)');g.addColorStop(1,'rgba(30,45,60,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(cx,cy,W*.22,H*.09,0,0,6.283);ctx.fill();}}
+  if((WXS().kind==='rain'||WXS().kind==='storm')&&PERF.level<2){
+    ctx.strokeStyle='rgba(200,235,255,.55)';ctx.lineWidth=1.4;
+    const n=PERF.level===1?22:44;ctx.beginPath();
+    for(let i=0;i<n;i++){const gx=Math.floor(S.px)+((hash(i,Math.floor(t*2),seed)*17)|0)-8;
+      const gy=Math.floor(S.py)+((hash(i,Math.floor(t*2)+50,seed)*17)|0)-8;
+      const cx=ix(gx+.5,gy+.5),cy=iy(gx+.5,gy+.5,getH(gx,gy));
+      const p=(t*2.4+hash(i,3,seed))%1;
+      ctx.moveTo(cx+TS*.3*p,cy);ctx.ellipse(cx,cy,TS*.3*p,TS*.13*p,0,0,6.283);}
+    ctx.stroke();}
+  if(mythTick._snow>.03&&PERF.level<2&&!here){
+    ctx.fillStyle='rgba(245,250,255,'+(.20*mythTick._snow)+')';ctx.fillRect(0,0,W,H);}
+  if(WXS().kind==='sand'&&PERF.level<2){
+    const g=ctx.createLinearGradient(0,0,W,0);
+    g.addColorStop(0,'rgba(220,170,90,0)');g.addColorStop(.5,'rgba(220,170,90,.20)');g.addColorStop(1,'rgba(220,170,90,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+  if(WXS().bolt>.18){
+    ctx.strokeStyle='rgba(255,255,230,'+Math.min(1,WXS().bolt)+')';ctx.lineWidth=3;
+    let bx=W*(.25+hash(Math.floor(t*7),1,seed)*.5),by=0;ctx.beginPath();ctx.moveTo(bx,by);
+    while(by<H*.62){by+=H*.09;bx+=(hash(Math.floor(by),2,seed)-.5)*46;ctx.lineTo(bx,by);}
+    ctx.stroke();}
+  /* ultra/pretty post: vignette + warm glow + water sheen */
+  if(PERF.level<=0){
+    const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.42,W/2,H/2,Math.max(W,H)*.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,PERF.level<0?'rgba(10,8,24,.34)':'rgba(10,8,24,.22)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+    if(dayInfo().dark<.35){const sg=ctx.createRadialGradient(W*.85,H*.06,10,W*.85,H*.06,W*.55);
+      sg.addColorStop(0,'rgba(255,238,175,.20)');sg.addColorStop(1,'rgba(255,238,175,0)');
+      ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);}}
+  ctx.restore();
+};
+/* big-map portal markers */
+const _drawBigMap0=drawBigMap;
+drawBigMap=function(){_drawBigMap0();
+  try{const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
+    const wrap=$('bigMap'),w=wrap.clientWidth,h=wrap.clientHeight;
+    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2);
+    c.setTransform(dpr,0,0,dpr,0,0);
+    const mark=(p,label,col)=>{const px=w/2+(p.x+.5-mapCx)*mapScale,py=h/2+(p.y+.5-mapCy)*mapScale;
+      if(px<-30||px>w+30||py<-30||py>h+30)return;
+      c.fillStyle=col;c.beginPath();c.arc(px,py,7,0,6.283);c.fill();
+      c.fillStyle='#fff';c.font='700 12px serif';c.textAlign='center';c.fillText(label,px,py-11);};
+    if(heavenUnlocked())mark(portalPos('heaven'),'☁️ '+L('天界','Heaven'),'#e8b93c');
+    if(netherUnlocked())mark(portalPos('nether'),'💀 '+L('冥界','Nether'),'#8a5ac9');
+  }catch(e){}};
+/* clean UI: collapse the long intro text behind a small toggle */
+try{
+  const tip=document.querySelector('#intro .tip');
+  if(tip){tip.style.display='none';
+    const tg=document.createElement('button');tg.type='button';tg.textContent='📖';
+    tg.title=L('玩法说明','Guide');tg.style.cssText='margin:4px auto;display:block;opacity:.75';
+    tg.addEventListener('click',()=>{tip.style.display=tip.style.display==='none'?'':'none';});
+    tip.parentNode.insertBefore(tg,tip);}
+  document.querySelectorAll('#intro .keys').forEach(el=>{el.style.maxHeight='38vh';el.style.overflowY='auto';});
+}catch(e){}
+applyQuality();
+window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalPos,applyQuality,MYTH_NAMES};
+
 hasSave=load();
 if(!hasSave)newWorld();
 else{startBtn.textContent='继续冒险';newBtn.hidden=false;}
