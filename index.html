@@ -7687,7 +7687,14 @@ function frame(now){
     if(mapOpen){mapDrawT-=dt;if(mapDrawT<=0){mapDrawT=.15;drawBigMap();}}
     render(now/1000);
     miniT-=dt;if(miniT<=0){miniT=.3;renderMini();}
-  }catch(e){/* one bad frame must never freeze the game */}
+  }catch(e){/* one bad frame must never freeze the game */
+    window.__frameErr=(window.__frameErr||0)+1;
+    if(window.__frameErr===30){try{toast('⚠️ 画面恢复中…');S.px=S.sx;S.py=S.sy;S.pz=0;slimes.length=0;}catch(_){}}
+    if(window.__frameErr>60){try{ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#7fb069';ctx.fillRect(0,0,W,H);
+      ctx.font='700 18px '+FONT;ctx.textAlign='center';ctx.fillStyle='#fff';
+      ctx.fillText('🌿 无尽荒野恢复中,请稍候…',W/2,H/2);}catch(_){}}
+  }
+  if(!isFinite(S.px)||!isFinite(S.py)){S.px=S.sx||0;S.py=S.sy||0;S.pz=0;}
 }
 
 /* ---------- three classes + hidden tri class (三职业·三位一体版) ----------
