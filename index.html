@@ -7238,24 +7238,25 @@ function render(t){
     ctx.beginPath();ctx.moveTo(cx,cy-h);ctx.lineTo(cx+w,cy);ctx.lineTo(cx,cy+h);ctx.lineTo(cx-w,cy);ctx.closePath();
   }
   /* ground tiles, back to front (batched by colour via Path2D) */
-  const useBatch=typeof Path2D!=='undefined';
+  const useBatch=false; /* Path2D multi-subpath fills hull-fill into giant pale parallelograms on some Android GPUs: draw ground tiles directly */
   const gCliff=render._gc||(render._gc=new Map()),gTop=render._gt||(render._gt=new Map()),gWedge=render._gw||(render._gw=new Map());
   gCliff.clear();gTop.clear();gWedge.clear();
   let gCliffLine=null,gSpeckD=null,gSpeckL=null;
   const gTiles=render._tiles||(render._tiles=[]);gTiles.length=0;
   const batchPoly=(map,col,pts)=>{
-    let path=map.get(col);
-    if(!path){path=new Path2D();map.set(col,path);}
-    path.moveTo(pts[0],pts[1]);
-    for(let i=2;i<pts.length;i+=2)path.lineTo(pts[i],pts[i+1]);
-    path.closePath();
+    let e=map.get(col);
+    if(!e){e={path:new Path2D(),n:0};map.set(col,e);}
+    e.path.moveTo(pts[0],pts[1]);
+    for(let i=2;i<pts.length;i+=2)e.path.lineTo(pts[i],pts[i+1]);
+    e.path.closePath();
+    if(++e.n>=5){ctx.fillStyle=col;ctx.fill(e.path);map.delete(col);}
   };
   const flushGround=()=>{
     if(!useBatch)return;
-    for(const [col,path] of gCliff){ctx.fillStyle=col;ctx.fill(path);}
+    for(const [col,e] of gCliff){ctx.fillStyle=col;ctx.fill(e.path);}
     if(gCliffLine){ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1.5;ctx.stroke(gCliffLine);gCliffLine=null;}
-    for(const [col,path] of gTop){ctx.fillStyle=col;ctx.fill(path);}
-    for(const [col,path] of gWedge){ctx.fillStyle=col;ctx.fill(path);}
+    for(const [col,e] of gTop){ctx.fillStyle=col;ctx.fill(e.path);}
+    for(const [col,e] of gWedge){ctx.fillStyle=col;ctx.fill(e.path);}
     if(gSpeckD){ctx.fillStyle='rgba(0,0,0,.11)';ctx.fill(gSpeckD);gSpeckD=null;}
     if(gSpeckL){ctx.fillStyle='rgba(255,255,255,.09)';ctx.fill(gSpeckL);gSpeckL=null;}
     gCliff.clear();gTop.clear();gWedge.clear();
@@ -7311,16 +7312,14 @@ function render(t){
         for(let i=0;i<spN;i++){
           th=(th*7.13+.317)%1;const hx=th;th=(th*5.71+.613)%1;const hy=th;
           const px=cx+(hx-.5)*IW*1.3,py=cy+(hy-.5)*IH*1.3;
-          if(useBatch){if(i%2){if(!gSpeckL)gSpeckL=new Path2D();gSpeckL.rect(px,py,b===5||b===6?2.5:3.5,1.8);}
-            else{if(!gSpeckD)gSpeckD=new Path2D();gSpeckD.rect(px,py,b===5||b===6?2.5:3.5,1.8);}}
-          else{ctx.fillStyle=i%2?'rgba(255,255,255,.09)':'rgba(0,0,0,.11)';
+          {ctx.fillStyle=i%2?'rgba(255,255,255,.09)':'rgba(0,0,0,.11)';
           ctx.fillRect(px,py,b===5||b===6?2.5:3.5,1.8);}
         }}
     }
     flushGround();
   }
   /* ground flushed per row (painter order, bounded Path2D), details on top */
-  const dStroke=new Map(),dFill=new Map();
+  const dStroke=new Map(),dFill=new Map();const useBatchD=false;
   const dPath=(map,key)=>{let pth=map.get(key);if(!pth){pth=new Path2D();map.set(key,pth);}return pth;};
   for(let gi2=0;gi2<gTiles.length;gi2+=6){
     const x=gTiles[gi2],y=gTiles[gi2+1],b=gTiles[gi2+2],cx=gTiles[gi2+3],cy=gTiles[gi2+4],h=gTiles[gi2+5];
@@ -7328,7 +7327,7 @@ function render(t){
     const th=hash(x,y,seed+13),th2=(th*7.31+.17)%1,th3=(th*3.97+.53)%1;
       if(b===6&&th<.4){ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(cx-TS*.14,cy-TS*.05,3,2);}
       if((b===2||b===7)&&th2<.3&&PERF.level<2){
-        if(useBatch){const pth=dPath(dStroke,'rgba(170,135,80,.5)|1.5');pth.moveTo(cx-TS*.22,cy+TS*.03);pth.quadraticCurveTo(cx,cy-TS*.03,cx+TS*.22,cy+TS*.03);}
+        if(useBatchD){const pth=dPath(dStroke,'rgba(170,135,80,.5)|1.5');pth.moveTo(cx-TS*.22,cy+TS*.03);pth.quadraticCurveTo(cx,cy-TS*.03,cx+TS*.22,cy+TS*.03);}
         else{ctx.strokeStyle='rgba(170,135,80,.5)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-TS*.22,cy+TS*.03);ctx.quadraticCurveTo(cx,cy-TS*.03,cx+TS*.22,cy+TS*.03);ctx.stroke();}}
       if(b<2){
         if(th<.28){
@@ -7338,7 +7337,7 @@ function render(t){
       }else if((b===3||b===4||b===10)&&PERF.level<2&&th<(PERF.level===1?.24:.42)){
         const sway=Math.sin(t*2.2+x*1.4+y*2.1)*TS*.045;
         const gcol=b===10?'rgba(35,110,55,.65)':'rgba(30,70,25,.55)';
-        if(useBatch){const pth=dPath(dStroke,gcol+'|2');
+        if(useBatchD){const pth=dPath(dStroke,gcol+'|2');
           for(let gi=PERF.level===1?0:-1;gi<=(PERF.level===1?0:1);gi++){
             pth.moveTo(cx+gi*4,cy+TS*.04);
             pth.quadraticCurveTo(cx+gi*4+sway*.5,cy-TS*.06,cx+gi*4+sway,cy-TS*.13);
@@ -7350,7 +7349,7 @@ function render(t){
         }}
       }else if(b===9){
         if(th<.5){ // mud puddle + bubbles
-          if(useBatch){dPath(dFill,'rgba(52,72,44,.65)').ellipse(cx,cy,TS*.34,TS*.15,0,0,6.283);
+          if(useBatchD){dPath(dFill,'rgba(52,72,44,.65)').ellipse(cx,cy,TS*.34,TS*.15,0,0,6.283);
             dPath(dFill,'rgba(120,170,110,.4)').ellipse(cx-TS*.08,cy-TS*.02,TS*.18,TS*.07,0,0,6.283);
             if(th2<.4)dPath(dFill,'rgba(200,255,200,.75)').arc(cx+Math.sin(t*2+x)*TS*.1,cy,TS*.03,0,6.283);}
           else{ell(cx,cy,TS*.34,TS*.15,'rgba(52,72,44,.65)');
@@ -7359,24 +7358,24 @@ function render(t){
         }
         if(th3<.22&&PERF.level<2){ // poison fog wisp
           const fx2=cx+Math.sin(t*.7+x*2)*TS*.2;
-          if(useBatch){dPath(dFill,'rgba(150,230,140,.16)').ellipse(fx2,cy-TS*.16,TS*.4,TS*.13,0,0,6.283);
+          if(useBatchD){dPath(dFill,'rgba(150,230,140,.16)').ellipse(fx2,cy-TS*.16,TS*.4,TS*.13,0,0,6.283);
             dPath(dFill,'rgba(170,240,160,.13)').ellipse(fx2+TS*.16,cy-TS*.24,TS*.28,TS*.1,0,0,6.283);}
           else{ell(fx2,cy-TS*.16,TS*.4,TS*.13,'rgba(150,230,140,.16)');
           ell(fx2+TS*.16,cy-TS*.24,TS*.28,TS*.1,'rgba(170,240,160,.13)');}
         }
       }else if(b===11){
         if(th<.55&&PERF.level<2){
-          if(useBatch){const pth=dPath(dStroke,'rgba(255,255,255,.65)|1.6');
+          if(useBatchD){const pth=dPath(dStroke,'rgba(255,255,255,.65)|1.6');
             pth.moveTo(cx-TS*.3,cy+TS*.05);pth.lineTo(cx-TS*.05,cy-TS*.04);pth.lineTo(cx+TS*.24,cy+TS*.03);
             pth.moveTo(cx-TS*.05,cy-TS*.04);pth.lineTo(cx+TS*.04,cy+TS*.13);}
           else{ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.6;
           ctx.beginPath();ctx.moveTo(cx-TS*.3,cy+TS*.05);ctx.lineTo(cx-TS*.05,cy-TS*.04);ctx.lineTo(cx+TS*.24,cy+TS*.03);ctx.stroke();
           ctx.beginPath();ctx.moveTo(cx-TS*.05,cy-TS*.04);ctx.lineTo(cx+TS*.04,cy+TS*.13);ctx.stroke();}
         }
-        if(th2<.3){if(useBatch)dPath(dFill,'rgba(255,255,255,.4)').ellipse(cx,cy-TS*.02,TS*.3,TS*.1,0,0,6.283);
+        if(th2<.3){if(useBatchD)dPath(dFill,'rgba(255,255,255,.4)').ellipse(cx,cy-TS*.02,TS*.3,TS*.1,0,0,6.283);
           else ell(cx,cy-TS*.02,TS*.3,TS*.1,'rgba(255,255,255,.4)');}
       }else if(b===8&&PERF.level<2){
-        if(useBatch){const pth=dPath(dStroke,'rgba(60,40,22,.55)|2');
+        if(useBatchD){const pth=dPath(dStroke,'rgba(60,40,22,.55)|2');
           pth.moveTo(cx-TS*.25,cy);pth.lineTo(cx,cy+TS*.12);pth.lineTo(cx-TS*.1,cy+TS*.2);
           pth.moveTo(cx+TS*.3,cy-TS*.05);pth.lineTo(cx+TS*.15,cy+TS*.1);}
         else{ctx.strokeStyle='rgba(60,40,22,.55)';ctx.lineWidth=2;ctx.beginPath();
@@ -7385,7 +7384,7 @@ function render(t){
       }
       if(b<2&&th2<.3&&PERF.level<2){ // water ripples
         const rr=TS*(.2+.16*((t*.35+th3)%1));
-        if(useBatch)dPath(dStroke,'rgba(220,250,255,.4)|1.6').ellipse(cx,cy,rr,rr*.42,0,0,6.283);
+        if(useBatchD)dPath(dStroke,'rgba(220,250,255,.4)|1.6').ellipse(cx,cy,rr,rr*.42,0,0,6.283);
         else{ctx.strokeStyle='rgba(220,250,255,.4)';ctx.lineWidth=1.6;
         ctx.beginPath();ctx.ellipse(cx,cy,rr,rr*.42,0,0,6.283);ctx.stroke();}
       }
@@ -7406,7 +7405,7 @@ function render(t){
         ell(cx-IW*.45,cy+IH*.55+d+TS*.06,TS*.24,TS*.09,'rgba(220,250,255,.55)');
       }
   }
-  if(useBatch){
+  if(useBatchD){
     ctx.lineCap='round';
     for(const [key,pth] of dStroke){const i=key.lastIndexOf('|');
       ctx.strokeStyle=key.slice(0,i);ctx.lineWidth=parseFloat(key.slice(i+1));ctx.stroke(pth);}
