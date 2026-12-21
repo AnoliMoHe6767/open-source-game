@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['石 英 宫 殿 版','QUARTZ PALACE EDITION'];
+const CHAR_VER=['血 魂 冥 殿 版','BLOOD HALLS EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -13022,7 +13022,7 @@ render=function(t){
   ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
   /* (island drop-shadow sampling removed: caused shadow spots) */
   /* drifting cloud shadows */
-  const clouds=PERF.level>=2?3:6;
+  const clouds=6; /* realm FX forced: ignore PERF tier */
   for(let i=0;i<clouds;i++){
     const cx=((hash(i,31,seed)+t*.008*(1+i*.13))%1.3-.15)*W;
     const cy=((hash(i,37,seed)+t*.004)%1.2-.1)*H;
@@ -13032,7 +13032,7 @@ render=function(t){
     ctx.beginPath();ctx.ellipse(cx,cy,TS*3.4,TS*1.5,0,0,6.283);ctx.fill();
   }
   /* volumetric holy rays from upper sky */
-  const rays=PERF.level>=2?3:PERF.level===1?5:7;
+  const rays=7;
   for(let i=0;i<rays;i++){
     const bx=((i+.5)/rays)*W+Math.sin(t*.12+i*1.7)*TS*1.2;
     const sway=Math.sin(t*.18+i*2.1)*TS*.8;
@@ -13047,7 +13047,7 @@ render=function(t){
     ctx.closePath();ctx.fill();
   }
   /* starlight particles */
-  const stars=PERF.level>=2?12:PERF.level===1?24:40;
+  const stars=40;
   for(let i=0;i<stars;i++){
     const px=((hash(i,41,seed)+t*.01*(1+(i%3)*.4))%1)*W;
     const py=((hash(i,43,seed)+t*.016)%1)*H;
@@ -13787,6 +13787,157 @@ render=function(t){
 };
 window.__wilds.quartz={QUARTZ_ITEMS};
 Object.assign(window.__wilds,{placeBlock,selectPlace});
+
+/* ================= 石英地面 / 血魂系列 / 冥界宫殿 / Boss 净空 / 王座顺序 ================= */
+/* new ground biomes: 15 quartz, 16 blood-soul */
+BASE.push([246,241,230],[72,24,32]);
+for(const c of[[246,241,230],[72,24,32]]){
+  const top=[],cs=[],ce=[];
+  for(let q=0;q<=64;q++){const f=q/40;
+    top.push('rgb('+((c[0]*f)|0)+','+((c[1]*f)|0)+','+((c[2]*f)|0)+')');
+    const fs=f*.5,fe=f*.68;
+    cs.push('rgb('+((c[0]*fs)|0)+','+((c[1]*fs)|0)+','+((c[2]*fs)|0)+')');
+    ce.push('rgb('+((c[0]*fe)|0)+','+((c[1]*fe)|0)+','+((c[2]*fe)|0)+')');}
+  PAL_TOP.push(top);PAL_CS.push(cs);PAL_CE.push(ce);
+  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.11)');
+}
+BIOME_NAMES.push('⬜石英','🩸血魂');
+const _getBBlood=getB;
+getB=function(x,y){
+  const b=_getBBlood(x,y);
+  const r=realmAt(x,y);
+  if(!r||voidFactor(r,x,y)>1)return b;
+  if(r==='heaven')return b<2?b:15;      /* all quartz, cloud-sea edge kept */
+  return (b<2||b===14||b===9)?b:16;            /* dark blood-soul ground, river/lava kept */
+};
+/* blood-soul block series */
+const BLOOD_ITEMS=[['bloodSoul','血魂','🩸'],['bloodSoulBlock','血魂块','🟥'],
+  ['bloodSoulPillar','血魂柱','🏛️'],['bloodSoulBrick','血魂砖','🧱'],['bloodSoulStairs','血魂阶梯','🪜']];
+for(const[k,name,icon]of BLOOD_ITEMS){
+  if(!INV_NAMES.some(([kk])=>kk===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  if(S.inv&&S.inv[k]===undefined)S.inv[k]=0;
+}
+Object.assign(BLOCKS,{
+  bloodSoulBlock:{name:'血魂块',hp:42,top:'#5e1a24',front:'#3d1018'},
+  bloodSoulPillar:{name:'血魂柱',hp:46,top:'#6e2230',front:'#47141e'},
+  bloodSoulBrick:{name:'血魂砖',hp:44,top:'#551824',front:'#38101a'},
+  bloodSoulStairs:{name:'血魂阶梯',hp:38,top:'#631e2a',front:'#40121c'}
+});
+for(const k of['bloodSoulBlock','bloodSoulPillar','bloodSoulBrick','bloodSoulStairs']){
+  PLACE_DEFS[k]={name:BLOCKS[k].name};
+  if(!PLACE_KINDS.includes(k))PLACE_KINDS.push(k);
+}
+if(!RECIPES.some(r=>r.id==='bloodSoulBlock')){
+  RECIPES.push(
+   {id:'bloodSoulBlock',cat:'🧱 新方块',give:['bloodSoulBlock',1],name:'🟥 血魂块',cost:{bloodSoul:4},desc:'黑红血魂方块',req:'table'},
+   {id:'bloodSoulPillar',cat:'🧱 新方块',give:['bloodSoulPillar',2],name:'🏛️ 血魂柱 ×2',cost:{bloodSoulBlock:2},desc:'冥殿柱廊',req:'table'},
+   {id:'bloodSoulBrick',cat:'🧱 新方块',give:['bloodSoulBrick',4],name:'🧱 血魂砖 ×4',cost:{bloodSoulBlock:4},desc:'血魂砖墙',req:'table'},
+   {id:'bloodSoulStairs',cat:'🧱 新方块',give:['bloodSoulStairs',4],name:'🪜 血魂阶梯 ×4',cost:{bloodSoulBlock:3},desc:'血魂台阶',req:'table'});
+}
+const _killMonsterBlood=killMonster;
+killMonster=function(e){
+  const kind=e&&e.kind;
+  const r=_killMonsterBlood(e);
+  if(NETHER_MOBS[kind]&&Math.random()<.4){
+    S.inv.bloodSoul=(S.inv.bloodSoul||0)+1;
+    floatText(e.x,e.y-1.1,'🩸 血魂+1','#ff8a9a');updateHud();
+  }
+  return r;
+};
+/* no small mobs near realm bosses + throne order */
+const _ensureRealmBossesBlood=ensureRealmBosses;
+ensureRealmBosses=function(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(here==='heaven'&&throneUnlocked()
+     &&!(S.bossDown&&S.bossDown.bossThroneLeft&&S.bossDown.bossThroneRight)){
+    /* guardians first: suppress seraph auto-spawn until both fall */
+    const had=slimes.some(e=>e.kind==='bossSeraph'&&!e.engaged);
+    _ensureRealmBossesBlood();
+    if(!had)slimes=slimes.filter(e=>!(e.kind==='bossSeraph'&&!e.engaged));
+    return;
+  }
+  _ensureRealmBossesBlood();
+};
+let bloodT=0;
+const _updateBlood=update;
+update=function(dt){
+  _updateBlood(dt);
+  try{
+    bloodT+=dt;if(bloodT<.5)return;bloodT=0;
+    const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
+    if(!bosses.length)return;
+    slimes=slimes.filter(e=>{
+      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god')return true;
+      return !bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<13);
+    });
+  }catch(e){window.__bloodErr=String(e&&e.stack||e);}
+};
+/* nether blood-soul palaces at boss halls */
+const _renderBlood=render;
+render=function(t){
+  _renderBlood(t);
+  try{
+    if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
+    const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+    const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+    const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    for(const kind in REALM_BOSS_HOME){
+      if(REALM_BOSS_HOME[kind].realm!=='nether')continue;
+      const home=bossHome(kind);
+      if(Math.hypot(home.x-S.px,home.y-S.py)>34)continue;
+      const inside=Math.hypot(home.x-S.px,home.y-S.py)<11;
+      const hh=getH(Math.floor(home.x),Math.floor(home.y));
+      for(let i=0;i<10;i++){
+        const a=i/10*Math.PI*2;
+        const wx=home.x+Math.cos(a)*11,wy=home.y+Math.sin(a)*11;
+        const sx=ix(wx,wy),sy=iy(wx,wy,hh);
+        if(sx<-60||sx>W+60||sy<-TS*6||sy>H+60)continue;
+        ctx.globalAlpha=(Math.sin(a)>.25&&inside)?.35:1;
+        ctx.fillStyle='#4a1420';
+        ctx.fillRect(sx-TS*.17,sy-TS*2.7,TS*.34,TS*2.7);
+        ctx.fillStyle='#2c0a12';
+        ctx.fillRect(sx+TS*.05,sy-TS*2.7,TS*.12,TS*2.7);
+        ctx.fillStyle='#8a1f2e';
+        ctx.fillRect(sx-TS*.25,sy-TS*2.9,TS*.5,TS*.2);
+        ctx.fillRect(sx-TS*.25,sy-TS*.2,TS*.5,TS*.2);
+        /* hanging soul lantern */
+        const lx=sx,ly=sy-TS*2.2+Math.sin(t*2+i)*TS*.06;
+        const g=ctx.createRadialGradient(lx,ly,1,lx,ly,TS*.55);
+        g.addColorStop(0,'rgba(255,90,110,.75)');g.addColorStop(1,'rgba(255,60,80,0)');
+        ctx.fillStyle=g;ctx.beginPath();ctx.arc(lx,ly,TS*.55,0,6.283);ctx.fill();
+        circ(lx,ly,TS*.09,'#ffd8de');
+        ctx.globalAlpha=1;
+      }
+      const cxp=ix(home.x,home.y),cyp=iy(home.x,home.y,hh);
+      ctx.globalAlpha=inside?.15:.9;
+      const dg=ctx.createLinearGradient(cxp,cyp-TS*5.2,cxp,cyp-TS*2.4);
+      dg.addColorStop(0,'#3d1018');dg.addColorStop(.65,'#571824');dg.addColorStop(1,'#7a1f2e');
+      ctx.fillStyle=dg;
+      ctx.beginPath();
+      ctx.ellipse(cxp,cyp-TS*2.7,TS*6.1,TS*2.4,0,Math.PI,6.283);
+      ctx.closePath();ctx.fill();
+      ctx.strokeStyle='rgba(200,50,70,.85)';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.ellipse(cxp,cyp-TS*2.7,TS*6.1,TS*2.4,0,Math.PI,6.283);ctx.stroke();
+      circ(cxp,cyp-TS*5.15,TS*.28,'#ff5a6e');
+      circ(cxp,cyp-TS*5.15,TS*.14,'#ffd8de');
+      ctx.globalAlpha=1;
+      /* oppressive dark vignette inside */
+      if(inside){
+        const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);
+        vg.addColorStop(0,'rgba(20,0,6,0)');vg.addColorStop(1,'rgba(20,0,6,.42)');
+        ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+      }
+    }
+    ctx.restore();
+  }catch(e){window.__bloodErr=String(e&&e.stack||e);}
+};
+window.__wilds.blood={BLOOD_ITEMS};
+
+
+/* ================= 两界特效强制执行(不受画质/性能降级关闭) ================= */
+window.__wilds.realmFxForced=true;
 
 hasSave=load();
 if(!hasSave)newWorld();
