@@ -471,7 +471,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 <script>
 "use strict";
 (function(){
-const SAVE_KEY='endless-wilds-v1';
+const TEST_DEFAULT=false;
+const TEST_MODE=(()=>{try{const f=localStorage.getItem('endless-wilds-testmode');return f==='1'||(TEST_DEFAULT&&f!=='0');}catch(e){return TEST_DEFAULT;}})();
+let SAVE_KEY=TEST_MODE?'endless-wilds-test-v1':'endless-wilds-v1';
 const DAY=300;
 const $=id=>document.getElementById(id);
 const app=$('app'),cv=$('view');let ctx=cv.getContext('2d'); /* let: sprite cache swaps ctx briefly */
@@ -529,7 +531,7 @@ for(let b=0;b<BASE.length;b++){
     ce.push('rgb('+((c[0]*fe)|0)+','+((c[1]*fe)|0)+','+((c[2]*fe)|0)+')');
   }
   PAL_TOP.push(top);PAL_CS.push(cs);PAL_CE.push(ce);
-  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.20)');
+  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.11)');
 }
 /* Gaussian-hash terrain: hashed lattice points splat Gaussian bumps;
    a ridged Gaussian layer carves steep mountain spines and valleys. */
@@ -694,7 +696,7 @@ function ruinInfo(rx,ry){
       const hh=bh[1];if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
     }
     if(hMax-hMin>2)land=false;
-    if(land&&Math.hypot(cx,cy)>22)info={cx,cy,x0,y0,w,d};
+    if(land&&Math.hypot(cx,cy)>22)info={cx,cy,x0,y0,w,d,h:Math.max(0,Math.min(3,layoutTileMemo(cx,cy)[1]))};
   }
   if(ruinCache.size>400){let n=0;for(const k of ruinCache.keys()){ruinCache.delete(k);if(++n>=120)break;}}
   ruinCache.set(key,info);return info;
@@ -707,7 +709,8 @@ function ruinPiece(x,y){
   if(dx===1&&dy===2)return {t:'shelf',x,y,hp:20,ruin:true};
   if(dx===2&&dy===2)return {t:'ench',x,y,hp:20,ruin:true};
   if(dx===3&&dy===2&&info.w>7)return {t:'shelf',x,y,hp:20,ruin:true};
-  if(dx===mid&&dy===info.d-3)return {t:'treasure',x,y,hp:999,ruin:true};
+  if(dx===info.w-2&&dy===2)return {t:'treasure',x,y,hp:999,ruin:true};
+  if(dx===mid&&dy>=2)return {t:'rfloor',x,y,moss:r<.5,ruin:true}; // entrance corridor always clear
   const per=dx===0||dy===0||dx===info.w-1||dy===info.d-1;
   if(per){
     if(dy===info.d-1&&dx===mid)return {t:'rfloor',x,y,moss:r<.5,ruin:true};
@@ -1302,7 +1305,7 @@ function buildVillage(v){
   };
   // blacksmith (stone, NW): furnace + crafting table inside
   house(-8,-6,-4,-3,'stone','roofStone',-6,-3,
-    {'-7,-5':{t:'furnace',hp:40},'-5,-5':{t:'table',hp:20},'-6,-4':{t:'lamp',hp:15}});
+    {'-7,-5':{t:'furnace',hp:40},'-5,-5':{t:'table',hp:20},'-7,-4':{t:'lamp',hp:15},'-6,-4':{t:'vfloor'}});
   // farmer (wood, NE): bed + chest
   house(4,-6,8,-3,'wood','roofWood',6,-3,
     {'5,-5':{t:'bed',hp:20},'7,-5':{t:'chest',hp:30,storage:{}},'6,-4':{t:'vfloor'}});
@@ -1311,17 +1314,17 @@ function buildVillage(v){
     {'-7,5':{t:'table',hp:20},'-5,5':{t:'chest',hp:30,storage:{}},'-6,4':{t:'vfloor'}});
   // inn (wood, SE): beds for travellers, no resident NPC
   house(4,3,8,6,'wood','roofWood',6,3,
-    {'5,5':{t:'bed',hp:20},'7,5':{t:'bed',hp:20},'6,4':{t:'lamp',hp:15}});
+    {'5,5':{t:'bed',hp:20},'7,5':{t:'bed',hp:20},'7,4':{t:'lamp',hp:15},'6,4':{t:'vfloor'}});
   // crop fields (farmer): north rows + south-west patch, fenced on the road side
   for(let dx=4;dx<=8;dx++)for(const dy of[-8,-7])set(dx,dy,{t:'crop',villageCrop:true});
   for(let dx=-8;dx<=-5;dx++)for(const dy of[7,8])set(dx,dy,{t:'crop',villageCrop:true});
-  for(let dx=4;dx<=8;dx+=2)set(dx,-2,{t:'fence',hp:15});
+  for(let dx=4;dx<=8;dx+=2)if(dx!==6)set(dx,-2,{t:'fence',hp:15}); // never fence the farmer's doorway
   // signpost by the well + hay bales (fence-textured) near the farm
   set(1,1,{t:'sign',hp:999});
-  v.npcSpots={
-    blacksmith:{x:v.cx-6+.5,y:v.cy-2+.5},
-    farmer:{x:v.cx+6+.5,y:v.cy-2+.5},
-    hunter:{x:v.cx-6+.5,y:v.cy+2+.5}
+  v.npcSpots={ // beside the door, never standing in the doorway
+    blacksmith:{x:v.cx-7+.5,y:v.cy-2+.5},
+    farmer:{x:v.cx+5+.5,y:v.cy-2+.5},
+    hunter:{x:v.cx-7+.5,y:v.cy+2+.5}
   };
   // walkable village tiles NPCs may wander on (roads/plaza/front yards)
   for(let dy=-8;dy<=8;dy++)for(let dx=-9;dx<=9;dx++){
@@ -1387,6 +1390,8 @@ function overrideHeight(x,y,natural){
       return Math.round(L.spawnH+(natural-L.spawnH)*k);
     }
   }
+  const rp=ruinPiece(x,y);
+  if(rp){const ri=ruinInfo(Math.floor(x/64),Math.floor(y/64));if(ri&&Number.isFinite(ri.h))return ri.h;}
   const t=territoryAt(x,y);
   if(t){
     const th=BOSS_HOME_H[t.kind];
@@ -1459,7 +1464,7 @@ if(dgb===0)return true;
   if(st.t==='rfloor'||st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone'||st.t==='fire'||st.t==='torch'||st.t==='ladder'||st.t==='road'||st.t==='vfloor'||st.t==='crop'||st.t==='dgDown'||st.t==='dgUp'||st.t==='dgTrap'||st.t==='dgRail'||st.t==='dgLever'||st.t==='cave')return false;
  if(st.t==='dgGate')return!ensureDg().gates[st.floor];
   if(st.t==='block'&&st.kind==='carpetRed')return false;
-  if(st.t==='door')return !(who==='player'&&st.open);
+  if(st.t==='door')return !(st.open&&(who==='player'||who==='npc'||who==='pet'||who==='friendly'));
   if(ignoreWalls==='jump'&&(st.t==='block'||st.t==='fence'))return false;
   if(ignoreWalls==='block'&&st.t==='block')return false;
   if(ignoreWalls===true&&wallLike(st.t))return false;
@@ -1517,19 +1522,31 @@ function nearLadder(x,y){
 function playerCollide(px,py){
   if(collide(px,py,.3,S.pz>.45?'jump':'block','player'))return true;
   const curH=groundHAt(Math.floor(S.px),Math.floor(S.py));
-  const maxH=curH+1+Math.floor(S.pz+.01);
+  const curSt=stAt(Math.floor(S.px),Math.floor(S.py));
+  let maxH=curH+1+Math.floor(S.pz+.01);
+  if(curSt&&(curSt.t==='door'||curSt.t==='vfloor'||curSt.t==='rfloor'))maxH+=1; // doorway threshold step
   const x0=Math.floor(px-.3),x1=Math.floor(px+.3),y0=Math.floor(py-.3),y1=Math.floor(py+.3);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const gh=groundHAt(x,y);
-    if(gh>maxH&&!nearLadder(px,py))return true;
+    const tst=stAt(x,y);if(gh>maxH+((tst&&(tst.t==='door'||tst.t==='vfloor'||tst.t==='rfloor'))?1:0)&&!nearLadder(px,py))return true;
     const st=S.st[x+','+y];
     if(st&&st.t==='block'&&st.kind!=='stoneSlab'&&st.kind!=='carpetRed'&&gh>curH&&S.pz<.08)return true;
   }
   return false;
 }
-function moveEnt(e,mx,my,r){
-  if(!collide(e.x+mx,e.y,r))e.x+=mx;
-  if(!collide(e.x,e.y+my,r))e.y+=my;
+function moveEnt(e,mx,my,r,who){
+  if(!collide(e.x+mx,e.y,r,undefined,who))e.x+=mx;
+  if(!collide(e.x,e.y+my,r,undefined,who))e.y+=my;
+}
+let lastSafePos=null;
+function playerUnderRoof(){
+  const L=layout();if(!L)return false;
+  const v=L.village,rx=S.px-v.cx,ry=S.py-v.cy;
+  for(const [x0,y0,x1,y1] of [[-8,-6,-4,-3],[4,-6,8,-3],[-8,3,-4,6],[4,3,8,6]])
+    if(rx>=x0&&rx<x1+1&&ry>=y0&&ry<y1+1)return true;
+  const ri=ruinInfo(Math.floor(S.px/64),Math.floor(S.py/64));
+  if(ri&&S.px>=ri.x0&&S.px<ri.x0+ri.w&&S.py>=ri.y0&&S.py<ri.y0+ri.d)return true;
+  return !!(typeof houseCache!=='undefined'&&houseCache.player);
 }
 let stChunks=new Map(),tntList=[],magmaList=[],bedList=[],fireList=[],stIndexDirty=true;
 function rebuildStIndex(){
@@ -2986,6 +3003,7 @@ function plantSeed(){
   SFX.berry();playAnim('place',.4,'seedWheat');spawnP(tx+.5,ty+.5,'leaf',8);
   invSig='';updateHud();save();
 }
+const INTERACT_TYPES=['door','chest','treasure','crop','well','sign','cave','dgDown','dgUp','dgChest','dgGate','dgLever','bed','table','furnace','blast','ench','shelf','lamp'];
 function interactTile(tx,ty){
   let st=stAt(tx,ty);if(!st)return false;
   // village doors/chests materialise into the save so open/storage persists
@@ -3027,20 +3045,32 @@ if(st.t==='door'){st.open=!st.open;SFX.door();playAnim('open',.45);spawnP(tx+.5,
     else lootTreasure(st);
     return true;
   }
+  if(st.t==='bed'){sleepInBed();return true;}
+  if(st.t==='table'||st.t==='furnace'||st.t==='blast'){if(!craftOpen)toggleCraftPanel();return true;}
+  if(st.t==='ench'||st.t==='shelf'){
+    if(!invOpen)toggleInvMenu();
+    toast(st.t==='ench'?'🔮 星界附魔台:在背包点附魔书使用,书架越多等级越高':'📚 书架:摆在附魔台周围提升附魔等级');
+    return true;
+  }
+  if(st.t==='lamp'){toast('🏮 灯:照明驱怪');SFX.ui();return true;}
   return false;
 }
 function interactNearest(){
   if(!running||S.dead>0||invOpen||chestOpen||mapOpen)return false;
   let npcBest=null,npcBd=2.9;
   for(const e of npcs){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<npcBd){npcBd=d;npcBest=e;}}
-  if(npcBest){openTrade(npcBest);return true;}
   let best=null,bd=2.7;
   for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
     const st=stAt(x,y);
-    if(!st||!['door','chest','treasure','crop','well','sign','cave','dgDown','dgUp','dgChest','dgGate','dgLever'].includes(st.t))continue;
+    if(!st||!INTERACT_TYPES.includes(st.t))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
-    if(d<bd){bd=d;best={x,y};}
+    if(d<bd){bd=d;best={x,y,t:st.t};}
   }
+  // A door/chest/bed/station right in front wins over an NPC loitering
+  // nearby (village NPCs stand beside their doors), unless the NPC is
+  // clearly the closest thing to the player.
+  if(best&&bd<=2.05&&(npcBd>1.3||bd<=npcBd))return interactTile(best.x,best.y);
+  if(npcBest){openTrade(npcBest);return true;}
   if(best)return interactTile(best.x,best.y);
   return false;
 }
@@ -3529,7 +3559,7 @@ function updateNpcs(dt){
     if(n.moving){
       n.dir=dx>=0?1:-1;
       const oxN=n.x,oyN=n.y;
-      moveEnt(n,dx/d*1.05*dt,dy/d*1.05*dt,.28);
+      moveEnt(n,dx/d*1.05*dt,dy/d*1.05*dt,.28,'npc');
       // Stay inside the house that invited them; if furniture blocks the
       // straight line, pick a new spot instead of pushing forever.
       if(n.tileSet&&!n.tileSet.has(Math.floor(n.x)+','+Math.floor(n.y))){n.x=oxN;n.y=oyN;n.wt=0;n.moving=false;}
@@ -3969,7 +3999,10 @@ updateHud();save();
 function sleepInBed(){
   if(!running||S.dead>0)return;
   let bed=null,bd=2.6;
-  for(const key in S.st){const st=S.st[key];if(st.t!=='bed')continue;const d=Math.hypot(st.x+.5-S.px,st.y+.5-S.py);if(d<bd){bd=d;bed=st;}}
+  for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
+    const st=stAt(x,y);if(!st||st.t!=='bed')continue;
+    const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bed={x,y};}
+  }
   if(!bed){toast('附近没有床,先做一张床放下');return;}
   if(slimes.some(e=>e.aggro&&Math.hypot(e.x-S.px,e.y-S.py)<6.5&&!losBlocked(e.x,e.y,S.px,S.py))){
     toast('附近有怪物盯着你,先打跑或甩掉它们再睡');return;
@@ -4606,7 +4639,7 @@ function interactTileAtScreen(clientX,clientY){
   let best=null,bd=1e9;
   for(let y=Math.floor(S.py)-4;y<=S.py+4;y++)for(let x=Math.floor(S.px)-4;x<=S.px+4;x++){
     const st=stAt(x,y);
-    if(!st||!['door','chest','treasure','crop','well','sign','cave','dgDown','dgUp','dgChest','dgGate','dgLever'].includes(st.t))continue;
+    if(!st||!INTERACT_TYPES.includes(st.t))continue;
     if(Math.hypot(x+.5-S.px,y+.5-S.py)>3.6)continue;
     const cx=W/2+((x+.5-S.px)-(y+.5-S.py))*IW;
     const cy=H/2+((x+.5-S.px)+(y+.5-S.py))*IH-getH(x,y)*HS;
@@ -4624,7 +4657,7 @@ function tapTileAction(tx,ty,phase){
   const npcTap=npcs.find(e=>Math.hypot(e.x-(tx+.5),e.y-(ty+.5))<1.1&&Math.hypot(e.x-S.px,e.y-S.py)<=3.6);
   if(npcTap){if(phase==='up')openTrade(npcTap);return;}
   const ist=stAt(tx,ty);
-  if(ist&&['door','chest','treasure','crop','well','sign','cave','dgDown','dgUp','dgChest','dgGate','dgLever'].includes(ist.t)&&dist<=3.4){
+  if(ist&&INTERACT_TYPES.includes(ist.t)&&dist<=3.4){
     if(phase==='up')interactTile(tx,ty);
     return;
   }
@@ -4887,8 +4920,11 @@ updateSpellFx(dt);
   }
   const moved=Math.hypot(p.x-S.px,p.y-S.py)>dt*.5;
   S.px=p.x;S.py=p.y;
+  if(!S.onBoat&&S.pz<=0&&!playerCollide(S.px,S.py))lastSafePos={x:S.px,y:S.py};
   if(!S.onBoat&&S.pz<=0&&playerCollide(S.px,S.py)){
-    // Rescue: never leave the player embedded in a block/wall/stone.
+    // Rescue: back to the last safe spot first (never teleport through a wall).
+    if(lastSafePos&&!playerCollide(lastSafePos.x,lastSafePos.y)){S.px=lastSafePos.x;S.py=lastSafePos.y;prevGroundH=null;}
+    else{
     outer:
     for(let r=1;r<=4;r++){
       for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
@@ -4898,6 +4934,7 @@ updateSpellFx(dt);
         if(ok){prevGroundH=null;break outer;}
         S.px=keepX;S.py=keepY;
       }
+    }
     }
   }
   const groundH=groundHAt(Math.floor(S.px),Math.floor(S.py));
@@ -7452,6 +7489,9 @@ function render(t){
   for(const e of slimes)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)ents.push({k:'m',d:e.x+e.y,e});
   for(const e of deer)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)ents.push({k:'d',d:e.x+e.y,e});
   for(const e of npcs)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)ents.push({k:'npc',d:e.x+e.y,e});
+  if(typeof petEnt!=='undefined'&&petEnt&&S.pet&&S.pet.mode!=='rest')ents.push({k:'pet',d:petEnt.x+petEnt.y});
+  if(typeof mountEnt!=='undefined'&&mountEnt&&S.mount&&!riding)ents.push({k:'mount',d:mountEnt.x+mountEnt.y});
+  if(typeof wildPets!=='undefined')for(const e of wildPets)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)ents.push({k:'wild',d:e.x+e.y,e});
   const flatDepth=s=>(s.t==='rfloor'||s.t==='road'||s.t==='vfloor'||s.t==='crop')?-.7:(s.t==='roofWood'||s.t==='roofStone'||s.t==='rroof')?.9:0;
   if(stIndexDirty)rebuildStIndex();
   {const cR=Math.ceil(R/16)+1,pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
@@ -7486,7 +7526,7 @@ if(sp&&(sp.dg||sp.t==='cave'))ents.push({k:sp.t,d:x+y+1+(sp.t==='dgTrap'||sp.t==
       drawBoat(isoX(S.boat.x,S.boat.y),isoY(S.boat.x,S.boat.y,0),t);
     }else if(e.k==='p'){
       const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
-      drawMountUnder(t);drawPlayer(gx,gy-(riding?TS*.42:0)-S.pz*TS*.85-(S.onBoat?TS*.38:0),t,gy);drawRemotePlayers(t);drawPets(t);
+      drawMountUnder(t);drawPlayer(gx,gy-(riding?TS*.42:0)-S.pz*TS*.85-(S.onBoat?TS*.38:0),t,gy);drawRemotePlayers(t);
     }else if(e.k==='m'){
       const gx=isoX(e.e.x,e.e.y),gy=isoY(e.e.x,e.e.y,e.e.vh===undefined?getH(Math.floor(e.e.x),Math.floor(e.e.y)):e.e.vh);
       if(gx<-TS*3||gx>W+TS*3||gy<-TS*4||gy>H+TS*2)continue;
@@ -7517,6 +7557,8 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
         ctx.strokeStyle=questOn?'#ff9a5c':'#7fb6d9';ctx.lineWidth=1.6;ctx.stroke();
         ctx.fillStyle=questOn?'#ffd9b8':'#cfeaff';ctx.fillText(label,gx,by);
       }
+    }else if(e.k==='pet'||e.k==='mount'||e.k==='wild'){
+      drawPets(t,e.k,e.e);
     }else if(e.k==='npc'){
       drawNpc(isoX(e.e.x,e.e.y),isoY(e.e.x,e.e.y,e.e.vh===undefined?getH(Math.floor(e.e.x),Math.floor(e.e.y)):e.e.vh),e.e,t);
     }else if(e.k==='d'){
@@ -7549,10 +7591,13 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
       else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS));
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
-      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&(houseCache.player||Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<2.6||(st.village&&inVillage(S.px,S.py,11)))){
+      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&(playerUnderRoof()||Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<3.2)){
         ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
+      else if(playerUnderRoof()&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall')&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
+        ctx.save();ctx.globalAlpha=.32;drawStation(sx,sy,st,t,HS);ctx.restore(); // front wall fades indoors: no clipping over the player
+      }
  else drawStation(sx,sy,st,t,HS);
     }
   }
@@ -8050,7 +8095,7 @@ function frame(now){
    means wiping the save and starting over (double-confirmed). Maxing all
    three classes at Lv20 across any saves (meta record) unlocks the hidden
    class 荒野三相者. Old saves pick a class once and keep everything. */
-const META_KEY='endless-wilds-meta-v1';
+const META_KEY=TEST_MODE?'endless-wilds-test-meta-v1':'endless-wilds-meta-v1';
 const meta=(()=>{try{const m=JSON.parse(localStorage.getItem(META_KEY)||'null');
   if(m&&m.maxLv)return {maxLv:{warrior:m.maxLv.warrior||1,archer:m.maxLv.archer||1,mage:m.maxLv.mage||1},tri:!!m.tri};
 }catch(e){}return {maxLv:{warrior:1,archer:1,mage:1},tri:false};})();
@@ -9426,13 +9471,13 @@ ctx.strokeStyle='rgba(220,250,255,'+(.5*(1-p))+')';ctx.lineWidth=1.8;
 ctx.beginPath();ctx.ellipse(cx,cy,TS*(.12+p*.4),TS*(.05+p*.17),0,0,6.283);ctx.stroke();
 ctx.strokeStyle='rgba(180,235,255,'+(.3*(1-p))+')';
 ctx.beginPath();ctx.ellipse(cx,cy,TS*(.06+p*.26),TS*(.025+p*.11),0,0,6.283);ctx.stroke();}
-else if((b===3||b===4||b===10)&&PERF.level<2&&h<(PERF.level===1?.22:.4)){ /* grass sway sparkles */
+else if((b===3||b===4||b===10)&&PERF.level<2&&h<(PERF.level===1?.16:.26)&&!objAt(x,y)&&!stAt(x,y)){ /* grass sway, dimmed at night */
 const sway=Math.sin(t*2.6+x*1.7+y*2.3)*(wxKind==='sand'?TS*.14:TS*.06);
 if(typeof Path2D!=='undefined'){if(!wxGrass)wxGrass=new Path2D();
 for(let gi=PERF.level===1?0:-1;gi<=(PERF.level===1?0:1);gi++){
 wxGrass.moveTo(cx+gi*5,cy+TS*.05);
 wxGrass.quadraticCurveTo(cx+gi*5+sway*.5,cy-TS*.08,cx+gi*5+sway,cy-TS*.17);}}
-else{ctx.strokeStyle='rgba(190,255,190,.55)';ctx.lineWidth=2;ctx.lineCap='round';
+else{ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-dayInfo().dark*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';
 for(let gi=PERF.level===1?0:-1;gi<=(PERF.level===1?0:1);gi++){ctx.beginPath();
 ctx.moveTo(cx+gi*5,cy+TS*.05);
 ctx.quadraticCurveTo(cx+gi*5+sway*.5,cy-TS*.08,cx+gi*5+sway,cy-TS*.17);ctx.stroke();}}}
@@ -9450,7 +9495,7 @@ const p=((t*.8+h*3)%1);
 ctx.fillStyle='rgba(255,'+(140+Math.floor(80*p))+',40,'+(.85*(1-p))+')';
 ctx.beginPath();ctx.arc(cx+Math.sin(h*50)*TS*.14,cy-TS*.22-p*TS*.3,TS*(.035+p*.05),0,6.283);ctx.fill();
 ctx.globalAlpha=.8;ctx.drawImage(glowSprite(),cx-TS*1.3,cy-TS*1.5,TS*2.6,TS*2.6);ctx.globalAlpha=1;}}
-if(wxGrass){ctx.strokeStyle='rgba(190,255,190,.55)';ctx.lineWidth=2;ctx.lineCap='round';ctx.stroke(wxGrass);}
+if(wxGrass){ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-dayInfo().dark*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';ctx.stroke(wxGrass);}
 /* drop pickup: floating + rotating icon */
 for(const d of dropsFx){if(d.t<0)continue;
 const p=Math.min(1,d.t/d.dur);
@@ -9491,13 +9536,14 @@ ctx.strokeStyle='rgba(232,196,120,'+(.5*alpha)+')';ctx.lineWidth=2;ctx.lineCap='
 for(let di=0;di<dn;di++){const d=drops[di];const xx=((d.x+t*.55*d.s)%1)*W,yy=((d.y+Math.sin(t*3+d.ph)*.01)%1)*H;
 ctx.moveTo(xx,yy);ctx.lineTo(xx+26*d.s,yy-3);}ctx.stroke();}}
 else if(wxKind==='fog'){
-for(let i=0;i<7;i++){const yy=H*(.12+i*.13)+Math.sin(t*.4+i*2)*14;
+const fogA=.085*alpha*(1-dayInfo().dark*.55);
+for(let i=0;i<6;i++){const yy=H*(.14+i*.15)+Math.sin(t*.4+i*2)*12;
 const xx=((t*.018*(i%2?1:-1)+i*.23)%1.3)*W-W*.15;
-softEllipse(xx,yy,W*.34,H*.13,'225,235,228',.17*alpha);}}
+softEllipse(xx,yy,W*.20,H*.075,'225,235,228',fogA);}}
 else if(wxKind==='cloudy'){
 for(let i=0;i<5;i++){const xx=(((t*.012+i*.27)%1.3)-.15)*W,yy=H*(.06+i*.05);
-softEllipse(xx,yy,W*.16,H*.055,'235,240,245',.15*alpha);
-softEllipse(xx+W*.07,yy+H*.02,W*.11,H*.045,'235,240,245',.12*alpha);}}
+softEllipse(xx,yy,W*.13,H*.045,'235,240,245',.10*alpha*(1-dayInfo().dark*.6));
+softEllipse(xx+W*.07,yy+H*.02,W*.09,H*.038,'235,240,245',.08*alpha*(1-dayInfo().dark*.6));}}
 else if(wxKind==='sunny'&&dayInfo().dark<.3){
 const g=ctx.createRadialGradient(W*.86,H*.08,10,W*.86,H*.08,W*.5);
 g.addColorStop(0,'rgba(255,240,180,'+(.30*alpha)+')');g.addColorStop(1,'rgba(255,240,180,0)');
@@ -10307,7 +10353,7 @@ function petTick(dt){
     if(Math.hypot(e.x-S.px,e.y-S.py)>34){wildPets.splice(i,1);continue;}
     e.wt-=dt;if(e.wt<=0){e.wt=2+Math.random()*3;e.tx=e.x+(Math.random()-.5)*5;e.ty=e.y+(Math.random()-.5)*5;}
     const dx=(e.tx||e.x)-e.x,dy=(e.ty||e.y)-e.y,d=Math.hypot(dx,dy);
-    if(d>.3){e.x+=dx/d*dt*1.1;e.y+=dy/d*dt*1.1;}
+    if(d>.3)moveEnt(e,dx/d*dt*1.1,dy/d*dt*1.1,.26,'pet');
   }
   // pet follow + combat
   if(S.pet&&petEnt&&S.pet.mode!=='rest'){
@@ -10324,8 +10370,13 @@ function petTick(dt){
       }
     }
     const dx=tx-petEnt.x,dy=ty-petEnt.y,d=Math.hypot(dx,dy);
-    if(d>14){petEnt.x=S.px+1;petEnt.y=S.py+1;}
-    else if(d>.7){const sp=Math.min(7,2.6+d*1.2);petEnt.x+=dx/d*sp*dt;petEnt.y+=dy/d*sp*dt;}
+    if(d>14){petEnt.x=S.px+1;petEnt.y=S.py+1;petEnt.stuckT=0;}
+    else if(d>.7){const sp=Math.min(7,2.6+d*1.2),ox=petEnt.x,oy=petEnt.y;
+      moveEnt(petEnt,dx/d*sp*dt,dy/d*sp*dt,.26,'pet');
+      // squeezed out by a doorway/wall for a while: hop to the player's side
+      if(Math.hypot(petEnt.x-ox,petEnt.y-oy)<sp*dt*.25){petEnt.stuckT=(petEnt.stuckT||0)+dt;
+        if(petEnt.stuckT>1.6&&d>2.2){petEnt.x=S.px-S.fx;petEnt.y=S.py-S.fy;petEnt.stuckT=0;}}
+      else petEnt.stuckT=0;}
     petEnt.ph+=dt*(d>.7?9:2);
     if(p.kind==='slime'&&petHealT<=0){petHealT=9;
       if(S.hp<maxHp()){S.hp=Math.min(maxHp(),S.hp+6+(p.lv||1));floatText(S.px,S.py-1,'🫧 +'+(6+(p.lv||1)),'#a8e063');}}
@@ -10344,7 +10395,7 @@ function petTick(dt){
   if(S.mount&&mountEnt&&!riding){
     const dx=S.px-mountEnt.x,dy=S.py-mountEnt.y,d=Math.hypot(dx,dy);
     if(d>16){mountEnt.x=S.px-1.5;mountEnt.y=S.py+1;}
-    else if(d>2.2){mountEnt.x+=dx/d*dt*4.4;mountEnt.y+=dy/d*dt*4.4;}
+    else if(d>2.2)moveEnt(mountEnt,dx/d*dt*4.4,dy/d*dt*4.4,.34,'pet');
     mountEnt.ph+=dt*6;
   }
   if(riding){
@@ -10362,6 +10413,10 @@ function petLevelCheck(){
 }
 function petInteract(){
   ensurePetData();
+  for(let y=Math.floor(S.py)-2;y<=S.py+2;y++)for(let x=Math.floor(S.px)-2;x<=S.px+2;x++){
+    const st=stAt(x,y);
+    if(st&&st.t==='door'&&Math.hypot(x+.5-S.px,y+.5-S.py)<1.7)return false; // door first
+  }
   // mount toggle nearby
   if(S.mount&&mountEnt&&Math.hypot(mountEnt.x-S.px,mountEnt.y-S.py)<2.4){
     toggleRide();return true;
@@ -10473,8 +10528,8 @@ function drawMountShape(gx,gy,kind,t){
   poly([[gx-TS*.14,gy-TS*.46-bob],[gx+TS*.16,gy-TS*.46-bob],[gx+TS*.18,gy-TS*.38-bob],[gx-TS*.16,gy-TS*.38-bob]],'#7a4a26');
   if(S.mount&&S.mount.armor)ell(gx+TS*.3,gy-TS*.3-bob,TS*.16,TS*.18,'rgba(180,190,200,.85)');
 }
-function drawPets(t){
-  for(const e of wildPets){
+function drawPets(t,only,onlyEnt){
+  for(const e of wildPets){if(only&&!(only==='wild'&&e===onlyEnt))continue;
     const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
     if(PET_DEFS[e.kind].mount)drawMountShape(gx,gy,e.kind,t+e.ph);
     else drawPetShape(gx,gy,e.kind,t+e.ph,1);
@@ -10482,13 +10537,13 @@ function drawPets(t){
     ctx.fillStyle='rgba(0,0,0,.5)';const lb=PET_DEFS[e.kind].icon+PET_DEFS[e.kind].name+(e.feed?' ❤️'+e.feed+'/3':'');
     ctx.fillText(lb,gx,gy-TS*.85);
   }
-  if(S.pet&&petEnt&&S.pet.mode!=='rest'){
+  if((!only||only==='pet')&&S.pet&&petEnt&&S.pet.mode!=='rest'){
     const gx=isoX(petEnt.x,petEnt.y),gy=isoY(petEnt.x,petEnt.y,getH(Math.floor(petEnt.x),Math.floor(petEnt.y)));
     drawPetShape(gx,gy,S.pet.kind,t,S.pet.lv);
     ctx.font='700 '+Math.round(TS*.26)+'px '+FONT;ctx.textAlign='center';ctx.fillStyle='#ffe9a8';
     ctx.fillText(PET_DEFS[S.pet.kind].icon+S.pet.name+' Lv'+(S.pet.lv||1),gx,gy-TS*.85);
   }
-  if(S.mount&&mountEnt&&!riding){
+  if((!only||only==='mount')&&S.mount&&mountEnt&&!riding){
     const gx=isoX(mountEnt.x,mountEnt.y),gy=isoY(mountEnt.x,mountEnt.y,getH(Math.floor(mountEnt.x),Math.floor(mountEnt.y)));
     drawMountShape(gx,gy,S.mount.kind,t);
   }
@@ -11433,10 +11488,11 @@ render=function(t){
     ctx.fillText(A.zh+' · '+(BOSS_DEFS[boss.kind]?BOSS_DEFS[boss.kind].name:''),W/2,86);ctx.shadowBlur=0;
   }
   /* weather+: rainbow, cloud shadows, rain splashes, snow blanket, sand veil, bolt */
+  if(mythTick._rb>0&&(WXS().kind!=='sunny'||dayInfo().dark>=.35))mythTick._rb=0;
   if(mythTick._rb>0&&PERF.level<2){
     const cols=['255,90,90','255,170,80','255,230,110','130,230,140','110,190,255','180,140,255'];
     ctx.lineWidth=TS*.34;
-    cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+','+(.34*Math.min(1,mythTick._rb/4))+')';
+    cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+','+(.22*Math.min(1,mythTick._rb/4))+')';
       ctx.beginPath();ctx.arc(W/2,H*1.02,W*.62-i*TS*.36,Math.PI*1.08,Math.PI*1.92);ctx.stroke();});}
   if((WXS().kind==='sunny'||WXS().kind==='cloudy')&&dayInfo().dark<.4&&PERF.level<1){
     for(let i=0;i<4;i++){const cx=(((t*.008*(i+1)+i*.31)%1.4)-.2)*W,cy=H*(.18+i*.2);
@@ -11500,6 +11556,194 @@ try{
 }catch(e){}
 applyQuality();
 window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalPos,applyQuality,MYTH_NAMES};
+
+/* ============ TEST MODE (测试模式): independent save slot, off by default.
+   Title-screen button toggles it (reloads into the test save). The
+   standalone test file flips TEST_DEFAULT on. Normal save/meta untouched. */
+(function(){
+  const T={god:false,inf:false,noDur:false};
+  try{Object.assign(T,JSON.parse(localStorage.getItem('endless-wilds-testset')||'{}'));}catch(e){}
+  const saveT=()=>{try{localStorage.setItem('endless-wilds-testset',JSON.stringify(T));}catch(e){}};
+  const toggleMode=()=>{try{localStorage.setItem('endless-wilds-testmode',TEST_MODE?'0':'1');}catch(e){}location.reload();};
+  // title + settings toggle buttons (always visible, clearly labelled)
+  const mkBtn=(parent)=>{if(!parent)return;const b=document.createElement('button');b.type='button';
+    b.textContent=TEST_MODE?'🧪 测试模式:开(点此退出)':'🧪 测试模式';
+    b.title='独立存档,不影响正常游戏';b.addEventListener('click',toggleMode);parent.appendChild(b);return b;};
+  mkBtn($('titleBtns'));mkBtn($('setRow'));
+  if(!TEST_MODE)return;
+  document.title='🧪 无尽荒野 · 测试版';
+  const tv=$('titleVer');if(tv)tv.textContent=(tv.textContent||'')+' · 🧪测试模式(独立存档)';
+  const _hurt=hurtPlayer;hurtPlayer=function(n,q){if(T.god)return;return _hurt(n,q);};
+  const _dur=useDur;useDur=function(k,n){if(T.noDur)return true;return _dur(k,n);};
+  setInterval(()=>{if(!running)return;
+    if(T.god){S.hp=maxHp();S.food=100;S.mana=maxMana();S.stamina=100;}
+    if(T.inf)for(const k in S.inv)if(S.inv[k]<999)S.inv[k]=999;
+  },700);
+  const tp=(x,y,label)=>{S.px=x;S.py=y;S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;
+    S.safeT=Math.max(S.safeT||0,2);warmAround(x,y,2);updateHud();save();
+    toast('🧪 传送:'+label+' ('+Math.round(x)+','+Math.round(y)+')');closePanel();};
+  const grantAll=()=>{
+    for(const [k] of INV_NAMES)S.inv[k]=999;
+    for(const k in SPELL_BOOK)S.inv[SPELL_BOOK[k]]=99;
+    for(const k in ENCH_BOOK)S.inv[k]=99;
+    S.tools={axe:6,pick:6,sword:6};S.armor=9;S.robe=4;
+    for(const w in WEAPON_DEFS)if(WEAPON_DEFS[w].tiers)S.weapons[w]=WEAPON_DEFS[w].tiers.length-1;
+    for(const k of SPELL_ORDER)S.spells[k]=true;
+    if(!S.selSpell)S.selSpell=SPELL_ORDER[0];
+    S.ench={weapon:{id:'sharp',lv:3},weapon2:{id:'fire',lv:3},armor:{id:'guard',lv:3},armor2:{id:'blessing',lv:3}};
+    S.huntMap=true;ensureDur();for(const k in S.dur)S.dur[k]=9999;
+    updateHud();save();toast('🧪 全物品/武器/装备/法术/附魔书已发放');
+  };
+  const grantCat=cat=>{let n=0;for(const [k] of INV_NAMES)if(itemCat(k)===cat){S.inv[k]=999;n++;}
+    updateHud();save();toast('🧪 已发放'+n+'种物品 ×999');};
+  const maxClass=c=>{
+    ensureClass();ensureAttrs();
+    for(const k of['warrior','archer','mage','tri']){S.prog[k].lv=20;meta.maxLv[k]=20;}
+    meta.tri=true;saveMeta();
+    if(S.mage)S.mage.lv=20;
+    S.cls=c;S.skillGroup=c==='tri'?'warrior':c;
+    const at=ensureAttrs();for(const k of ATTR_KEYS)at.alloc[k]=ATTR_CAP;at.points=999;at.grantedLv=20;
+    S.hp=maxHp();S.mana=maxMana();updateHud();renderSkills();save();
+    toast('🧪 '+CLASS_DEFS[c].name+' Lv20 · 属性拉满 · 隐藏职业已解锁');
+  };
+  const buildTestHouse=kind=>{
+    const bx=Math.floor(S.sx)+(kind==='mage'?30:18),by=Math.floor(S.sy)+14;
+    const wall=kind==='mage'?'stoneWall':'wall',roof=kind==='mage'?'roofStone':'roofWood';
+    for(let y=by;y<=by+5;y++)for(let x=bx;x<=bx+6;x++){
+      const per=x===bx||x===bx+6||y===by||y===by+5,key=x+','+y;
+      if(x===bx+3&&y===by+5)S.st[key]={t:'door',open:false,hp:30,x,y};
+      else if(per)S.st[key]={t:wall,hp:80,x,y};
+      else if(y===by+1)S.st[key]={t:roof,x,y};
+      else delete S.st[key];
+    }
+    S.st[(bx+1)+','+(by+2)]={t:'ench',hp:40,x:bx+1,y:by+2};
+    S.st[(bx+5)+','+(by+2)]={t:'shelf',hp:20,x:bx+5,y:by+2};
+    S.st[(bx+1)+','+(by+4)]={t:'bed',hp:20,x:bx+1,y:by+4};
+    S.st[(bx+5)+','+(by+4)]={t:'chest',hp:30,storage:{},x:bx+5,y:by+4};
+    S.st[(bx+2)+','+(by+4)]={t:'table',hp:20,x:bx+2,y:by+4};
+    stIndexDirty=true;houseCache.t=0;
+    tp(bx+3.5,by+7.5,kind==='mage'?'魔导士石屋门口':'商人木屋门口');
+    setTimeout(()=>{try{const hs=findHouses(true);const h=hs.find(h=>Math.abs(h.cx-(bx+3))<4&&Math.abs(h.cy-(by+2.5))<4)||hs[0];
+      if(h&&!npcs.some(n=>n.kind===kind))spawnNpc(kind,h);}catch(e){}},400);
+  };
+  const ruinTp=()=>{
+    for(let r=0;r<9;r++)for(let ry=-r;ry<=r;ry++)for(let rx=-r;rx<=r;rx++){
+      const ri=ruinInfo(Math.floor(S.sx/64)+rx,Math.floor(S.sy/64)+ry);
+      if(ri){tp(ri.cx+.5,ri.y0+ri.d+1.5,'房屋遗迹门口');return;}
+    }toast('🧪 附近没找到遗迹');
+  };
+  const bossTp=kind=>{
+    const home=bossHome(kind);if(!home){toast('🧪 无此Boss领地');return;}
+    if(!S.quest)S.quest={};S.quest[kind]='active';S.huntMap=true;
+    const ang=Math.atan2(S.sy-home.y,S.sx-home.x);
+    tp(home.x+Math.cos(ang)*11,home.y+Math.sin(ang)*11,BOSS_DEFS[kind].name+'竞技场边缘');
+    setTimeout(()=>{try{spawnBoss(kind);}catch(e){}},300);
+  };
+  const spawnMon=kind=>{
+    const hp={slime:20,zombie:30,skeleton:24,spider:22,ghost:26,vine:30,firebug:18,frostling:18,swampling:30}[kind]||25;
+    for(let i=0;i<3;i++){const a=i*2.1;
+      slimes.push({x:S.px+Math.cos(a)*5,y:S.py+Math.sin(a)*5,hx:S.px,hy:S.py,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind,aggro:false});}
+    toast('🧪 已召唤 '+kind+' ×3');closePanel();
+  };
+  /* panel UI */
+  const badge=document.createElement('button');badge.type='button';badge.textContent='🧪 测试';
+  badge.style.cssText='position:absolute;z-index:60;left:8px;top:calc(8px + env(safe-area-inset-top,0px));padding:6px 12px;border-radius:999px;background:rgba(90,40,140,.88);color:#fff;border:1.5px solid #d9b8ff;font:700 13px var(--font);cursor:pointer';
+  $('app').appendChild(badge);
+  const panel=document.createElement('div');
+  panel.style.cssText='position:absolute;z-index:61;inset:0;display:none;overflow-y:auto;background:rgba(12,8,24,.93);color:#f2eaff;padding:18px 14px calc(24px + var(--safe-bottom,0px));font:14px var(--font)';
+  $('app').appendChild(panel);
+  const closePanel=()=>{panel.style.display='none';};
+  badge.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';renderPanel();});
+  const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置'];
+  let checks={};try{checks=JSON.parse(localStorage.getItem('endless-wilds-testchecks')||'{}');}catch(e){}
+  function section(title,btns){
+    const h=document.createElement('h3');h.textContent=title;h.style.cssText='margin:16px 0 8px;color:#d9b8ff';panel.appendChild(h);
+    const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:7px';panel.appendChild(row);
+    for(const [label,fn] of btns){const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.style.cssText='padding:8px 12px;border-radius:10px;background:#2c1e4d;color:#fff;border:1px solid #7a5ac9;cursor:pointer;font:600 13px var(--font)';
+      b.addEventListener('click',()=>{try{fn();}catch(e){toast('🧪 出错:'+e.message);}});row.appendChild(b);}
+  }
+  function renderPanel(){
+    panel.innerHTML='';
+    const h=document.createElement('h2');h.textContent='🧪 测试模式(独立存档,不影响正常游戏)';
+    h.style.cssText='margin:0 0 4px;font-size:19px';panel.appendChild(h);
+    const sub=document.createElement('div');
+    sub.textContent='位置 ('+Math.round(S.px)+','+Math.round(S.py)+') · 职业 '+(S.cls?CLASS_DEFS[S.cls].name:'未选')+' · 点右上角或再点🧪关闭';
+    sub.style.cssText='opacity:.8;font-size:12px';panel.appendChild(sub);
+    const close=document.createElement('button');close.type='button';close.textContent='✕ 关闭';
+    close.style.cssText='position:absolute;top:14px;right:14px;padding:8px 14px;border-radius:10px;background:#7a2d4d;color:#fff;border:0;cursor:pointer;font:700 14px var(--font)';
+    close.addEventListener('click',closePanel);panel.appendChild(close);
+    section('发放',[
+      ['🎁 全物品/武器/装备/法术/附魔书',grantAll],
+      ['⚔️ 武器类 ×999',()=>grantCat('weapon')],['🍖 食物类 ×999',()=>grantCat('food')],
+      ['🛡️ 装备类 ×999',()=>grantCat('equip')],['🧱 方块类 ×999',()=>grantCat('block')],
+      ['⛏️ 材料类 ×999',()=>grantCat('material')],
+      ['❤️ 满血满蓝满饱食',()=>{S.hp=maxHp();S.mana=maxMana();S.food=100;S.stamina=100;updateHud();}],
+    ]);
+    section('开关',[
+      [(T.god?'✅':'⬜')+' 无敌/满状态',()=>{T.god=!T.god;saveT();renderPanel();}],
+      [(T.inf?'✅':'⬜')+' 无限材料',()=>{T.inf=!T.inf;saveT();renderPanel();}],
+      [(T.noDur?'✅':'⬜')+' 关闭耐久',()=>{T.noDur=!T.noDur;saveT();renderPanel();}],
+      ['🔧 修理全部',()=>repairAll()],
+    ]);
+    section('职业/属性(满级+拉满)',[
+      ['⚔️ 战士Lv20',()=>maxClass('warrior')],['🏹 射手Lv20',()=>maxClass('archer')],
+      ['🧙 法师Lv20',()=>maxClass('mage')],['🌌 荒野三相者Lv20',()=>maxClass('tri')],
+    ]);
+    const L=layout();
+    section('传送',[
+      ['⭐ 出生区',()=>tp(S.sx,S.sy,'出生区')],
+      ['🏘️ 村庄',()=>tp(L.village.cx+.5,L.village.cy+2.5,'村庄')],
+      ['🏚️ 遗迹',ruinTp],
+      ['🛒 商人木屋',()=>buildTestHouse('merchant')],
+      ['🔮 魔导士石屋',()=>buildTestHouse('mage')],
+      ['🔥 烈焰虫母',()=>bossTp('bossFlame')],['👑 孤高蛮王',()=>bossTp('boss')],
+      ['❄️ 极寒巫妖',()=>bossTp('bossFrost')],['☠️ 厄兆法皇',()=>bossTp('bossOmen')],
+      ['🌑 神之内魇',()=>bossTp('bossNightmare')],
+      ['⛏️ 地下城1层',()=>{closePanel();dgEnter(1,S.px,S.py);}],
+      ['⛏️ 地下城3层',()=>{closePanel();dgEnter(3,S.px,S.py);}],
+      ['⛏️ 地下城5层',()=>{closePanel();dgEnter(5,S.px,S.py);}],
+      ['☁️ 天界',()=>{closePanel();realmTeleport('heaven');}],
+      ['💀 冥界',()=>{closePanel();realmTeleport('nether');}],
+      ['🌤️ 回地面/荒野',()=>{closePanel();if(realmAt(Math.floor(S.px),Math.floor(S.py)))realmTeleport('return');else dgExit();}],
+    ]);
+    section('时间/天气',[
+      ['🌅 白天',()=>{S.time=Math.floor(S.time/DAY)*DAY+DAY*.3;updateHud();}],
+      ['🌙 夜晚',()=>{S.time=Math.floor(S.time/DAY)*DAY+DAY*.82;updateHud();}],
+      ...Object.keys(WX).map(k=>[WX[k].icon+' '+WX[k].zh,()=>{setWeather(k,true);closePanel();}]),
+    ]);
+    section('刷怪/Boss',[
+      ['🟢 史莱姆',()=>spawnMon('slime')],['🧟 僵尸',()=>spawnMon('zombie')],
+      ['💀 骷髅',()=>spawnMon('skeleton')],['🕷️ 蜘蛛',()=>spawnMon('spider')],
+      ['👻 水鬼',()=>spawnMon('ghost')],['🌿 水藤精',()=>spawnMon('vine')],
+      ['👑 召唤蛮王(原地领地)',()=>bossTp('boss')],
+    ]);
+    section('宠物/坐骑/联机',[
+      ['🐺 小狼',()=>{S.pet={kind:'wolf',name:'小狼',lv:5,mode:'follow'};petEnt={x:S.px+1,y:S.py+1,ph:0};save();toast('🧪 小狼已获得');closePanel();}],
+      ['🦉 猫头鹰',()=>{S.pet={kind:'owl',name:'猫头鹰',lv:5,mode:'follow'};petEnt={x:S.px+1,y:S.py+1,ph:0};save();closePanel();}],
+      ['🐴 野马坐骑',()=>{S.mount={kind:'horse',name:'野马'};mountEnt={x:S.px-1.5,y:S.py+1,ph:0};S.inv.saddle=99;save();toast('🧪 野马已获得,靠近按F/K骑乘');closePanel();}],
+      ['🦌 灵鹿坐骑',()=>{S.mount={kind:'deerM',name:'灵鹿'};mountEnt={x:S.px-1.5,y:S.py+1,ph:0};save();closePanel();}],
+      ['🌐 联机面板',()=>{closePanel();openMp();}],
+    ]);
+    const hh=document.createElement('h3');hh.textContent='✅ 测试清单(逐项打勾)';
+    hh.style.cssText='margin:16px 0 8px;color:#d9b8ff';panel.appendChild(hh);
+    for(const c of CHECKS){
+      const lab=document.createElement('label');
+      lab.style.cssText='display:flex;gap:9px;align-items:center;padding:7px 10px;margin:5px 0;background:#21163d;border-radius:9px;cursor:pointer';
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!checks[c];
+      cb.style.cssText='width:19px;height:19px';
+      cb.addEventListener('change',()=>{checks[c]=cb.checked;
+        try{localStorage.setItem('endless-wilds-testchecks',JSON.stringify(checks));}catch(e){}});
+      lab.appendChild(cb);lab.appendChild(document.createTextNode(c));panel.appendChild(lab);
+    }
+    section('存档',[
+      ['🗑️ 清空测试存档重开',()=>{try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(META_KEY);}catch(e){}location.reload();}],
+      ['🚪 退出测试模式',toggleMode],
+    ]);
+  }
+  window.__wilds.test={grantAll,grantCat,maxClass,tp,bossTp,buildTestHouse,ruinTp,spawnMon,
+    openPanel:()=>{panel.style.display='block';renderPanel();},closePanel,state:T};
+})();
 
 hasSave=load();
 if(!hasSave)newWorld();
