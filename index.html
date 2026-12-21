@@ -941,6 +941,14 @@ function warmSync(wx,wy){
 }
 /* independent planes: main world / dungeon / heaven / nether.
    Weather, maps and guidance never leak across planes. */
+function planeLocal(){
+  const plane=planeAt();
+  if(plane==='heaven')return{x:Math.floor(S.px-300000),y:Math.floor(S.py-300000),label:'☁️天界'};
+  if(plane==='nether')return{x:Math.floor(S.px-400000),y:Math.floor(S.py-300000),label:'💀冥界'};
+  if(plane==='dungeon'){const l=dgLoc(Math.floor(S.px),Math.floor(S.py));
+    return{x:l?l.lx:0,y:l?l.ly:0,label:'⛏️地下城第'+(l?l.floor:1)+'层'};}
+  return{x:Math.floor(S.px),y:Math.floor(S.py),label:null};
+}
 function planeAt(){
   try{
     if(dgLoc(Math.floor(S.px),Math.floor(S.py)))return 'dungeon';
@@ -1801,7 +1809,7 @@ function updateHud(){applyClassUI();
 ensureMage();const manaMaxV=maxMana(),mn=Math.max(0,Math.round(S.mana||0));
 const mb=$('manaBar');if(mb){mb.style.width=Math.min(100,mn/manaMaxV*100)+'%';hudSet('manaNum','textContent',mn+'/'+manaMaxV);}
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  hudSet('clock','innerHTML','第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+(dgFloorNow()?'⛏️地下城第'+dgFloorNow()+'层':biomeNameAt(S.px,S.py))+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+Math.floor(S.px)+', '+Math.floor(S.py));
+  hudSet('clock','innerHTML','第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+(planeLocal().label||biomeNameAt(S.px,S.py))+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y);
   hudSet('inv','innerHTML',INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).slice(0,9).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join(''));
   hudSet('toolsLine','textContent','工具 斧:'+TOOL_TIERS[S.tools.axe]+' · 镐:'+TOOL_TIERS[S.tools.pick]+' · 剑:'+TOOL_TIERS[S.tools.sword]+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+S.ench.weapon.name:'')+' · 铠甲 '+ARMOR_TIERS[S.armor||0]+(S.ench&&S.ench.armor?' ✨'+S.ench.armor.name:'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+'\n'+classHudText()+(S.robe?' · 👘'+ROBE_DEFS[S.robe].name:'')+'\n🔧 耐久 剑'+Math.round((typeof durPct==='function'?durPct('sword'):1)*100)+'% 斧'+Math.round((typeof durPct==='function'?durPct('axe'):1)*100)+'% 镐'+Math.round((typeof durPct==='function'?durPct('pick'):1)*100)+'%'+(S.armor?' 甲'+Math.round((typeof durPct==='function'?durPct('armor'):1)*100)+'%':'')+((S.cls==='archer'||S.cls==='tri')?'\n🏹 箭矢 '+(S.inv.arrow||0)+' · 🔫 子弹 '+(S.inv.bullet||0):'')+((S.cls==='mage'||S.cls==='tri')&&learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' 耗魔'+spellCost(SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]])+' (Y释放 U切换)':''));
   hudSet('houseLine','textContent',houseHudText());
@@ -3519,6 +3527,7 @@ function houseHudText(){
     else base='🏠 用木墙/石墙+门+屋顶围出房子,商人会来访';
   }
   const L=layout(),extra=[];
+  if(planeAt()!=='main'){houseHudCache=planeLocal().label+' · 独立位面(传送门按F返回荒野)';return houseHudCache;}
   if(L){
     if(inSpawnZone(S.px,S.py))extra.push('🛡️出生安全区');
     const vd=Math.hypot(L.village.cx+.5-S.px,L.village.cy+.5-S.py);
@@ -8135,12 +8144,11 @@ function frame(now){
       render(now/1000);
       miniT-=dt;if(miniT<=0){miniT=PERF.level>=1?.45:.3;renderMini();}
     }
+    window.__frameErr=0; /* a good frame clears the error streak */
   }catch(e){/* one bad frame must never freeze the game */
     window.__frameErr=(window.__frameErr||0)+1;window.__lastErr=String(e&&e.stack||e);
-    if(window.__frameErr===30){try{toast('⚠️ 画面恢复中…');S.px=S.sx;S.py=S.sy;S.pz=0;slimes.length=0;}catch(_){}}
-    if(window.__frameErr>60){try{ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#7fb069';ctx.fillRect(0,0,W,H);
-      ctx.font='700 18px '+FONT;ctx.textAlign='center';ctx.fillStyle='#fff';
-      ctx.fillText('🌿 无尽荒野恢复中,请稍候…',W/2,H/2);}catch(_){}}
+    if(window.__frameErr===30&&planeAt()==='main'){try{toast('⚠️ 画面恢复中…');S.px=S.sx;S.py=S.sy;S.pz=0;slimes.length=0;}catch(_){}}
+    if(window.__frameErr>90){window.__frameErr=0;try{toast('⚠️ 画面已恢复');}catch(_){}}
   }
   if(!isFinite(S.px)||!isFinite(S.py)){S.px=S.sx||0;S.py=S.sy||0;S.pz=0;}
 }
