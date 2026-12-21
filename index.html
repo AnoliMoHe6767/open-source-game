@@ -11535,7 +11535,7 @@ function realmTeleport(kind){
     toast(kind==='heaven'?L('☁️ 天界:云端浮岛,天使守卫巡逻,采集天界星辉','☁️ Heaven: floating isles, angel guards, gather starlight')
       :L('💀 冥界:冥河与亡灵,审判庭在中央,采集冥界魂晶','💀 Nether: river of souls and wraiths, gather soul crystals'));}
   S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;realmSpawnT=0;
-  warmSync(S.px,S.py);teleportReady();SFX.door();vibrate(50);updateHud();save();try{planeChip();}catch(e){}
+  warmSync(S.px,S.py);try{window.__wilds.setWeather('sunny',false);}catch(e){}teleportReady();SFX.door();vibrate(50);updateHud();save();try{planeChip();}catch(e){}
 }
 function mythTick(dt){
   portalCd=Math.max(0,portalCd-dt);mythT+=dt;
@@ -11920,7 +11920,7 @@ function planeChip(){
   const bt=$('bossTrack');if(bt)bt.hidden=true;
   const el=$('wxChip');if(!el)return;
   el.textContent=plane==='heaven'?L('☁️ 天界 · 圣光晴空','☁️ Heaven · Holy Light'):
-    plane==='nether'?L('💀 冥界 · 阴雾','💀 Nether · Gloom Fog'):
+    plane==='nether'?L('💀 冥界 · 幽夜晴空','💀 Nether · Eternal Night'):
     L('⛏️ 地下城 · 无天气','⛏️ Dungeon · No Weather');
 }
 setInterval(planeChip,250);
