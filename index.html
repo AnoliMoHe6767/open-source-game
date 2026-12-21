@@ -6993,7 +6993,7 @@ function render(t){
   ctx.fillStyle='#0d1912';ctx.fillRect(0,0,W,H);
   const HS=TS*.42,IW=TS*.82,IH=TS*.41;
   const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
-  const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;window.isoY=isoY;
   const R=Math.ceil(Math.max(W,H)/TS)+5;
   const x0=Math.floor(S.px)-R,x1=Math.floor(S.px)+R,y0=Math.floor(S.py)-R,y1=Math.floor(S.py)+R;
   function diamond(cx,cy,w,h){
@@ -8763,7 +8763,7 @@ snow:{icon:'🌨️',zh:'雪',en:'Snow'},
 sand:{icon:'🏜️',zh:'沙尘暴',en:'Sandstorm'},
 fog:{icon:'🌫️',zh:'雾',en:'Fog'}};
 const SEASONS=[['🌸 春','🌸 Spring'],['☀️ 夏','☀️ Summer'],['🍂 秋','🍂 Autumn'],['❄️ 冬','❄️ Winter']];
-const seasonIdx=()=>{const d=dayInfo().day;return Number.isFinite(d)?Math.floor((d-1)/7)%4:0;};
+const seasonIdx=()=>{const d=dayInfo().day;return Number.isFinite(d)?((Math.floor((Math.max(1,d)-1)/7)%4)+4)%4:0;};
 let wxKind='sunny',wxPrev='sunny',wxBlend=1,wxUntil=0,wxInit=false;
 let boltT=8,boltWarn=null,boltFlash=0,villageSfxT=0,wxAmbT=0;
 function wxWeights(){
@@ -9042,7 +9042,7 @@ render=function(t){
 _render(t);
 if(!running)return;
 const IW=TS*.82,IH=TS*.41,HS=TS*.42;
-const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;window.isoX=isoX;
 const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
 ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
 const alpha=.35+.65*wxBlend;
@@ -10161,6 +10161,8 @@ toast=function(msg){
   _toast0(m);
 };
 try{RECIPES.push({id:'repairKit',name:'修理包',icon:'🔧',cost:{wood:4,iron:2},give:['repairKit',1],desc:'背包点开:修理全部武器工具铠甲耐久(铁匠也可修)'});}catch(e){}
+try{Object.assign(window,{MP,mpTick,petTick,petInteract,toggleRide,drawMountUnder,drawRemotePlayers,drawPets,animeHeadBase,animeEyes,durPct,useDur,repairAll,ensureDur});
+Object.defineProperty(window,'riding',{get:()=>riding,set:v=>{riding=v;}});}catch(e){}
 /* ---------- live preview (book page + customize overlay) ---------- */
 let previewEquip='current'; // current | none | armor | robe | both
 function drawPreview(cv,t){
