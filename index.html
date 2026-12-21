@@ -11903,7 +11903,11 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
   panel.style.cssText='position:absolute;z-index:61;inset:0;display:none;overflow-y:auto;background:rgba(12,8,24,.93);color:#f2eaff;padding:18px 14px calc(24px + var(--safe-bottom,0px));font:14px var(--font)';
   $('app').appendChild(panel);
   const closePanel=()=>{panel.style.display='none';};
-  badge.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';renderPanel();});
+  badge.addEventListener('click',()=>{
+    if(panel.style.display!=='none'){closePanel();return;}
+    panel.style.display='block';
+    try{renderPanel();}catch(e){panel.innerHTML='<h2>🧪 测试面板</h2><p>面板出错已恢复,请再点一次🧪</p>';window.__testPanelErr=String(e&&e.stack||e);}
+  });
   const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置'];
   let checks={};try{checks=JSON.parse(localStorage.getItem('endless-wilds-testchecks')||'{}');}catch(e){}
   function section(title,btns){
@@ -11960,7 +11964,8 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
     section('时间/天气',[
       ['🌅 白天',()=>{S.time=Math.floor(S.time/DAY)*DAY+DAY*.3;updateHud();}],
       ['🌙 夜晚',()=>{S.time=Math.floor(S.time/DAY)*DAY+DAY*.82;updateHud();}],
-      ...Object.keys(WX).map(k=>[WX[k].icon+' '+WX[k].zh,()=>{setWeather(k,true);closePanel();}]),
+      ...[['sunny','☀️ 晴'],['cloudy','⛅ 多云'],['rain','🌧️ 雨'],['storm','⛈️ 雷雨'],['snow','❄️ 雪'],['sand','🏜️ 沙尘暴'],['fog','🌫️ 雾']]
+        .map(([k,label])=>[label,()=>{try{window.__wilds.setWeather(k,true);}catch(e){}closePanel();}]),
     ]);
     section('刷怪/Boss',[
       ['🟢 史莱姆',()=>spawnMon('slime')],['🧟 僵尸',()=>spawnMon('zombie')],
@@ -11992,7 +11997,7 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
     ]);
   }
   window.__wilds.test={grantAll,grantCat,maxClass,tp,bossTp,buildTestHouse,ruinTp,spawnMon,
-    openPanel:()=>{panel.style.display='block';renderPanel();},closePanel,state:T};
+    openPanel:()=>{panel.style.display='block';try{renderPanel();}catch(e){window.__testPanelErr=String(e&&e.stack||e);throw e;}},closePanel,state:T};
 })();
 
 hasSave=load();
