@@ -706,20 +706,20 @@ function ruinPiece(x,y){
   const dx=x-info.x0,dy=y-info.y0;
   if(dx<0||dy<0||dx>=info.w||dy>=info.d)return null;
   const mid=info.w>>1,r=hash(x,y,seed+790);
-  if(dx===1&&dy===2)return {t:'shelf',x,y,hp:20,ruin:true};
-  if(dx===2&&dy===2)return {t:'ench',x,y,hp:20,ruin:true};
-  if(dx===3&&dy===2&&info.w>7)return {t:'shelf',x,y,hp:20,ruin:true};
-  if(dx===info.w-2&&dy===2)return {t:'treasure',x,y,hp:999,ruin:true};
-  if(dx===mid&&dy>=2)return {t:'rfloor',x,y,moss:r<.5,ruin:true}; // entrance corridor always clear
+  const roof=hash(x,y,seed+795)<.1?{}:{roof:'rroof',roofRow:dy,roofRows:info.d,vine:hash(x,y,seed+792)<.4};
+  const withRoof=o=>Object.assign(o,roof);
+  if(dx===1&&dy===2)return withRoof({t:'shelf',x,y,hp:20,ruin:true});
+  if(dx===2&&dy===2)return withRoof({t:'ench',x,y,hp:20,ruin:true});
+  if(dx===3&&dy===2&&info.w>7)return withRoof({t:'shelf',x,y,hp:20,ruin:true});
+  if(dx===info.w-2&&dy===2)return withRoof({t:'treasure',x,y,hp:999,ruin:true});
+  if(dx===mid&&dy>=2)return withRoof({t:'rfloor',x,y,moss:r<.5,ruin:true}); // entrance corridor always clear
   const per=dx===0||dy===0||dx===info.w-1||dy===info.d-1;
   if(per){
-    if(dy===info.d-1&&dx===mid)return {t:'rfloor',x,y,moss:r<.5,ruin:true};
+    if(dy===info.d-1&&dx===mid)return withRoof({t:'rfloor',x,y,moss:r<.5,ruin:true});
     if(r<.18)return {t:'rfloor',x,y,rubble:true,moss:r<.1,ruin:true};
-    return {t:'rwall',x,y,hp:60,broken:r<.55,vine:hash(x,y,seed+791)<.45,ruin:true};
+    return withRoof({t:'rwall',x,y,hp:60,broken:r<.55,vine:hash(x,y,seed+791)<.45,ruin:true});
   }
-  if(dy===1&&r<.6)return {t:'rroof',x,y,vine:hash(x,y,seed+792)<.4,ruin:true};
-  if(dy===2&&dx>2&&dx<info.w-3&&r<.22)return {t:'rroof',x,y,vine:true,ruin:true};
-  return {t:'rfloor',x,y,moss:hash(x,y,seed+793)<.4,rubble:hash(x,y,seed+794)<.12,ruin:true};
+  return withRoof({t:'rfloor',x,y,moss:hash(x,y,seed+793)<.4,rubble:hash(x,y,seed+794)<.12,ruin:true});
 }
 function stAt(x,y){
 const st=S.st&&S.st[x+','+y];
@@ -1296,11 +1296,13 @@ function buildVillage(v){
   const house=(x0,y0,x1,y1,wallKind,roofT,doorX,doorY,inside)=>{
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       const per=x===x0||x===x1||y===y0||y===y1;
-      if(x===doorX&&y===doorY)set(x,y,{t:'door',open:false,hp:30});
-      else if(per)set(x,y,{t:'vwall',kind:wallKind,hp:wallKind==='stone'?80:30});
-      else if(inside[x+','+y])set(x,y,inside[x+','+y]);
-      else if(y===y0+1)set(x,y,{t:roofT});
-      else set(x,y,{t:'vfloor'});
+      // sealed pitched roof over the WHOLE house (walls + interior +
+      // furniture), rendered as an overlay layer; fades when indoors
+      const roof={roof:roofT,roofRow:y-y0,roofRows:y1-y0+1,chimney:x===x0+1&&y===y0+1};
+      if(x===doorX&&y===doorY)set(x,y,Object.assign({t:'door',open:false,hp:30},roof));
+      else if(per)set(x,y,Object.assign({t:'vwall',kind:wallKind,hp:wallKind==='stone'?80:30},roof));
+      else if(inside[x+','+y])set(x,y,Object.assign({},inside[x+','+y],roof));
+      else set(x,y,Object.assign({t:'vfloor'},roof));
     }
   };
   // blacksmith (stone, NW): furnace + crafting table inside
@@ -2883,6 +2885,13 @@ function placeStation(type){
   const item={table:'craftTable',furnace:'furnace',bed:'bed',blast:'blastFurnace',ench:'enchantTable',shelf:'bookshelf',torch:'torch',chest:'chest',door:'door',roofWood:'roofWood',roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence',ladder:'ladder'}[type];
   if((S.inv[item]||0)<1){toast('没有'+names[type]+((type==='ench'||type==='shelf')?',去房屋遗迹里找(不能制作)':',先在制作面板里做一个'));return;}
   const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
+  if(type==='roofWood'||type==='roofStone'){
+    const ex=S.st[k];
+    if(ex&&ex.t!=='gone'&&!['wall','stoneWall','door','window','roofWood','roofStone'].includes(ex.t)){
+      ex.roof=type;S.inv[item]--;playAnim('place',.38,item);spawnP(tx+.5,ty+.5,'dust',5);
+      SFX.wall();toast('屋顶盖好了,可以从下面走过');updateHud();save();return;
+    }
+  }
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return;}
   S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:type==='torch'?5:type==='door'||type==='chest'?30:type==='window'?20:type==='fence'||type==='lamp'?15:20};
@@ -3389,7 +3398,7 @@ function analyzeHouseAt(sx,sy){
     cx+=t.x+.5;cy+=t.y+.5;
     const st=stAt(t.x,t.y);
     if(st){
-      if(st.t==='roofWood'||st.t==='roofStone')roof++;
+      if(st.t==='roofWood'||st.t==='roofStone'||st.roof)roof++;
       else if(st.t==='lamp')lamp++;
       else if(st.t==='ench')ench++;
       else if(st.t==='shelf')shelf++;
@@ -6359,40 +6368,47 @@ function drawStation(sx,sy,st,t,HS){
       }
     });
   }else if(st.t==='roofWood'||st.t==='roofStone'||st.t==='rroof'){
+    // pitched roof tile: height follows the row (eaves low, ridge high),
+    // tiles overlap slightly so a full roof reads as one sealed surface
     const stone=st.t==='roofStone',ruin=st.t==='rroof';
-    const ey=baseY-HS*(ruin?1.9:2);
-    const A=[cx,ey-ih],B=[cx+iw,ey],C=[cx,ey+ih],D=[cx-iw,ey],AP=[cx,ey-HS*.95];
+    const rows=Math.max(1,st.roofRows||1),row=Math.max(0,Math.min(rows-1,st.roofRow===undefined?(rows-1)/2:st.roofRow));
+    const mid=(rows-1)/2;
+    const liftAt=rf=>{const tt=rows<=1?1:Math.max(0,1-Math.abs(rf-mid)/(rows/2));return HS*(1.85+.85*tt);};
+    const ow=iw*1.1,oh=ih*1.1;
+    const A=[cx,baseY-oh-liftAt(row-.5)],B=[cx+ow,baseY-liftAt(row)],
+          C=[cx,baseY+oh-liftAt(row+.5)],D=[cx-ow,baseY-liftAt(row)];
     const cols=stone?['#7d8894','#66727e','#8f9aa6','#5b6672']:ruin?['#8a6a4a','#75563a','#97754f','#64482e']:['#b05a3a','#96502f','#c06a42','#84452a'];
-    if(!ruin){
-      seg(D[0],D[1],D[0],baseY,TS*.075,'#6e4725');
-      seg(B[0],B[1],B[0],baseY,TS*.075,'#6e4725');
+    const south=row>=mid;
+    poly([A,B,C],south?cols[3]:cols[2]);
+    poly([A,C,D],south?cols[1]:cols[0]);
+    const lerp2=(p,q,f)=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
+    for(const f of[.33,.66]){ // tile courses
+      let p=lerp2(D,C,f),q=lerp2(A,B,f);seg(p[0],p[1],q[0],q[1],1.6,'rgba(0,0,0,.22)');
+      p=lerp2(A,D,f);q=lerp2(B,C,f);seg(p[0],p[1],q[0],q[1],1.2,'rgba(0,0,0,.14)');
     }
-    poly([A,B,AP],cols[2]);poly([A,D,AP],cols[0]);
+    ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;ctx.beginPath();
+    ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();ctx.stroke();
+    if(row===0)seg(D[0],D[1],A[0],A[1],TS*.07,'rgba(70,45,25,.85)'); // north eave trim
+    if(row===rows-1)seg(D[0],D[1],C[0],C[1],TS*.07,'rgba(70,45,25,.85)'); // south eave trim
+    if(Math.abs(row-mid)<.51){ // ridge cap along the crest
+      const e1=south?[D,A]:[D,C],e2=south?[A,B]:[C,B];
+      seg(e1[0][0],e1[0][1],e1[1][0],e1[1][1],TS*.09,stone?'#aeb8c2':'#d88a5a');
+      seg(e2[0][0],e2[0][1],e2[1][0],e2[1][1],TS*.09,stone?'#aeb8c2':'#d88a5a');
+    }
     if(ruin){
-      poly([D,C,AP],cols[1]);
-      const M=[(C[0]+B[0])/2,(C[1]+B[1])/2];
-      poly([C,M,AP],cols[3]);
-      seg(M[0],M[1],AP[0]-TS*.08,AP[1]+TS*.2,2.5,'rgba(40,26,14,.8)');
-      ell(cx-iw*.35,ey+ih*.3,TS*.16,TS*.07,'rgba(90,150,80,.65)');
-      ell(cx+iw*.2,ey-ih*.35,TS*.13,TS*.06,'rgba(90,150,80,.55)');
+      ell(cx-iw*.35,baseY-liftAt(row)+ih*.3,TS*.16,TS*.07,'rgba(90,150,80,.6)');
       if(st.vine){ctx.strokeStyle='#3f7a4a';ctx.lineWidth=2.5;ctx.beginPath();
-        ctx.moveTo(AP[0],AP[1]);ctx.quadraticCurveTo(cx-iw*.5,ey-HS*.3,D[0]+TS*.06,ey+HS*.55);ctx.stroke();
-        circ(cx-iw*.42,ey-HS*.28,TS*.05,'#52b874');circ(D[0]+TS*.08,ey+HS*.3,TS*.045,'#3f9448');}
-    }else{
-      poly([D,C,AP],cols[1]);poly([C,B,AP],cols[3]);
-      const lerp2=(p,q,f)=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
-      for(const f of[.34,.67]){
-        let p=lerp2(D,AP,f),q=lerp2(C,AP,f);seg(p[0],p[1],q[0],q[1],2,'rgba(0,0,0,.28)');
-        p=lerp2(C,AP,f);q=lerp2(B,AP,f);seg(p[0],p[1],q[0],q[1],2,'rgba(0,0,0,.28)');
-        p=lerp2(A,AP,f);q=lerp2(B,AP,f);seg(p[0],p[1],q[0],q[1],1.6,'rgba(0,0,0,.2)');
-        p=lerp2(A,AP,f);q=lerp2(D,AP,f);seg(p[0],p[1],q[0],q[1],1.6,'rgba(0,0,0,.2)');
-      }
-      circ(AP[0],AP[1],TS*.055,stone?'#aeb8c2':'#d88a5a');
+        ctx.moveTo(A[0],A[1]);ctx.quadraticCurveTo(cx-iw*.5,baseY-liftAt(row)-HS*.2,D[0]+TS*.06,baseY-liftAt(row)+HS*.6);ctx.stroke();
+        circ(cx-iw*.42,baseY-liftAt(row)-HS*.15,TS*.05,'#52b874');}
     }
-    ctx.strokeStyle='rgba(0,0,0,.34)';ctx.lineWidth=1;ctx.beginPath();
-    ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.lineTo(D[0],D[1]);ctx.closePath();
-    ctx.moveTo(D[0],D[1]);ctx.lineTo(AP[0],AP[1]);ctx.lineTo(B[0],B[1]);
-    ctx.moveTo(C[0],C[1]);ctx.lineTo(AP[0],AP[1]);ctx.stroke();
+    if(st.chimney){ // brick chimney + smoke
+      const chY=baseY-liftAt(row)-HS*.15;
+      ctx.save();ctx.translate(cx+iw*.3,chY);ctx.scale(.34,.34);ctx.translate(-(cx+iw*.3),-chY);
+      isoCube(cx+iw*.3,chY,HS*2.6,'#9a5a4a','#6e3f33','#83503f');ctx.restore();
+      poly([[cx+iw*.3-TS*.16,chY-HS*.95],[cx+iw*.3,chY-HS*.95-ih*.55],[cx+iw*.3+TS*.16,chY-HS*.95],[cx+iw*.3,chY-HS*.95+ih*.55]],'#4a2c22');
+      for(let i=0;i<3;i++){const ph=((t*.35+i/3)%1);
+        ell(cx+iw*.3+ph*TS*.35,chY-HS*1.25-ph*TS*.8,TS*(.09+ph*.13),TS*(.06+ph*.08),'rgba(235,240,245,'+(.5*(1-ph))+')');}
+    }
   }else if(st.t==='lamp'){
     const ly=baseY-HS*1.18;
     const g=ctx.createRadialGradient(cx,ly,2,cx,ly,TS*1.25);
@@ -7496,8 +7512,10 @@ function render(t){
   {const cR=Math.ceil(R/16)+1,pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
    for(let cy2=pcy-cR;cy2<=pcy+cR;cy2++)for(let cx2=pcx-cR;cx2<=pcx+cR;cx2++){
      const a=stChunks.get(cx2*65536+cy2);if(!a)continue;
-     for(const st of a)if(Math.abs(st.x-S.px)<=R&&Math.abs(st.y-S.py)<=R)
+     for(const st of a)if(Math.abs(st.x-S.px)<=R&&Math.abs(st.y-S.py)<=R){
        ents.push({k:st.t,d:st.x+st.y+1+flatDepth(st),s:st});
+       if(st.roof&&st.t!==st.roof)ents.push({k:st.roof,d:st.x+st.y+1.9,s:{t:st.roof,x:st.x,y:st.y,roofRow:st.roofRow,roofRows:st.roofRows,chimney:st.chimney}});
+     }
    }}
   const eSum1=Math.floor(uC+(H/2+TS*3.5)/IH);
   for(let sum=sum0;sum<=eSum1;sum++){
@@ -7507,10 +7525,12 @@ function render(t){
     if(o)ents.push({k:'o',d:x+y+1,x,y,o});
  if(!S.st[x+','+y]){
 const vp=villagePiece(x,y);
-if(vp)ents.push({k:vp.t,d:x+y+1+flatDepth(vp),s:vp});
+if(vp){ents.push({k:vp.t,d:x+y+1+flatDepth(vp),s:vp});
+if(vp.roof)ents.push({k:vp.roof,d:x+y+1.9,s:{t:vp.roof,x,y,roofRow:vp.roofRow,roofRows:vp.roofRows,chimney:vp.chimney}});}
 else{
 const rp=ruinPiece(x,y);
-if(rp)ents.push({k:rp.t,d:x+y+1+flatDepth(rp),s:rp});
+if(rp){ents.push({k:rp.t,d:x+y+1+flatDepth(rp),s:rp});
+if(rp.roof)ents.push({k:rp.roof,d:x+y+1.9,s:{t:rp.roof,x,y,roofRow:rp.roofRow,roofRows:rp.roofRows,vine:rp.vine}});}
 else{
 if(dgLoc(x,y)||caveAt(x,y)){const sp=stAt(x,y);
 if(sp&&(sp.dg||sp.t==='cave'))ents.push({k:sp.t,d:x+y+1+(sp.t==='dgTrap'||sp.t==='dgRail'?-.7:0),s:sp});}
@@ -7590,7 +7610,7 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
       else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS));
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
-      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&(playerUnderRoof()||Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<3.2)){
+      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&playerUnderRoof()){
         ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
@@ -11610,16 +11630,16 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
     const wall=kind==='mage'?'stoneWall':'wall',roof=kind==='mage'?'roofStone':'roofWood';
     for(let y=by;y<=by+5;y++)for(let x=bx;x<=bx+6;x++){
       const per=x===bx||x===bx+6||y===by||y===by+5,key=x+','+y;
-      if(x===bx+3&&y===by+5)S.st[key]={t:'door',open:false,hp:30,x,y};
-      else if(per)S.st[key]={t:wall,hp:80,x,y};
-      else if(y===by+1)S.st[key]={t:roof,x,y};
-      else delete S.st[key];
+      const rf={roof,roofRow:y-by,roofRows:6,chimney:x===bx+1&&y===by+1};
+      if(x===bx+3&&y===by+5)S.st[key]=Object.assign({t:'door',open:false,hp:30,x,y},rf);
+      else if(per)S.st[key]=Object.assign({t:wall,hp:80,x,y},rf);
+      else S.st[key]=Object.assign({t:'vfloor',x,y},rf);
     }
-    S.st[(bx+1)+','+(by+2)]={t:'ench',hp:40,x:bx+1,y:by+2};
-    S.st[(bx+5)+','+(by+2)]={t:'shelf',hp:20,x:bx+5,y:by+2};
-    S.st[(bx+1)+','+(by+4)]={t:'bed',hp:20,x:bx+1,y:by+4};
-    S.st[(bx+5)+','+(by+4)]={t:'chest',hp:30,storage:{},x:bx+5,y:by+4};
-    S.st[(bx+2)+','+(by+4)]={t:'table',hp:20,x:bx+2,y:by+4};
+    S.st[(bx+1)+','+(by+2)]={t:'ench',hp:40,x:bx+1,y:by+2,roof,roofRow:2,roofRows:6};
+    S.st[(bx+5)+','+(by+2)]={t:'shelf',hp:20,x:bx+5,y:by+2,roof,roofRow:2,roofRows:6};
+    S.st[(bx+1)+','+(by+4)]={t:'bed',hp:20,x:bx+1,y:by+4,roof,roofRow:4,roofRows:6};
+    S.st[(bx+5)+','+(by+4)]={t:'chest',hp:30,storage:{},x:bx+5,y:by+4,roof,roofRow:4,roofRows:6};
+    S.st[(bx+2)+','+(by+4)]={t:'table',hp:20,x:bx+2,y:by+4,roof,roofRow:4,roofRows:6};
     stIndexDirty=true;houseCache.t=0;
     tp(bx+3.5,by+7.5,kind==='mage'?'魔导士石屋门口':'商人木屋门口');
     setTimeout(()=>{try{const hs=findHouses(true);const h=hs.find(h=>Math.abs(h.cx-(bx+3))<4&&Math.abs(h.cy-(by+2.5))<4)||hs[0];
