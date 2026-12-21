@@ -48,8 +48,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #app.land #crouchBtn{width:50px;height:50px;right:calc(96px + var(--safe-right));bottom:calc(142px + var(--safe-bottom))}
 #app.land #eatBtn{width:50px;height:50px;right:calc(158px + var(--safe-right));bottom:calc(74px + var(--safe-bottom))}
 #app.land #spellBtn{width:50px;height:50px;right:calc(158px + var(--safe-right));bottom:calc(134px + var(--safe-bottom))}
-#app.land #flyBtn{width:50px;height:50px;right:calc(24px + var(--safe-right))!important;bottom:calc(230px + var(--safe-bottom))!important}
-#app.land #flyUpBtn,#app.land #flyDnBtn{width:50px;height:50px;bottom:calc(220px + var(--safe-bottom))!important}
+#app.land #flyBtn{width:50px;height:50px;right:calc(24px + var(--safe-right))!important;bottom:calc(244px + var(--safe-bottom))!important}
+#app.land #flyUpBtn,#app.land #flyDnBtn{width:50px;height:50px;bottom:calc(244px + var(--safe-bottom))!important}
 #app.land #flyUpBtn{right:calc(86px + var(--safe-right))!important}
 #app.land #flyDnBtn{right:calc(148px + var(--safe-right))!important}
 #app.land #mountBtn{right:calc(220px + var(--safe-right))!important;bottom:calc(74px + var(--safe-bottom))!important;width:48px;height:48px}
@@ -317,6 +317,75 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #mpChat{background:rgba(255,255,255,.6);border-radius:8px;padding:6px;min-height:44px;max-height:110px;overflow:auto;font-size:13px;margin:6px 0}
 #mpStatus{font-size:13px;line-height:1.5}
 #stats{transform:scale(.92);transform-origin:top left;opacity:.94}#toast{max-width:70vw;font-size:13px;padding:6px 12px}
+
+/* ===== 左上角 HUD 极简(全端):只留紧凑状态细条 + 一行天数/时间/坐标,
+资源芯片/工具/武器/职业/耐久/地点行全部取消(背包/属性页里都有) ===== */
+#inv,#toolsLine,#houseLine,#wxChip{display:none!important}
+#stats{left:calc(6px + var(--safe-left));top:calc(6px + var(--safe-top));
+width:158px;padding:5px 7px 4px;gap:3px;transform:none;opacity:.92;
+background:rgba(8,16,12,.34);border:1px solid rgba(255,255,255,.10);
+border-radius:9px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.55);
+transition:opacity.35s}
+#stats.bar{grid-template-columns:1.9em 1fr 3.1em;gap:5px;font-size:10px;line-height:1.15;color:#d7e4d2}
+#stats.bar i{height:4px;border-radius:2px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+#stats.bar b{border-radius:2px}
+#stats.bar em{white-space:nowrap;font-size:10px}
+#clock{font-size:10.5px;line-height:1.25;color:#e6efe0;white-space:nowrap;overflow:hidden}
+#clock strong{font-size:11px}
+/* 低血量醒目:血条变亮红闪烁,面板描边红光,淡出时也不隐藏 */
+#stats.lowhp{opacity:1!important;border-color:rgba(255,90,80,.75);box-shadow:0 0 10px rgba(255,60,50,.45)}
+#stats.lowhp #hpBar{background:#ff3b30;animation:lowHpPulse.7s ease-in-out infinite alternate}
+#stats.lowhp #hpNum{color:#ffb3ab;font-weight:800}
+@keyframes lowHpPulse{from{filter:brightness(.75)}to{filter:brightness(1.45)}}
+/* 移动/战斗时进一步淡出(血量仍可见),停下恢复 */
+#stats.dim{opacity:.48}
+/* 天气变化 toast:小、靠上、不挡中心 */
+#toast{top:calc(64px + var(--safe-top));font-size:11.5px;padding:4px 11px;
+background:rgba(8,16,12,.62);border:1px solid rgba(255,255,255,.18);white-space:nowrap}
+/* ===== 手机按键重排(竖屏):缩小、拉开、分区,互不重叠 =====
+右下弧形:攻击大键 / 跳 / 蹲 / 方块 / 吃 / 技能;左下技能栏独立成行,
+快捷槽在其上方;底部四按钮留间隙;左手摇杆区(左中)不侵占 */
+@media (pointer:coarse){
+#app:not(.land) #bottomBar{bottom:calc(8px + var(--safe-bottom));gap:6px}
+#app:not(.land) #bottomBar button{padding:9px 13px;font-size:13px}
+#app:not(.land) #skillBar{left:8px;bottom:calc(66px + var(--safe-bottom));gap:4px}
+#app:not(.land) #skillBar button{width:38px;height:38px;font-size:15px;border-radius:11px;opacity:.92}
+#app:not(.land) #skillBar button.grp{width:30px}
+#app:not(.land) #quickBar{left:8px;right:auto;bottom:calc(112px + var(--safe-bottom));gap:6px;max-width:calc(100vw - 208px)}
+#app:not(.land) #qbCur{width:50px;height:50px;font-size:25px;border-radius:14px}
+#app:not(.land).qbItem{width:44px;height:44px;font-size:21px;border-radius:12px}
+#app:not(.land) #actBtn{width:76px;height:76px;right:calc(12px + var(--safe-right));bottom:calc(68px + var(--safe-bottom));font-size:15px;opacity:.94}
+#app:not(.land) #jumpBtn{width:56px;height:56px;right:calc(98px + var(--safe-right));bottom:calc(66px + var(--safe-bottom));font-size:14px;opacity:.92}
+#app:not(.land) #crouchBtn{width:48px;height:48px;right:calc(100px + var(--safe-right));bottom:calc(132px + var(--safe-bottom));font-size:12.5px;opacity:.92}
+#app:not(.land) #blkBtn{width:58px;height:58px;right:calc(16px + var(--safe-right));bottom:calc(154px + var(--safe-bottom));font-size:13px;opacity:.92}
+#app:not(.land) #eatBtn{width:48px;height:48px;right:calc(88px + var(--safe-right));bottom:calc(190px + var(--safe-bottom));font-size:12.5px;opacity:.92}
+#app:not(.land) #spellBtn{width:52px;height:52px;right:calc(146px + var(--safe-right));bottom:calc(190px + var(--safe-bottom));font-size:12.5px;opacity:.92}
+#app:not(.land) #flyBtn{right:calc(18px + var(--safe-right))!important;bottom:calc(252px + var(--safe-bottom))!important;width:50px!important;height:50px!important;font-size:13px!important;opacity:.92}
+#app:not(.land) #flyUpBtn,#app:not(.land) #flyDnBtn{bottom:calc(252px + var(--safe-bottom))!important;width:50px!important;height:50px!important;font-size:13px!important;opacity:.92}
+#app:not(.land) #flyUpBtn{right:calc(78px + var(--safe-right))!important}
+#app:not(.land) #flyDnBtn{right:calc(138px + var(--safe-right))!important}
+#app:not(.land) #mountBtn{right:calc(18px + var(--safe-right))!important;bottom:calc(312px + var(--safe-bottom))!important;width:48px!important;height:48px!important;opacity:.92}
+#stats{width:150px}
+}
+/* 横屏:HUD 同样极简,按键弧形拉开 */
+#app.land #stats{left:calc(6px + env(safe-area-inset-left,0px));top:6px;width:150px;
+padding:5px 7px 4px;gap:3px;opacity:.92;background:rgba(8,16,12,.34);
+border:1px solid rgba(255,255,255,.10)}
+#app.land #clock{font-size:10.5px;line-height:1.25}
+#app.land #toast{top:52px}
+#app.land #actBtn{width:72px;height:72px;right:calc(14px + var(--safe-right));bottom:calc(66px + var(--safe-bottom));font-size:15px;opacity:.94}
+#app.land #jumpBtn{width:54px;height:54px;right:calc(96px + var(--safe-right));bottom:calc(64px + var(--safe-bottom));opacity:.92}
+#app.land #crouchBtn{width:48px;height:48px;right:calc(98px + var(--safe-right));bottom:calc(128px + var(--safe-bottom));opacity:.92}
+#app.land #blkBtn{width:56px;height:56px;right:calc(18px + var(--safe-right));bottom:calc(148px + var(--safe-bottom));opacity:.92}
+#app.land #eatBtn{width:48px;height:48px;right:calc(86px + var(--safe-right));bottom:calc(186px + var(--safe-bottom));opacity:.92}
+#app.land #spellBtn{width:50px;height:50px;right:calc(144px + var(--safe-right));bottom:calc(186px + var(--safe-bottom));opacity:.92}
+#app.land #skillBar{left:10px;bottom:calc(64px + var(--safe-bottom));gap:4px}
+#app.land #skillBar button{width:40px;height:40px;font-size:16px;opacity:.92}
+#app.land #quickBar{left:10px;right:auto;bottom:calc(112px + var(--safe-bottom));max-width:calc(100% - 300px)}
+#app.land #bottomBar{bottom:calc(8px + var(--safe-bottom))}
+#app.land #bottomBar button{padding:9px 16px;font-size:13.5px}
+
 </style>
 
 <div id="app">
@@ -459,7 +528,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。出生点周围半径12格是安全区:草地平坦、刷怪大幅减少、没被你打过的怪物不会追进安全区;死亡后有床优先床边,没有床就在出生区附近随机重生,不再全图乱跳。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!【角度感应】手机版设置里可开启「📱 角度感应」:检测手机角度自动旋转屏幕,系统锁竖屏时横持手机也能横屏游玩,摇杆与点按方向自动适配。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。出生点周围半径12格是安全区:草地平坦、刷怪大幅减少、没被你打过的怪物不会追进安全区;死亡后有床优先床边,没有床就在出生区附近随机重生,不再全图乱跳。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!【角度感应】手机版设置里可开启「📱 角度感应」:检测手机角度自动旋转屏幕,系统锁竖屏时横持手机也能横屏游玩,摇杆与点按方向自动适配。左上角只保留紧凑状态细条和一行天数/时间/坐标,不挡视野;手机按键重新分区排布,互不重叠。</p>
       <div class="setRow" id="setRow">
         <button id="sLangZh" type="button">中文</button><button id="sLangEn" type="button">English</button>
         <button id="sCut" type="button"></button><button id="sVib" type="button"></button>
@@ -1807,9 +1876,9 @@ function dayInfo(){
 
 /* ---------- ui ---------- */
 let toastTimer=0;
-function toast(msg){
+function toast(msg,ms){
   const t=$('toast');t.textContent=trText(msg);t.classList.add('show');
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),ms||2200);
 }
 function floatText(x,y,txt,col){floats.push({x,y,txt:trText(txt),col:col||'#fff',t:1.1,max:1.1});}
 /* ---------- action animation + drop pickup fx ----------
@@ -1871,7 +1940,10 @@ function updateHud(){applyClassUI();
 ensureMage();const manaMaxV=maxMana(),mn=Math.max(0,Math.round(S.mana||0));
 const mb=$('manaBar');if(mb){mb.style.width=Math.min(100,mn/manaMaxV*100)+'%';hudSet('manaNum','textContent',mn+'/'+manaMaxV);}
   const di=dayInfo(),hrs=di.phase*24,hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  hudSet('clock','innerHTML',app.classList.contains('land')?('第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y):('第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(di.dark>.45?' · 夜晚':'')+' · '+(planeLocal().label||biomeNameAt(S.px,S.py))+((S.buffSpeed>0)?' 💨速度':'')+((S.buffNight>0)?' 🌙夜视':'')+((S.curseT>0)?' ☠️诅咒':'')+((S.swiftT>0)?' 💨疾风':'')+((S.shieldHp>0)?' 🫧护盾'+Math.round(S.shieldHp):'')+'<br>坐标 '+planeLocal().x+', '+planeLocal().y));
+  hudSet('clock','innerHTML','第 <strong>'+di.day+'</strong> 天 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' · '+planeLocal().x+', '+planeLocal().y);
+  try{const stEl=$('stats');if(stEl){    stEl.classList.toggle('lowhp',hp>0&&hp<=maxHp()*.3);
+    const moving=(typeof joy!=='undefined'&&Math.hypot(joy.x,joy.y)>.25)||K.KeyW||K.KeyA||K.KeyS||K.KeyD||K.ArrowUp||K.ArrowDown||K.ArrowLeft||K.ArrowRight;
+    stEl.classList.toggle('dim',!!(moving||combatState));}}catch(e){}
   hudSet('inv','innerHTML',INV_NAMES.filter(([k],i)=>i<5||S.inv[k]>0).slice(0,9).map(([k,n])=>'<span>'+n+' '+S.inv[k]+'</span>').join(''));
   hudSet('toolsLine','textContent','工具 斧:'+(TOOL_TIERS[S.tools.axe]||'无尽')+' · 镐:'+(TOOL_TIERS[S.tools.pick]||'无尽')+' · 剑:'+(TOOL_TIERS[S.tools.sword]||'无尽')+'\n武器 '+weaponName()+(S.ench&&S.ench.weapon?' ✨'+enchName(S.ench.weapon):'')+' · 铠甲 '+(ARMOR_TIERS[S.armor||0]||'无')+(S.ench&&S.ench.armor?' ✨'+enchName(S.ench.armor):'')+' (Z切换)'+(S.onBoat&&S.boat?'\n'+(S.boat.type==='steel'?'🚢 钢铁船':'🛶 木船')+' 船速 '+Math.hypot(S.boat.vx||0,S.boat.vy||0).toFixed(1)+(S.boat.type==='steel'?' · T船舱':'')+' · G下船':'')+'\n'+classHudText()+(S.robe&&ROBE_DEFS[S.robe]?' · 👘'+ROBE_DEFS[S.robe].name:'')+'\n🔧 耐久 剑'+Math.round((typeof durPct==='function'?durPct('sword'):1)*100)+'% 斧'+Math.round((typeof durPct==='function'?durPct('axe'):1)*100)+'% 镐'+Math.round((typeof durPct==='function'?durPct('pick'):1)*100)+'%'+(S.armor?' 甲'+Math.round((typeof durPct==='function'?durPct('armor'):1)*100)+'%':'')+((S.cls==='archer'||S.cls==='tri')?'\n🏹 箭矢 '+(S.inv.arrow||0)+' · 🔫 子弹 '+(S.inv.bullet||0):'')+((S.cls==='mage'||S.cls==='tri')&&learnedSpells().length?'\n🔮 法术 '+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].icon+SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]].name+' 耗魔'+spellCost(SPELL_DEFS[S.selSpell&&S.spells[S.selSpell]?S.selSpell:learnedSpells()[0]])+' (Y释放 U切换)':''));
   hudSet('houseLine','textContent',houseHudText());
@@ -9409,7 +9481,7 @@ wxPrev=wxKind;wxKind=kind;wxBlend=0;
 wxUntil=S.time+75+Math.random()*80;
 S.wx={kind,until:wxUntil};
 if(announce&&running){const d=WX[kind];
-toast(d.icon+' '+L('天气变化:'+d.zh,'Weather: '+d.en)+' · '+L(SEASONS[seasonIdx()][0],SEASONS[seasonIdx()][1]));
+toast(d.icon+' '+L(d.zh,'Weather: '+d.en)+' · '+L(SEASONS[seasonIdx()][0],SEASONS[seasonIdx()][1]),1300);
 sfx2.weather(kind);}
 updateWxChip();}
 function ensureWeather(){
@@ -9854,7 +9926,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['混 沌 位 格 版 · 角 度 感 应','CHAOS RANK · GYRO EDITION'];
+const CHAR_VER=['混 沌 位 格 版 · 极 简 界 面','CHAOS RANK · MINIMAL HUD'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
