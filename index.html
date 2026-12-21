@@ -4579,7 +4579,7 @@ function musicStep(t){
   if(k===0){
     seq.night=dayInfo().dark>.5;seq.plane=planeAt();
     seq.bar=(seq.bar+1)%4;
-    const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84,bossNightmare:112,bossMine:72,bossVirtue:96,bossPower:104,bossDominion:112,bossThroneLeft:100,bossThroneRight:100,bossSeraph:116,bossGuardCaptain:98,bossJudge:76,bossYama:84}[AU.bossKind]||92;
+    const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84,bossNightmare:112,bossMine:72,bossVirtue:96,bossPower:104,bossDominion:112,bossThroneLeft:100,bossThroneRight:100,bossSeraph:116,bossGuardCaptain:98,bossJudge:76,bossYama:84,bossMengpo:70,bossKing1:74,bossKing2:76,bossKing3:78,bossKing4:80,bossKing6:86,bossKing7:88,bossKing8:90,bossKing9:92,bossKing10:96}[AU.bossKind]||92;
     seq.dur=60/(AU.boss?bossTempo:seq.plane==='heaven'?54:seq.plane==='nether'?44:seq.plane==='dungeon'?40:seq.night?50:66)/2;
     const bossChords={
       boss:[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]],
@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['天 界 庭 版','HEAVEN COURT EDITION'];
+const CHAR_VER=['有 限 位 面 版','FINITE REALMS EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -12192,7 +12192,7 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
       ['❄️ 极寒巫妖',()=>bossTp('bossFrost')],['☠️ 厄兆法皇',()=>bossTp('bossOmen')],
       ['🌑 神之内魇',()=>bossTp('bossNightmare')],
       ['🕊️ 守卫长·加百列',()=>bossTp('bossGuardCaptain')],['☀️ 炽天使长·米迦勒',()=>bossTp('bossSeraph')],
-      ['⚖️ 判官·崔珏',()=>bossTp('bossJudge')],['💀 冥王·阎罗',()=>bossTp('bossYama')],
+      ['⚖️ 判官·崔珏',()=>bossTp('bossJudge')],['💀 冥王·阎罗',()=>bossTp('bossYama')],['🏯 第一殿·秦广王',()=>bossTp('bossKing1')],['☸️ 第十殿·转轮王',()=>bossTp('bossKing10')],['🍵 孟婆',()=>bossTp('bossMengpo')],
       ['🪽 能天使',()=>bossTp('bossVirtue')],['⚔️ 力天使',()=>bossTp('bossPower')],['👑 主天使',()=>bossTp('bossDominion')],
       ['🛞 座天使',()=>bossTp('bossThroneLeft')],['🦁 智天使',()=>bossTp('bossThroneRight')],
       ['⛏️ 地下城1层',()=>{closePanel();dgEnter(1,S.px,S.py);}],
@@ -12742,7 +12742,7 @@ hurtPlayer=function(n,quiet){
 };
 /* ---- realm boss drawing ---- */
 function drawRealmBoss(sx,sy,e,t){
-  const holy=e.kind!=='bossJudge'&&e.kind!=='bossYama';
+  const holy=e.kind!=='bossJudge'&&e.kind!=='bossYama'&&e.kind!=='bossMengpo'&&!e.kind.startsWith('bossKing');
   const big=['bossSeraph','bossYama','bossDominion','bossThroneLeft','bossThroneRight'].includes(e.kind);
   const bob=Math.sin(t*2.6+e.ph)*TS*.06,sc=big?1.35:1.12;
   ell(sx,sy+TS*.32,TS*.55*sc,TS*.2*sc,'rgba(0,0,0,.28)');
@@ -13266,6 +13266,355 @@ update=function(dt){
 };
 window.__wilds.god={ensureGod,angelRank,grantAngelRank,openGodTalk};
 Object.assign(window.__wilds,{damageMonster});
+
+/* ================= 冥界十殿 / 孟婆 / 阴差鬼卒 / 十八层恶鬼 ================= */
+const YAMA_KINGS=[
+ ['bossKing1','秦广王','👑'],['bossKing2','楚江王','🌊'],['bossKing3','宋帝王','🏯'],
+ ['bossKing4','仵官王','⚖️'],['bossYama','阎罗王','💀'],['bossKing6','卞城王','🔥'],
+ ['bossKing7','泰山王','⛰️'],['bossKing8','都市王','🌆'],['bossKing9','平等王','♎'],
+ ['bossKing10','转轮王','☸️']];
+const HELL_LAYERS=['拔舌狱','剪刀狱','铁树狱','孽镜狱','蒸笼狱','铜柱狱','刀山狱','冰山狱','油锅狱','牛坑狱','石压狱','舂臼狱','血池狱','枉死狱','磔刑狱','火山狱','石磨狱','刀锯狱'];
+YAMA_KINGS.forEach(([kind,name,icon],i)=>{
+  REALM_BOSS_HOME[kind]={realm:'nether',cx:-63+i*14,cy:-46};
+  if(kind!=='bossYama'){
+    BOSS_DEFS[kind]={name:'第'+'一二三四五六七八九十'[i]+'殿·'+name,icon,
+      hp:460+i*55,dmg:Math.round(27+i*1.3),speed:1.28+i*.015,particle:'poison',biomes:[12],
+      bar:'linear-gradient(90deg,#1c1030,#5a2d8a,#c8a8ff)',
+      drops:[['netherCore',1+Math.floor(i/3)],['soulShard',3+i],['soulCrystal',4+i],
+        [i%2?'bk_soulDrain':'bk_yamaCurse',1],[i%2?'enchGrave3':'enchSoulDevour3',1],['potionMana',2]],
+      dropText:'💀亡魂核心×'+(1+Math.floor(i/3))+' 👻亡魂碎片 🔮冥界魂晶',
+      warn:'⚠️ 冥殿钟鸣——'+name+'升堂!'};
+  }else{
+    BOSS_DEFS.bossYama.name='第五殿·阎罗王';
+  }
+  BOSS_INTRO[kind]={elem:'💀 幽冥 · 第'+'一二三四五六七八九十'[i]+'殿',
+    sky:'linear-gradient(180deg,rgba(15,8,35,.95),rgba(45,20,80,.65) 55%,rgba(0,0,0,.35))',
+    sub:'殿门洞开,冥灯成列——<br>'+name+'端坐殿上,俯视闯入者。'};
+  ARENA[kind]={zh:'🏯 第'+'一二三四五六七八九十'[i]+'殿·'+name,c:'150,90,255'};
+  bossCds[kind]=0;QUEST_REWARD[kind]={gold:40+i*6,magic:4};
+});
+REALM_BOSS_HOME.bossMengpo={realm:'nether',cx:16,cy:38};
+BOSS_DEFS.bossMengpo={name:'孟婆',icon:'🍵',hp:560,dmg:26,speed:1.25,particle:'poison',biomes:[12],
+  bar:'linear-gradient(90deg,#2d4a3a,#5aa87a,#c8ffd8)',
+  drops:[['netherCore',2],['soulShard',5],['soulCrystal',6],['bk_soulDrain',1],['enchSoulDevour3',1],['potionMana',3]],
+  dropText:'💀亡魂核心×2 👻×5 🔮×6 🍵孟婆汤的余香',
+  warn:'⚠️ 忘川水沸——孟婆端起了汤碗!'};
+BOSS_INTRO.bossMengpo={elem:'🍵 幽冥 · 忘川渡口',
+  sky:'linear-gradient(180deg,rgba(10,30,25,.94),rgba(30,70,55,.6) 55%,rgba(0,0,0,.35))',
+  sub:'奈何桥头,汤香袅袅——<br>孟婆笑吟吟地递来一碗汤。'};
+ARENA.bossMengpo={zh:'🍵 忘川渡口·孟婆亭',c:'120,220,170'};
+bossCds.bossMengpo=0;QUEST_REWARD.bossMengpo={gold:60,magic:5};
+function yamaStage(){
+  let st=0;
+  YAMA_KINGS.forEach(([k],i)=>{if(S.bossDown&&S.bossDown[k])st=Math.max(st,i+1);});
+  return st;
+}
+/* only current殿 king auto-spawns */
+const _ensureRealmBossesN=ensureRealmBosses;
+ensureRealmBosses=function(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(here!=='nether')return _ensureRealmBossesN();
+  if(S.dead>0)return;
+  const cur=YAMA_KINGS[Math.min(9,yamaStage())][0];
+  for(const k in REALM_BOSS_HOME){
+    if(REALM_BOSS_HOME[k].realm!=='nether')continue;
+    if(YAMA_KINGS.some(([kk])=>kk===k)&&k!==cur&&yamaStage()<10)continue;
+    if(slimes.some(e=>e.kind===k))continue;
+    const home=bossHome(k);
+    if(Math.hypot(home.x-S.px,home.y-S.py)>72)continue;
+    const down=S.bossDown&&S.bossDown[k];
+    if(down&&S.time<down+300)continue;
+    spawnBoss(k);
+  }
+};
+/* ---- 阴差/鬼卒/十八层恶鬼 ---- */
+const NETHER_MOBS={
+  yinchai:{name:'阴差',hp:110,dmg:16,icon:'⛓️',col:'#3a4a6e',drop:[['soulShard',1],['soulCrystal',1]]},
+  guizu:{name:'鬼卒',hp:150,dmg:20,icon:'👹',col:'#5e3a4a',drop:[['soulShard',2],['soulCrystal',1]]},
+  hellGhost:{name:'恶鬼',hp:210,dmg:24,icon:'👺',col:'#6e2d3a',drop:[['soulShard',2],['soulCrystal',2]]}
+};
+function hellLayerAt(x,y){
+  const R=REALM.nether,cx=x-(R.x+64),cy=y-(R.y+64);
+  const gx=Math.max(0,Math.min(5,Math.floor((cx+90)/30)));
+  const gy=Math.max(0,Math.min(2,Math.floor((cy+90)/60)));
+  return (gy*6+gx)%18;
+}
+function convertNetherGuards(){
+  for(const e of slimes){
+    if(e.mythRealm!=='nether'||e.netherTier)continue;
+    if(!['skeleton','ghost','zombie'].includes(e.kind))continue;
+    const roll=Math.random();
+    const kind=roll<.45?'yinchai':roll<.8?'guizu':'hellGhost';
+    const d=NETHER_MOBS[kind];
+    e.kind=kind;e.netherTier=kind;e.hp=d.hp;e.maxHp=d.hp;e.weak='holy';
+    e.hellLayer=hellLayerAt(e.x,e.y);
+    e.mythName=kind==='hellGhost'?HELL_LAYERS[e.hellLayer]+'恶鬼':d.name;
+    e.cd=1+Math.random();
+  }
+}
+const _killMonsterN=killMonster;
+killMonster=function(e){
+  const kind=e&&e.kind,layer=e&&e.hellLayer;
+  const r=_killMonsterN(e);
+  if(NETHER_MOBS[kind]){
+    for(const[k,n]of NETHER_MOBS[kind].drop)S.inv[k]=(S.inv[k]||0)+n;
+    if(kind==='hellGhost'&&Math.random()<.06){S.inv.netherCore=(S.inv.netherCore||0)+1;
+      floatText(e.x,e.y-1.2,'💀 亡魂核心!','#c8a8ff');}
+    floatText(e.x,e.y-.8,NETHER_MOBS[kind].icon+' '+(kind==='hellGhost'?HELL_LAYERS[layer||0]+'恶鬼':NETHER_MOBS[kind].name),'#c8a8ff');
+    updateHud();save();
+  }
+  if(YAMA_KINGS.some(([k])=>k===kind)){
+    const st=yamaStage();
+    toast(st>=10?'☸️ 十殿阎王已全部击败!冥界秩序重归平静'
+      :'🏯 十殿推进 '+st+'/10 · 下一殿:'+YAMA_KINGS[st][1]);
+    save();
+  }
+  return r;
+};
+function drawNetherMob(sx,sy,e,t){
+  const d=NETHER_MOBS[e.kind],sc=e.kind==='hellGhost'?1.12:e.kind==='guizu'?1:.9;
+  const bob=Math.sin(t*3.4+e.ph)*TS*.05;
+  const cols=['#8a4a5e','#5e7a8a','#4a6e4a','#7a6e3a','#5e3a7a','#8a5a2d'];
+  const col=e.kind==='hellGhost'?cols[(e.hellLayer||0)%6]:d.col;
+  ell(sx,sy+TS*.3,TS*.42*sc,TS*.16*sc,'rgba(0,0,0,.3)');
+  poly([[sx-TS*.27*sc,sy+TS*.27*sc+bob],[sx-TS*.16*sc,sy-TS*.5*sc+bob],
+        [sx+TS*.16*sc,sy-TS*.5*sc+bob],[sx+TS*.27*sc,sy+TS*.27*sc+bob]],col);
+  circ(sx,sy-TS*.66*sc+bob,TS*.2*sc,e.kind==='yinchai'?'#c8d4e8':'#d8b8a8');
+  if(e.kind==='yinchai'){ /* tall hat + chain */
+    poly([[sx-TS*.13*sc,sy-TS*.8*sc+bob],[sx-TS*.1*sc,sy-TS*1.25*sc+bob],
+          [sx+TS*.1*sc,sy-TS*1.25*sc+bob],[sx+TS*.13*sc,sy-TS*.8*sc+bob]],'#22283e');
+    ctx.strokeStyle='rgba(200,210,230,.85)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(sx+TS*.2*sc,sy-TS*.3*sc+bob);
+    ctx.quadraticCurveTo(sx+TS*.55*sc,sy-TS*.05*sc+bob,sx+TS*.42*sc,sy+TS*.22*sc+bob);ctx.stroke();
+  }else{ /* horns */
+    for(const sd of[-1,1]){
+      ctx.fillStyle='#e8dcc8';ctx.beginPath();
+      ctx.moveTo(sx+sd*TS*.14*sc,sy-TS*.8*sc+bob);
+      ctx.lineTo(sx+sd*TS*.3*sc,sy-TS*1.05*sc+bob);
+      ctx.lineTo(sx+sd*TS*.05*sc,sy-TS*.72*sc+bob);ctx.fill();}
+    const wx=sx+TS*.4*sc,wy=sy-TS*.25*sc+bob;
+    seg(wx,wy+TS*.3*sc,wx+TS*.12*sc,wy-TS*.45*sc,TS*.06*sc,'#8a8a96');
+  }
+  circ(sx-TS*.07*sc,sy-TS*.68*sc+bob,TS*.032*sc,'#ff5a5a');
+  circ(sx+TS*.07*sc,sy-TS*.68*sc+bob,TS*.032*sc,'#ff5a5a');
+  ctx.font='700 '+Math.round(TS*.3)+'px serif';ctx.textAlign='center';
+  ctx.fillStyle='#e8dcff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=4;
+  ctx.fillText(d.icon+' '+(e.mythName||d.name),sx,sy-TS*1.15*sc+bob);ctx.shadowBlur=0;
+}
+const _drawSlimeN=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  if(e&&NETHER_MOBS[e.kind])return drawNetherMob(sx,sy,e,t);
+  return _drawSlimeN(sx,sy,e,t);
+};
+/* ---- 孟婆遗忘封印 + 判官生死簿 ---- */
+function sealed(){return !!(S.myth&&S.myth.sealUntil&&S.time<S.myth.sealUntil);}
+const _castSpellN=castSpell;
+castSpell=function(){if(sealed()){toast('🍵 孟婆汤发作:法术被遗忘了!');return;}return _castSpellN();};
+const _useSkillN=useSkill;
+useSkill=function(i){if(sealed()){toast('🍵 孟婆汤发作:技能被遗忘了!');return;}return _useSkillN(i);};
+const _usePotionN=usePotion;
+usePotion=function(k){if(sealed()){toast('🍵 孟婆汤发作:道具被封印了!');return;}return _usePotionN(k);};
+function judgeDebuff(){const d=S.myth&&S.myth.judgeDebuff;
+  return d&&S.time<d.until?d.type:null;}
+const _damageMonsterN=damageMonster;
+damageMonster=function(e,dmg){
+  if(judgeDebuff()==='atk')dmg=Math.max(1,Math.round(dmg*.7));
+  return _damageMonsterN(e,dmg);
+};
+const _hurtPlayerN=hurtPlayer;
+hurtPlayer=function(n,quiet){
+  if(judgeDebuff()==='def')n=Math.round(n*1.3);
+  return _hurtPlayerN(n,quiet);
+};
+let netherT=0;
+const _updateN=update;
+update=function(dt){
+  _updateN(dt);
+  try{
+    convertNetherGuards();
+    netherT+=dt;
+    if(netherT<.4)return;netherT=0;
+    for(const e of slimes){
+      /* 恶鬼分层技能:0远程幽冥弹 1突进 2毒雾 */
+      if(e.kind==='hellGhost'&&e.aggro&&e.hp>0){
+        const d=Math.hypot(S.px-e.x,S.py-e.y),mode=(e.hellLayer||0)%3;
+        e._hellCd=(e._hellCd||0)-.4;
+        if(e._hellCd<=0){
+          if(mode===0&&d>3&&d<11){e._hellCd=3;
+            bossShoot(e,Math.atan2(S.py-e.y,S.px-e.x),9,'bossFire',16,1.5);}
+          else if(mode===1&&d>2.5&&d<7){e._hellCd=3.4;
+            e.x+=(S.px-e.x)/d*1.8;e.y+=(S.py-e.y)/d*1.8;spawnP(e.x,e.y,'poison',8);}
+          else if(mode===2&&d<3.2){e._hellCd=3.8;
+            S.poisonT=Math.max(S.poisonT||0,3);spawnP(S.px,S.py,'poison',10);
+            floatText(S.px,S.py-1,'☠️ '+HELL_LAYERS[e.hellLayer||0]+'毒雾','#a8e88a');}
+        }
+      }
+      if(e.kind==='yinchai'&&e.aggro&&e.hp>0){
+        const d=Math.hypot(S.px-e.x,S.py-e.y);
+        e._chainCd=(e._chainCd||0)-.4;
+        if(e._chainCd<=0&&d>2&&d<5){e._chainCd=4;S.slowT=Math.max(S.slowT||0,1.6);
+          floatText(S.px,S.py-1,'⛓️ 阴差锁链!','#c8d4e8');}
+      }
+      /* 孟婆:周期遗忘封印 */
+      if(e.kind==='bossMengpo'&&e.engaged&&e.hp>0){
+        e._soupCd=(e._soupCd===undefined?6:e._soupCd)-.4;
+        if(e._soupCd<=0){e._soupCd=11;
+          if(!S.myth)S.myth={};
+          S.myth.sealUntil=S.time+6;
+          toast('🍵 孟婆汤!技能/法术/道具被遗忘封印 6 秒');
+          floatText(S.px,S.py-1.3,'🍵 遗忘!','#a8e8c8');spawnP(S.px,S.py,'poison',16);}
+      }
+      /* 判官:生死簿改属性 */
+      if(e.kind==='bossJudge'&&e.engaged&&e.hp>0){
+        e._bookCd=(e._bookCd===undefined?5:e._bookCd)-.4;
+        if(e._bookCd<=0){e._bookCd=11;
+          if(!S.myth)S.myth={};
+          const type=['atk','def','spd'][Math.floor(Math.random()*3)];
+          S.myth.judgeDebuff={type,until:S.time+8};
+          if(type==='spd')S.slowT=Math.max(S.slowT||0,8);
+          toast('⚖️ 生死簿改命:'+(type==='atk'?'攻击 -30%':type==='def'?'防御 -30%(受伤+30%)':'移速大减')+' 8 秒');
+          floatText(S.px,S.py-1.3,'⚖️ 改命!','#c8a8ff');spawnP(S.px,S.py,'star',14);}
+      }
+    }
+  }catch(e){window.__netherErr=String(e&&e.stack||e);}
+};
+/* big map: 十殿进度 */
+const _drawBigMapN=drawBigMap;
+drawBigMap=function(){
+  _drawBigMapN();
+  try{
+    if(realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
+    const info=$('bigMapInfo');
+    if(info)info.textContent='🏯 十殿阎王 '+yamaStage()+'/10'
+      +(yamaStage()<10?' · 下一殿:'+YAMA_KINGS[yamaStage()][1]:' · 十殿已通关')
+      +' · 🍵 孟婆在忘川渡口 · ⚖️ 判官在审判庭';
+  }catch(e){}
+};
+window.__wilds.nether2={YAMA_KINGS,HELL_LAYERS,yamaStage,NETHER_MOBS,hellLayerAt,sealed,judgeDebuff};
+Object.assign(window.__wilds,{damageMonster,castSpell,useSkill});
+
+/* ================= 有限位面:浮岛/冥府边界 + 虚空坠落 + 十殿台阶 ================= */
+const REALM_BOUNDS={
+  heaven:{rx:76,ry:64,cy:-8,label:'☁️ 浮岛边缘 · 外面是虚空'},
+  nether:{rx:92,ry:70,cy:-4,label:'💀 冥府边界 · 外面是虚空'}
+};
+function realmLocal(r,x,y){const R=REALM[r];return[x-(R.x+64),y-(R.y+64)];}
+function voidFactor(r,x,y){
+  const b=REALM_BOUNDS[r];if(!b)return 0;
+  const[cx,cy]=realmLocal(r,x,y);
+  return Math.hypot(cx/b.rx,(cy-b.cy)/b.ry);
+}
+const _getBFin=getB,_getHFin=getH;
+getB=function(x,y){
+  const r=realmAt(x,y);
+  if(r&&voidFactor(r,x,y)>1)return r==='heaven'?1:9; /* void sea / dark void */
+  return _getBFin(x,y);
+};
+getH=function(x,y){
+  const r=realmAt(x,y);
+  if(!r)return _getHFin(x,y);
+  if(voidFactor(r,x,y)>1)return 0;
+  if(r==='nether'){
+    const[cx,cy]=realmLocal(r,x,y);
+    /* 十殿台阶:逐殿升高,殿前阶梯渐进 */
+    if(cy<=-38&&Math.abs(cx)<=72){
+      const band=Math.max(0,Math.min(9,Math.floor((cx+70)/14)));
+      const hallH=band<3?1:band<6?2:3;
+      if(cy<=-44)return hallH;
+      return Math.max(1,hallH-1); /* approach steps */
+    }
+  }
+  return _getHFin(x,y);
+};
+/* only realm-series mobs: convert any main-world kind inside realms */
+function convertRealmStrays(){
+  for(const e of slimes){
+    if(!e.mythRealm||e.angelTier||e.netherTier)continue;
+    if(BOSS_DEFS[e.kind]||e.kind==='god')continue;
+    if(e.mythRealm==='heaven'&&!ANGEL_TIERS[e.kind]){
+      const roll=Math.random(),kind=roll<.55?'angel':roll<.85?'archangel':'powerAngel';
+      const d=ANGEL_TIERS[kind];
+      e.kind=kind;e.angelTier=kind;e.hp=d.hp;e.maxHp=d.hp;e.weak='shadow';e.mythName=d.name;
+    }else if(e.mythRealm==='nether'&&!NETHER_MOBS[e.kind]){
+      const roll=Math.random(),kind=roll<.45?'yinchai':roll<.8?'guizu':'hellGhost';
+      const d=NETHER_MOBS[kind];
+      e.kind=kind;e.netherTier=kind;e.hp=d.hp;e.maxHp=d.hp;e.weak='holy';
+      e.hellLayer=hellLayerAt(e.x,e.y);
+      e.mythName=kind==='hellGhost'?HELL_LAYERS[e.hellLayer]+'恶鬼':d.name;
+    }
+  }
+}
+let voidHintT=0,voidCd=0;
+const _updateFin=update;
+update=function(dt){
+  _updateFin(dt);
+  try{
+    convertRealmStrays();
+    voidCd=Math.max(0,voidCd-dt);
+    const r=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(!r||S.dead>0)return;
+    const f=voidFactor(r,S.px,S.py);
+    if(f>.9&&f<=1){
+      voidHintT-=dt;
+      if(voidHintT<=0){voidHintT=5;toast(REALM_BOUNDS[r].label);}
+    }
+    if(f>1.01&&voidCd<=0){
+      voidCd=1;
+      if(r==='heaven'){
+        /* fall back to main world near spawn, light fall damage */
+        const sx=(S.sx!==undefined?S.sx:0)+(Math.random()*6-3);
+        const sy=(S.sy!==undefined?S.sy:0)+(Math.random()*6-3);
+        S.px=sx;S.py=sy;S.pz=0;S.vz=0;
+        slimes=slimes.filter(e=>!e.mythRealm);
+        toast('☁️ 踏入虚空,坠回荒野!');
+        spawnP(S.px,S.py,'star',24);
+        hurtPlayer(10,true);
+        save();updateHud();
+      }else{
+        toast('💀 坠入虚空——轮回重开!');
+        die();
+      }
+    }
+  }catch(e){window.__voidErr=String(e&&e.stack||e);}
+};
+/* void visual: star sea / darkness vignette near boundary */
+const _renderFin=render;
+render=function(t){
+  _renderFin(t);
+  try{
+    const r=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(!r)return;
+    const f=voidFactor(r,S.px,S.py);
+    if(f<.72)return;
+    const a=Math.min(.55,(f-.72)*1.4);
+    const gr=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.32,W/2,H/2,Math.max(W,H)*.72);
+    gr.addColorStop(0,'rgba(0,0,0,0)');
+    gr.addColorStop(1,r==='heaven'?'rgba(16,20,60,'+a+')':'rgba(0,0,0,'+Math.min(.8,a+.15)+')');
+    ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+    /* deterministic stars */
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    for(let i=0;i<46;i++){
+      const sx=((i*197.3)%W+W)%W,sy=((i*131.7)%H+H)%H;
+      const tw=.35+.65*Math.abs(Math.sin(t*.001+i*1.7));
+      ctx.globalAlpha=a*tw;
+      ctx.fillRect(sx,sy,i%5?1.6:2.6,i%5?1.6:2.6);
+    }
+    ctx.globalAlpha=1;
+  }catch(e){}
+};
+/* big map boundary note */
+const _drawBigMapFin=drawBigMap;
+drawBigMap=function(){
+  _drawBigMapFin();
+  try{
+    const r=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(!r)return;
+    const info=$('bigMapInfo');
+    if(info&&!info.textContent.includes('虚空'))
+      info.textContent+=' · 🌀 区域有限,边界外是虚空';
+  }catch(e){}
+};
+window.__wilds.finite={REALM_BOUNDS,voidFactor,realmLocal};
 
 hasSave=load();
 if(!hasSave)newWorld();
