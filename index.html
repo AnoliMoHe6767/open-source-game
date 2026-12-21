@@ -957,6 +957,11 @@ function planeAt(){
   }catch(e){}
   return 'main';
 }
+let _warmT=0;
+function edgePreload(dt){
+  _warmT-=dt;if(_warmT>0)return;_warmT=1.2;
+  try{warmAround(S.px,S.py,4);}catch(e){}
+}
 function teleportReady(){lastSafePos=null;
   const f=$('respawnFade');if(f)f.hidden=true;
   try{if(invOpen)closeInvMenu();if(craftOpen)closeCraftPanel();}catch(e){}
@@ -7805,7 +7810,7 @@ for(let j=0;j<55;j++){
 const y=cy+j;
 for(let i=0;i<55;i++){
 const x=cx+i,p=(j*55+i)*4;
-let slow=inDgNow||(S.terr&&S.terr[x+','+y]!==undefined);
+let slow=inDgNow||planeAt()!=='main'||(S.terr&&S.terr[x+','+y]!==undefined);
 if(!slow&&lay){
 if(Math.abs(x-lay.village.cx)<=10&&Math.abs(y-lay.village.cy)<=9)slow=true;
 else if(Math.abs(x+.5-lay.sx)<=16&&Math.abs(y+.5-lay.sy)<=16)slow=true;
@@ -11403,21 +11408,33 @@ try{
 }catch(e){}
 /* ---- realms: heaven & nether ---- */
 const REALM={heaven:{x:300000,y:300000,size:128,zh:'☁️ 天界',en:'☁️ Heaven'},nether:{x:400000,y:300000,size:128,zh:'💀 冥界',en:'💀 Nether'}};
-function realmAt(x,y){for(const k in REALM){const r=REALM[k];if(x>=r.x&&x<r.x+r.size&&y>=r.y&&y<r.y+r.size)return k;}return null;}
+function realmAt(x,y){
+  if(y>=250000&&y<350000){
+    if(x>=250000&&x<350000)return 'heaven';
+    if(x>=350000&&x<450000)return 'nether';
+  }
+  return null;
+}
 function ensureMyth(){if(!S.myth||typeof S.myth!=='object')S.myth={};return S.myth;}
 function portalPos(kind){const m=ensureMyth();if(!m[kind+'Portal'])m[kind+'Portal']=kind==='heaven'?{x:Math.round(S.sx)+7,y:Math.round(S.sy)-7}:{x:Math.round(S.sx)-7,y:Math.round(S.sy)-7};return m[kind+'Portal'];}
 function heavenUnlocked(){return fourBossDone()>=4||['bossFlame','boss','bossFrost','bossOmen'].every(k=>S.bossDown&&S.bossDown[k]);}
 function netherUnlocked(){return !!(S.bossDown&&S.bossDown.bossMine);}
 const _getB0=getB,_getH0=getH,_objAt0=objAt;
 getB=function(x,y){const r=realmAt(x,y);if(!r)return _getB0(x,y);
-  const R=REALM[r],lx=x-R.x,ly=y-R.y,d=Math.hypot(lx-64,ly-64);
-  if(d>58)return r==='heaven'?0:1;
+  /* infinite procedural plane terrain, like the main world */
   const h=hash(x,y,seed+(r==='heaven'?9100:9200));
-  if(r==='heaven')return h<.08?11:h<.16?2:3;
+  const region=hash(Math.floor(x/24),Math.floor(y/24),seed+(r==='heaven'?9150:9250));
+  if(r==='heaven'){
+    if(region<.14&&h<.55)return 0; /* cloud-sea gaps between floating isles */
+    if(region>.86)return h<.3?11:2; /* holy spring lakes / marble shores */
+    return h<.07?11:h<.15?2:3;
+  }
+  if(region<.12)return h<.6?1:8; /* soul-river channels */
+  if(region>.88)return h<.35?14:12; /* judgment wastes */
   return h<.10?14:h<.2?1:h<.3?8:12;};
 getH=function(x,y){const r=realmAt(x,y);if(!r)return _getH0(x,y);
-  const R=REALM[r],d=Math.hypot(x-R.x-64,y-R.y-64);
-  return d>58?-1:(r==='heaven'?1+Math.floor(hash(x>>3,y>>3,seed+9300)*2):0);};
+  if(r==='nether')return hash(x>>4,y>>4,seed+9350)<.2?1:0;
+  return 1+Math.floor(hash(x>>3,y>>3,seed+9300)*2);};
 objAt=function(x,y){if(realmAt(x,y))return 0;return _objAt0(x,y);};
 let portalCd=0,realmSpawnT=0,mythT=0;
 function realmTeleport(kind){
@@ -11489,7 +11506,7 @@ function mythTick(dt){
   else mythTick._snow=Math.max(0,(mythTick._snow||0)-dt*.01);
 }
 const _update0=update;
-update=function(dt){_update0(dt);try{mythTick(dt);}catch(e){window.__mythErr=String(e&&e.stack||e);}};
+update=function(dt){_update0(dt);try{mythTick(dt);edgePreload(dt);}catch(e){window.__mythErr=String(e&&e.stack||e);}};
 /* ---- overlay drawing: portals, arenas, weather+, realm decor, ultra post ---- */
 const ARENA={bossFlame:{zh:'🔥 火山祭坛',c:'255,110,40'},boss:{zh:'⛰️ 高山之巅',c:'220,180,110'},bossFrost:{zh:'❄️ 冰封王座',c:'140,220,255'},bossOmen:{zh:'☠️ 沼泽法阵',c:'170,110,255'},bossMine:{zh:'⛏️ 深渊矿坑',c:'90,200,240'},bossNightmare:{zh:'🌑 梦魇空间',c:'200,90,255'}};
 let _mythGlow=null;
