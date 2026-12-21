@@ -1744,6 +1744,12 @@ window.addEventListener('resize',resize);
 
 /* ---------- time ---------- */
 function dayInfo(){
+  /* 天界永远白天 / 冥界永远夜晚 */
+  try{
+    const _r=(typeof realmAt==='function')?realmAt(Math.floor(S.px),Math.floor(S.py)):null;
+    if(_r==='heaven')return {phase:.5,light:1,dark:0,day:Math.floor(S.time/DAY)+1};
+    if(_r==='nether')return {phase:0,light:0,dark:1,day:Math.floor(S.time/DAY)+1};
+  }catch(e){}
   const phase=(S.time%DAY)/DAY;
   const light=.5+.5*Math.sin(6.2832*(phase-.25));
   return {phase,light,dark:Math.max(0,Math.min(1,(.55-light)/.55)),day:Math.floor(S.time/DAY)+1};
@@ -3416,7 +3422,7 @@ seg(mx,my,mx-TS*.9*(1-k+.3),my-TS*1.2*(1-k+.3),TS*.12,'rgba(255,150,70,.55)');
 }
 
 function houseBarrierKind(st){
-  if(!st||st.village)return null; // village houses are not player houses
+  if(!st)return null; // 村庄墙也算围合边界(相连房屋),等级另行判定
   if(st.t==='wall')return 'wood';
   if(st.t==='stoneWall')return 'stone';
   if(st.t==='window')return 'window';
@@ -3425,7 +3431,7 @@ function houseBarrierKind(st){
   if(st.t==='block'&&['stoneBrick','glass','redBrick','mossBrick','sandstone','obsidian','clayBrick','iceBlock','snowBlock','magmaBlock'].includes(st.kind))return 'stone';
   return null;
 }
-function analyzeHouseAt(sx,sy){
+function analyzeHouseAt(sx,sy,_noDoors){
   if(houseBarrierKind(stAt(sx,sy)))return null;
   const seen=new Set([sx+','+sy]),q=[[sx,sy]],tiles=[];
   let leak=false;
@@ -3433,16 +3439,17 @@ function analyzeHouseAt(sx,sy){
     const [x,y]=q.pop();
     if(getB(x,y)<2){leak=true;continue;}
     tiles.push({x,y});
-    if(tiles.length>200||Math.abs(x-sx)>20||Math.abs(y-sy)>20){leak=true;break;}
+    if(tiles.length>900||Math.abs(x-sx)>42||Math.abs(y-sy)>42){leak=true;break;} /* 相连房屋合并判定 */
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const nx=x+dx,ny=y+dy,k=nx+','+ny;
       if(seen.has(k))continue;
       seen.add(k);
-      if(houseBarrierKind(stAt(nx,ny)))continue;
+      const nst=stAt(nx,ny);
+      if(houseBarrierKind(nst)&&!(!_noDoors&&nst.t==='door'&&nst.open))continue; /* 开着的内门连通相连房屋 */
       q.push([nx,ny]);
     }
   }
-  if(leak||tiles.length>200)return {enclosed:false,area:tiles.length,tiles,tileSet:seen,tier:0};
+  if(leak||tiles.length>900){if(!_noDoors)return analyzeHouseAt(sx,sy,true);return {enclosed:false,area:tiles.length,tiles,tileSet:seen,tier:0};}
   const bound=new Map();
   let roof=0,lamp=0,ench=0,shelf=0,cx=0,cy=0;
   for(const t of tiles){
@@ -3458,7 +3465,7 @@ function analyzeHouseAt(sx,sy){
       const nx=t.x+dx,ny=t.y+dy,k=nx+','+ny;
       if(bound.has(k))continue;
       const kind=houseBarrierKind(stAt(nx,ny));
-      if(kind)bound.set(k,{x:nx,y:ny,kind});
+      if(kind)bound.set(k,{x:nx,y:ny,kind,village:!!(stAt(nx,ny)&&stAt(nx,ny).village)});
     }
   }
   let wood=0,stone=0,win=0,doors=[];
@@ -3476,7 +3483,8 @@ function analyzeHouseAt(sx,sy){
   if(walls<4)missing.push('墙太少(现'+walls+')');
   if(doors.length<1)missing.push('缺木门');
   if(roofCov<.5)missing.push('屋顶覆盖'+Math.round(roofCov*100)+'%(需≥50%,在屋内格放屋顶)');
-  const tier=missing.length?0:(stoneRatio>=.6?2:1);
+  const villageBound=[...bound.values()].filter(b=>b.village).length;
+  const tier=(missing.length||villageBound>bound.size*.5)?0:(stoneRatio>=.6?2:1); /* 纯村庄屋不算玩家房子,但围合/透明生效 */
   doors.sort((a,b)=>a.x-b.x||a.y-b.y);
   return {enclosed:true,area,tiles,tileSet:seen,cx:cx/area,cy:cy/area,wood,stone,win,door:doors.length,walls,roof,roofCov,lamp,ench,shelf,stoneRatio,missing,tier,
     label:tier===2?'石屋':tier===1?'木屋':'未成形的房子',
@@ -4961,7 +4969,9 @@ updateSpellFx(dt);
   const pSt=stAt(Math.floor(S.px),Math.floor(S.py));
   const onIce=pBiome===11||(pSt&&pSt.t==='block'&&pSt.kind==='iceBlock');
   if(S.slowT>0)S.slowT-=dt;
-  const sp=4.4*classSpeedMul()*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9?.58:1)*((S.buffSpeed>0)?1.45:1)*((S.swiftT>0)?1+(S.swiftUp||.3):1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
+  const _flyingNow=(typeof flying!=='undefined'&&flying);
+  const sp=_flyingNow?4.4*classSpeedMul()*((K.ShiftLeft||K.ShiftRight)?2.1:(K.ControlLeft||K.ControlRight)?.5:1.3)
+    :4.4*classSpeedMul()*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9&&S.pz<=0?.58:1)*((S.buffSpeed>0)?1.45:1)*((S.swiftT>0)?1+(S.swiftUp||.3):1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
   if(pBiome===9&&!S.onBoat&&S.pz<=0){
     poisonT+=dt;
     if(poisonT>4){poisonT=0;hurtPlayer(2,true);floatText(S.px,S.py-.8,'☠️ 沼泽毒雾','#b8f0a8');spawnP(S.px,S.py,'poison',8);}
@@ -9342,6 +9352,8 @@ village(){[1047,784,1047].forEach((f,i)=>T('amb',f,.5,'sine',.12,i*.28));},
 counter(){T('combat',1568,.16,'square',.14,0,{slide:2093});N('combat',.14,.2,0,'highpass',4500,.7);},
 resist(){T('combat',330,.18,'triangle',.16,0,{slide:220});}};
 function setWeather(kind,announce){
+/* 天界/冥界永远晴天 */
+try{if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){kind='sunny';announce=false;}}catch(e){}
 if(!WX[kind])kind='sunny';
 wxPrev=wxKind;wxKind=kind;wxBlend=0;
 wxUntil=S.time+75+Math.random()*80;
@@ -9499,7 +9511,7 @@ _update(dt);
 if(!running||S.dead>0)return;
 /* speed: scale this frame's displacement (collision-checked) */
 const sm=wxSpeedMul();
-if(sm!==1&&!S.onBoat&&(S.px!==px0||S.py!==py0)){
+if(sm!==1&&!S.onBoat&&!(typeof flying!=='undefined'&&flying)&&(S.px!==px0||S.py!==py0)){ /* 飞行免疫天气减速 */
 const nx=px0+(S.px-px0)*sm,ny=py0+(S.py-py0)*sm;
 if(!playerCollide(nx,ny)){S.px=nx;S.py=ny;}}
 wxBlend=Math.min(1,wxBlend+dt/4);
@@ -14707,7 +14719,7 @@ function portalDecor(t){
   };
   if(here){
     const R=REALM[here],px0=R.x+64.5,py0=R.y+64.5;
-    if(Math.hypot(S.px-px0,S.py-py0)>38){ctx.restore();return;}
+    if(Math.hypot(S.px-px0,S.py-py0)>46){ctx.restore();return;}
     const cx=ix(px0,py0),cy=iy(px0,py0,here==='heaven'?1:0);
     if(here==='heaven'){
       rainbow(cx,cy-TS*.5,TS*4.7,.55);           /* 彩虹桥外拱 */
@@ -14770,7 +14782,7 @@ function portalDecor(t){
     /* main-world portals: same scene decor,贴身可见 */
     if(heavenUnlocked()){
       const p=portalPos('heaven');
-      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<30){
+      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<36){
         const cx=ix(p.x+.5,p.y+.5),cy=iy(p.x+.5,p.y+.5,getH(p.x,p.y));
         rainbow(cx,cy-TS*.4,TS*2.9,.8);
         pillar(cx-TS*2.3,cy+TS*.3,TS*2.1);
@@ -14780,7 +14792,7 @@ function portalDecor(t){
     }
     if(netherUnlocked()){
       const p=portalPos('nether');
-      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<30){
+      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<36){
         const cx=ix(p.x+.5,p.y+.5),cy=iy(p.x+.5,p.y+.5,getH(p.x,p.y));
         flowers(cx,cy,false);
         lantern(cx-TS*2.2,cy+TS*.35,true);
@@ -15236,6 +15248,111 @@ render=function(t){
 window.__wilds.smoothFx={prewarmCombatFx,
   get spawnQueued(){return _spawnQueue.length;},
   get preloadQueued(){return _preloadQueue.length;}};
+/* ================= 上下阶梯平滑(人物/坐骑同步) ================= */
+let _visH=null,_visBob=0;
+const _updateStair=update;
+update=function(dt){
+  _updateStair(dt);
+  try{
+    const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
+    if(_visH===null||Math.abs(target-_visH)>3)_visH=target;
+    else _visH+=(target-_visH)*Math.min(1,dt*9); /* 高度平滑插值,不瞬移跳变 */
+    _visBob+=dt*9;
+  }catch(e){}
+};
+function stairDeltaY(){
+  if(_visH===null)return 0;
+  const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
+  return (target-_visH)*TS*.6;
+}
+const _drawPlayerStair=drawPlayer;
+drawPlayer=function(sx,sy,t,shadowY){
+  return _drawPlayerStair(sx,sy+stairDeltaY(),t,shadowY);
+};
+const _drawMountStair=drawMountUnder;
+drawMountUnder=function(t){
+  const d=stairDeltaY();
+  if(d){ctx.save();ctx.translate(0,d);_drawMountStair(t);ctx.restore();}
+  else _drawMountStair(t);
+};
+window.__wilds.stairFx={get visH(){return _visH;},stairDeltaY};
+/* ================= 飞行免疫控制/地形 + 飞行动作 ================= */
+let _flyPose={lean:0,bank:0,flap:0,state:'hover',t:0,prevFx:0,prevFy:1,prevPz:0};
+const _updateFlyAnim=update;
+update=function(dt){
+  _updateFlyAnim(dt);
+  try{
+    if(typeof flying!=='undefined'&&flying&&!S.dead){
+      /* 免疫减速/定身/诅咒移动控制,不累积不残留;伤害照常 */
+      S.slowT=0;
+      if(S.curseT>0)S.curseT=0;
+      /* 姿态状态机(平滑插值) */
+      const p=_flyPose;p.t+=dt;
+      const vx=S.fx||0,vy=S.fy||1;
+      const turn=vx*p.prevFy-vy*p.prevFx;
+      p.prevFx=vx;p.prevFy=vy;
+      const moving=(K.KeyW||K.KeyA||K.KeyS||K.KeyD||Math.hypot(joy.x,joy.y)>.2);
+      const boost=(K.ShiftLeft||K.ShiftRight),slow=(K.ControlLeft||K.ControlRight);
+      const rising=flyUpHeld,sinking=flyDnHeld||flyLanding;
+      p.state=flyLanding?'land':rising?'rise':sinking?'sink'
+        :moving?(boost?'boost':'fly'):'hover';
+      const leanT=p.state==='boost'?0.5:p.state==='fly'?0.32:p.state==='rise'?-0.22
+        :p.state==='sink'?0.42:p.state==='land'?-0.3:0;
+      p.lean+=(leanT-p.lean)*Math.min(1,dt*6);
+      const bankT=Math.max(-.6,Math.min(.6,turn*2.2));
+      p.bank+=(bankT-p.bank)*Math.min(1,dt*5);
+      p.flap+=dt*(p.state==='boost'?16:p.state==='rise'?13:p.state==='hover'?6:10);
+      if(p.state==='boost'&&Math.random()<dt*22)
+        spawnP(S.px-vx*.6,S.py-vy*.6,'star',1); /* 羽光拖尾 */
+    }
+  }catch(e){window.__flyAnimErr=String(e&&e.stack||e);}
+};
+/* 起飞/落地粒子爆发 */
+const _toggleFlyAnim=toggleFly;
+toggleFly=function(force){
+  const before=typeof flying!=='undefined'&&flying;
+  const r=_toggleFlyAnim(force);
+  try{
+    if(!before&&r){spawnP(S.px,S.py,'star',26);addRing(S.px,S.py,2.2,'230,200,255');}
+    if(before&&!r){spawnP(S.px,S.py,'dust',14);spawnP(S.px,S.py,'star',10);}
+  }catch(e){}
+  return r;
+};
+/* 飞行姿态绘制:双翼扇动/前倾/侧倾/光环呼吸(置顶层) */
+const _renderFlyAnim=render;
+render=function(t){
+  _renderFlyAnim(t);
+  try{
+    if(typeof flying==='undefined'||!flying||S.dead||!chaosRank())return;
+    const sx=window.isoX?window.isoX(S.px,S.py):W/2;
+    const sy=(window.isoY?window.isoY(S.px,S.py,S.pz||0):H/2)-TS*.55;
+    const p=_flyPose;
+    const bob=Math.sin(t*2.4)*TS*.07;
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.translate(sx,sy+bob);ctx.rotate(p.bank*.35+p.lean*.18);
+    const flap=Math.sin(p.flap)*.55;
+    for(const sd of[-1,1]){
+      const holy=sd<0;
+      const spread=1-Math.abs(p.bank)*.25*(sd*Math.sign(p.bank||1)>0?1:-.4);
+      ctx.fillStyle=holy?'rgba(255,250,230,.92)':'rgba(52,30,74,.94)';
+      for(let wI=0;wI<2;wI++){
+        ctx.beginPath();
+        ctx.moveTo(sd*TS*.12,-TS*(.18+wI*.16));
+        ctx.quadraticCurveTo(sd*TS*(1.05+wI*.22)*spread,
+          -TS*(.95+wI*.2)+flap*TS*.5,
+          sd*TS*(.72+wI*.2)*spread,TS*(.12+wI*.1)+flap*TS*.3);
+        ctx.quadraticCurveTo(sd*TS*.3,-TS*(.05+wI*.12),sd*TS*.12,-TS*(.18+wI*.16));
+        ctx.fill();
+      }
+    }
+    /* 光环呼吸 */
+    ctx.strokeStyle='rgba(255,224,150,'+(.65+.3*Math.sin(t*3))+')';
+    ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.ellipse(0,-TS*.78,TS*.24,TS*.08,0,0,6.283);ctx.stroke();
+    ctx.restore();
+  }catch(e){window.__flyAnimErr=String(e&&e.stack||e);}
+};
+window.__wilds.flyAnim={get pose(){return _flyPose;}};
 /* keys help */
 try{
   const kp=$('keysPC');
