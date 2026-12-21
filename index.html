@@ -1952,7 +1952,7 @@ function respawn(showToast=true,skipHud){
   if(!skipHud)updateHud();
   save();
   try{warmAround(S.px,S.py,3);}catch(e){}
-  if(showToast)toast('你已重生:物资清零,生命/饱食/魔法回满,职业等级/熟练度与已学法术保留'+(sp.bed?',在床边醒来':',在出生区附近醒来'));
+  if(showToast)toast(typeof keepOnDeath==='function'&&keepOnDeath()?'🍵 忘川不忘:物品装备属性全部保留,生命/饱食/魔法回满'+(sp.bed?',在床边醒来':',在出生区附近醒来'):'你已重生:物资清零,生命/饱食/魔法回满,职业等级/熟练度与已学法术保留'+(sp.bed?',在床边醒来':',在出生区附近醒来'));
 }
 function syncBlkLabel(){const b=$('blkBtn');if(b)b.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';}
 function setMouseMode(destroy){
@@ -4957,12 +4957,12 @@ updateSpellFx(dt);
   if(mag>.1){const l=Math.hypot(ix,iy)||1;S.fx=ix/l;S.fy=iy/l;}
   if(isTouch&&btnAct&&lockTarget&&slimes.includes(lockTarget)){const dx=lockTarget.x-S.px,dy=lockTarget.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
   const pBiome=getB(Math.floor(S.px),Math.floor(S.py));
-  const inShallow=pBiome===1;
+  const inShallow=pBiome===1&&S.pz<=0;
   const pSt=stAt(Math.floor(S.px),Math.floor(S.py));
   const onIce=pBiome===11||(pSt&&pSt.t==='block'&&pSt.kind==='iceBlock');
   if(S.slowT>0)S.slowT-=dt;
   const sp=4.4*classSpeedMul()*(sprint?1.55:crouching?.45:1)*(S.slowT>0?.5:1)*(inShallow?.55:pBiome===9?.58:1)*((S.buffSpeed>0)?1.45:1)*((S.swiftT>0)?1+(S.swiftUp||.3):1)*(([S.ench&&S.ench.armor,S.ench&&S.ench.armor2].some(e=>e&&e.id==='swift'))?1.18:1);
-  if(pBiome===9&&!S.onBoat){
+  if(pBiome===9&&!S.onBoat&&S.pz<=0){
     poisonT+=dt;
     if(poisonT>4){poisonT=0;hurtPlayer(2,true);floatText(S.px,S.py-.8,'☠️ 沼泽毒雾','#b8f0a8');spawnP(S.px,S.py,'poison',8);}
   }else poisonT=Math.max(0,poisonT-dt*2);
@@ -5092,7 +5092,7 @@ updateSpellFx(dt);
     const aggroRange=isBoss(e)?0:(crouching?3.5:12),leashRange=isBoss(e)?27:19;
     if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
     if(!isBoss(e)&&e.aggro&&playerSafe&&!e.provoked){e.aggro=false;e.returning=true;}
-    if(!e.aggro&&!e.returning&&d<aggroRange&&!(playerSafe&&!e.provoked)&&(d<2.2||!losBlocked(e.x,e.y,S.px,S.py)))e.aggro=true;
+    if(!e.aggro&&!e.returning&&d<aggroRange&&!(playerSafe&&!e.provoked)&&!(typeof isNeutralMob==='function'&&isNeutralMob(e)&&!(e.provokedUntil&&S.time<e.provokedUntil))&&(d<2.2||!losBlocked(e.x,e.y,S.px,S.py)))e.aggro=true;
     if(e.aggro&&crouching&&d>(isBoss(e)?9:6)){
       if(isBoss(e))disengageBoss(e,'失去了你的踪迹');
       else{e.aggro=false;e.returning=true;}
@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['血 魂 冥 殿 版','BLOOD HALLS EDITION'];
+const CHAR_VER=['混 沌 位 格 版','CHAOS RANK EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -9904,7 +9904,7 @@ function attrSig(){
     al.endurance||0,al.strength||0,al.manaAttr||0,al.defense||0,al.vitality||0,
     al.critDmg||0,al.critRate||0,al.agility||0,al.focus||0,
     e('weapon'),e('weapon2'),e('armor'),e('armor2'),
-    (S.myth&&S.myth.angelRank)?1:0,(typeof LANG!=='undefined'?LANG:'')].join('|');
+    (S.myth&&S.myth.angelRank)?1:0,(S.myth&&S.myth.netherRank)?1:0,(S.myth&&S.myth.chaosRank)?1:0,(typeof LANG!=='undefined'?LANG:'')].join('|');
 }
 function attrTotals(){
   const sig=attrSig();
@@ -9914,7 +9914,7 @@ function attrTotals(){
   const eq=equipBonus();
   const total={},excess={};
   for(const k of ATTR_KEYS){
-    total[k]=5+(at.alloc[k]||0)+(prof[k]||0)+(eq.bonus[k]||0)+((S.myth&&S.myth.angelRank)?5:0);
+    total[k]=5+(at.alloc[k]||0)+(prof[k]||0)+(eq.bonus[k]||0)+rankAttrBonus();
     excess[k]=Math.max(0,total[k]-5);
   }
   attrCacheSig=sig;derivedCacheVal=null;
@@ -12145,7 +12145,7 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
     panel.style.display='block';
     try{renderPanel();}catch(e){panel.innerHTML='<h2>🧪 测试面板</h2><p>面板出错已恢复,请再点一次🧪</p>';window.__testPanelErr=String(e&&e.stack||e);}
   });
-  const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置','两界地形高度与地貌','两界Boss竞技场技能掉落','神圣/幽冥套装','制作阶梯六台','太初·混沌归一合成'];
+  const CHECKS=['进村庄四间房(门/F/点按)','遗迹进屋开宝箱附魔','自建房商人/魔导士刷新交易','室内睡觉/制作台/箱子','屋顶半透明无穿模','宠物跟随过门不穿墙','四Boss讨伐开战掉落','地下城1-5层','天界/冥界传送门','三职业技能与隐藏职业','天气昼夜与画质档','联机邀请码','死亡重生','手机摇杆攻击放置','两界地形高度与地貌','两界Boss竞技场技能掉落','神圣/幽冥套装','制作阶梯六台','太初·混沌归一合成','幽冥大帝/位格互斥/混沌融合','混沌飞行(开关/升降/虚空/落地)','位格旧存档保留','两界中立怪(加百列/判官)','忘川不忘死亡不掉落'];
   let checks={};try{checks=JSON.parse(localStorage.getItem('endless-wilds-testchecks')||'{}');}catch(e){}
   function section(title,btns){
     const h=document.createElement('h3');h.textContent=title;h.style.cssText='margin:16px 0 8px;color:#d9b8ff';panel.appendChild(h);
@@ -12232,6 +12232,18 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
         try{localStorage.setItem('endless-wilds-testchecks',JSON.stringify(checks));}catch(e){}});
       lab.appendChild(cb);lab.appendChild(document.createTextNode(c));panel.appendChild(lab);
     }
+    section('位格/飞行',[
+      ['🪽 授予神圣天使位格',()=>window.__wilds.rank.testGrant('angel')],
+      ['👑 授予幽冥魔诡位格',()=>window.__wilds.rank.testGrant('nether')],
+      ['🌌 集齐混沌位格(飞行)',()=>window.__wilds.rank.testChaos()],
+      ['🧹 清除全部位格',()=>window.__wilds.rank.testClear()],
+      ['⚖️ 传送审判高台(幽冥大帝)',()=>{closePanel();window.__wilds.rank.testEmperorTp();}],
+      ['🪽 飞行开关',()=>{closePanel();window.__wilds.rank.toggleFly();}],
+      ['🕊️ 击杀加百列(天界中立)',()=>window.__wilds.rank.testKillBoss('bossGuardCaptain')],
+      ['⚖️ 击杀判官(冥界中立)',()=>window.__wilds.rank.testKillBoss('bossJudge')],
+      ['🍵 击杀孟婆(死亡不掉落)',()=>window.__wilds.rank.testKillBoss('bossMengpo')],
+      ['🧹 清除中立/不掉落状态',()=>window.__wilds.rank.testClearNeutral()],
+    ]);
     section('存档',[
       ['🗑️ 清空测试存档重开',()=>{try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(META_KEY);}catch(e){}location.reload();}],
       ['🚪 退出测试模式',toggleMode],
@@ -13137,7 +13149,7 @@ function ensureGod(){
 const _damageMonsterGod=damageMonster;
 damageMonster=function(e,dmg){
   if(e&&e.kind==='god'){floatText(e.x,e.y-1.4,'✨ 神圣不可侵犯','#ffe9a8');return;}
-  if(e&&angelRank()&&(e.mythRealm==='nether'||e.weak==='holy')){
+  if(e&&angelRank()&&!chaosRank()&&(e.mythRealm==='nether'||e.weak==='holy')){
     dmg=Math.round(dmg*1.8);floatText(e.x,e.y-1.2,'🪽 神圣位格 +80%','#ffe9a8');}
   return _damageMonsterGod(e,dmg);
 };
@@ -13211,7 +13223,7 @@ drawSlime=function(sx,sy,e,t){
 const _renderGod=render;
 render=function(t){
   _renderGod(t);
-  if(!angelRank()||S.dead)return;
+  if(!angelRank()||chaosRank()||S.dead)return;
   try{
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
     const sy=(window.isoY?window.isoY(S.px,S.py,S.pz||0):H/2);
@@ -13235,7 +13247,7 @@ update=function(dt){
     godT+=dt;
     if(godT>.5){godT=0;
       if(realmAt(Math.floor(S.px),Math.floor(S.py))==='heaven')ensureGod();
-      if(angelRank()&&typeof charPanel!=='undefined'&&charPanel&&!charPanel.hidden
+      if(angelRank()&&!chaosRank()&&typeof charPanel!=='undefined'&&charPanel&&!charPanel.hidden
          &&!charPanel.innerHTML.includes('神圣天使位格')){
         const d=document.createElement('div');d.className='derivedBox';
         d.innerHTML='<b>🪽 称号:神圣天使位格</b><br>全属性 +5 · 对幽冥怪物伤害 +80% · 生命/魔法缓慢回复';
@@ -13520,7 +13532,7 @@ getH=function(x,y){
 function convertRealmStrays(){
   for(const e of slimes){
     if(!e.mythRealm||e.angelTier||e.netherTier)continue;
-    if(BOSS_DEFS[e.kind]||e.kind==='god')continue;
+    if(BOSS_DEFS[e.kind]||e.kind==='god'||e.kind==='netherEmperor')continue;
     if(e.mythRealm==='heaven'&&!ANGEL_TIERS[e.kind]){
       const roll=Math.random(),kind=roll<.55?'angel':roll<.85?'archangel':'powerAngel';
       const d=ANGEL_TIERS[kind];
@@ -13868,7 +13880,7 @@ update=function(dt){
     const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
     if(!bosses.length)return;
     slimes=slimes.filter(e=>{
-      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god')return true;
+      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god'||e.kind==='netherEmperor')return true;
       return !bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<13);
     });
   }catch(e){window.__bloodErr=String(e&&e.stack||e);}
@@ -13957,7 +13969,7 @@ update=function(dt){
     const R=REALM[here],pcx=R.x+64.5,pcy=R.y+64.5;
     const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
     slimes=slimes.filter(e=>{
-      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god')return true;
+      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god'||e.kind==='netherEmperor')return true;
       if(Math.hypot(e.x-pcx,e.y-pcy)<18)return false;      /* portal no-spawn zone */
       if(bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<16))return false; /* boss no-spawn zone */
       return true;
@@ -14040,7 +14052,7 @@ window.__wilds.realmFix={};
 const HEAVEN_OK=new Set(['angel','archangel','powerAngel','god',
   'bossGuardCaptain','bossSeraph','bossVirtue','bossPower','bossDominion',
   'bossThroneLeft','bossThroneRight']);
-const NETHER_OK=new Set(['yinchai','guizu','hellGhost','bossJudge','bossMengpo','bossYama',
+const NETHER_OK=new Set(['yinchai','guizu','hellGhost','netherEmperor','bossJudge','bossMengpo','bossYama',
   'bossKing1','bossKing2','bossKing3','bossKing4','bossKing6','bossKing7',
   'bossKing8','bossKing9','bossKing10']);
 function realmMobAllowed(r,kind){return r==='heaven'?HEAVEN_OK.has(kind):NETHER_OK.has(kind);}
@@ -14091,6 +14103,740 @@ update=function(dt){
   }catch(e){window.__gateErr=String(e&&e.stack||e);}
 };
 window.__wilds.mobGate={purgeRealmMobs,realmMobAllowed,HEAVEN_OK,NETHER_OK};
+
+/* ================= 幽冥大帝 / 位格互斥 / 混沌位格 / 飞行 =================
+   转轮王(第十殿)击杀后,幽冥大帝降临冥界出生点北侧审判高台,
+   对话授予「幽冥魔诡位格」(与神圣天使位格对称)。
+   未解锁三相者只能择一位格;三相者集齐两种自动融合成「混沌位格」并解锁飞行。
+   位格存 S.myth(angelRank/netherRank/chaosRank),旧存档兼容,死亡不丢失。 */
+function netherRank(){return !!(S.myth&&S.myth.netherRank);}
+function chaosRank(){return !!(S.myth&&S.myth.chaosRank);}
+function rankAttrBonus(){return chaosRank()?10:(angelRank()||netherRank())?5:0;}
+function triReady(){try{return S.cls==='tri'||triUnlocked();}catch(e){return S.cls==='tri';}}
+function tenKingsDone(){
+  return !!(S.bossDown&&S.bossDown.bossKing10)
+    ||(typeof yamaStage==='function'&&yamaStage()>=10);
+}
+function emperorHome(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+53.5};}
+function ensureEmperor(){
+  if(!tenKingsDone()){
+    if(slimes.some(e=>e.kind==='netherEmperor'))
+      slimes=slimes.filter(e=>e.kind!=='netherEmperor');
+    return null;
+  }
+  let e=slimes.find(x=>x.kind==='netherEmperor');
+  if(!e){const h=emperorHome();
+    e={x:h.x,y:h.y,hx:h.x,hy:h.y,hp:99999,maxHp:99999,cd:0,ph:0,
+       kind:'netherEmperor',aggro:false,mythName:'幽冥大帝',
+       mythRealm:'nether',passive:true};
+    slimes.push(e);}
+  const h=emperorHome();
+  e.x=h.x;e.y=h.y;e.hx=h.x;e.hy=h.y;e.aggro=false;e.cd=9;e.hp=e.maxHp;
+  return e;
+}
+function checkFuse(announce){
+  if(chaosRank()||!angelRank()||!netherRank()||!triReady())return false;
+  ensureMyth().chaosRank=true;
+  S.hp=Math.min(maxHp(),S.hp+80);
+  if(typeof maxMana==='function')S.mana=Math.min(maxMana(),(S.mana||0)+40);
+  spawnP(S.px,S.py,'star',60);spawnP(S.px,S.py,'poison',40);
+  try{addRing(S.px,S.py,2.2,'199,146,255');addRing(S.px,S.py,1.5,'255,214,92');}catch(e){}
+  if(announce!==false)
+    toast(L('🌌 神圣与幽冥相融——获得「混沌位格」!全属性+10 · 对两界怪物伤害+120% · 双击空格飞行',
+            '🌌 Holy and Nether merge — Chaos Rank! All stats +10 · +120% vs realm foes · double-tap Space to fly'));
+  save();updateHud();syncFlyBtns();
+  return true;
+}
+function grantRank(kind){
+  const m=ensureMyth();
+  if(kind==='angel'&&angelRank())return false;
+  if(kind==='nether'&&netherRank())return false;
+  if(!triReady()&&((kind==='angel'&&netherRank())||(kind==='nether'&&angelRank()))){
+    toast(L('你身上有令我讨厌的力量。','You carry a power I detest.'));
+    return false;
+  }
+  if(kind==='angel')m.angelRank=true;else m.netherRank=true;
+  S.hp=Math.min(maxHp(),S.hp+60);
+  spawnP(S.px,S.py,kind==='angel'?'star':'poison',40);
+  try{addRing(S.px,S.py,1.8,kind==='angel'?'255,214,92':'170,90,255');}catch(e){}
+  toast(kind==='angel'
+    ?L('🪽 获得称号「神圣天使位格」:全属性+5 · 对幽冥怪物伤害+80%',
+       '🪽 Holy Angel Rank: all stats +5 · +80% vs Nether foes')
+    :L('👑 获得称号「幽冥魔诡位格」:全属性+5 · 对神圣怪物伤害+80% · 吸血回复',
+       '👑 Nether Emperor Rank: all stats +5 · +80% vs Holy foes · lifesteal'));
+  save();updateHud();
+  checkFuse(true);
+  return true;
+}
+/* ---- dialogue (shared by 神·上帝 / 幽冥大帝) ---- */
+let rankTalkEl=null;
+function rankTalk(who){
+  const god=who==='god';
+  const name=god?L('神·上帝','God'):L('幽冥大帝','Nether Emperor');
+  const own=god?angelRank():netherRank();
+  const other=god?netherRank():angelRank();
+  let lines,grant=false;
+  if(chaosRank()){
+    lines=[name+L(god?':「混沌已成。光与暗,皆为你所用。」'
+                      :':「混沌已成。幽冥与圣光,同尊你为王。」',
+                  god?': "Chaos is complete. Light and dark are yours."'
+                     :': "Chaos is complete. Nether and Holy Light crown you alike."')];
+  }else if(own){
+    lines=[name+L(god?':「位格已在你身。去吧,光与你同行。」'
+                      :':「位格已在你身。去吧,冥灯为你引路。」',
+                  god?': "The rank is yours. Go — light walks with you."'
+                     :': "The rank is yours. Go — the nether lanterns light your way."')];
+  }else if(other&&!triReady()){
+    lines=[name+L(':「你身上有令我讨厌的力量。」',': "You carry a power I detest."')];
+  }else{
+    grant=true;
+    lines=god
+      ?[name+L(':「凡人,你走过了天界庭,胜过了炽天使。」',
+               ': "Mortal, you crossed the Heaven Court and bested the Seraph."'),
+        name+L(':「这份位格,赐予你。」',': "This rank, I grant to you."')]
+      :[name+L(':「十殿已平。凡人,你走到了幽冥尽头。」',
+               ': "The Ten Halls are stilled. Mortal, you reached the end of the Nether."'),
+        name+L(':「这份位格,赐予你。」',': "This rank, I grant to you."')];
+    if(!triReady()&&!other)
+      lines.push(L('（位格只能择一。想清楚了?）','(Only one rank may be chosen. Are you certain?)'));
+    if(triReady()&&other)
+      lines.push(L('（三相之身,可纳光暗。集齐即成混沌。）',
+                   '(The Triad may hold both. Together they become Chaos.)'));
+  }
+  if(!rankTalkEl){
+    rankTalkEl=document.createElement('div');rankTalkEl.id='rankTalk';
+    rankTalkEl.style.cssText='position:fixed;inset:0;z-index:92;display:flex;align-items:flex-end;justify-content:center;background:rgba(16,8,28,.4);pointer-events:auto';
+    document.body.appendChild(rankTalkEl);
+  }
+  const dark=!god;
+  let i=0;
+  const draw=()=>{
+    const last=i>=lines.length-1;
+    rankTalkEl.innerHTML='<div style="margin:0 12px calc(84px + env(safe-area-inset-bottom));max-width:560px;width:100%;background:'
+      +(dark?'rgba(26,12,20,.97)':'rgba(255,250,235,.96)')
+      +';border:2px solid '+(dark?'#a8324a':'#e8b93c')
+      +';border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.45);color:'
+      +(dark?'#f3d9de':'#5a4310')+';font-family:serif">'
+      +'<div style="font-size:19px;line-height:1.6">'+lines[i]+'</div>'
+      +'<div style="text-align:right;margin-top:12px">'
+      +(last&&grant?'<button type="button" id="rankTalkNo" style="font-size:15px;padding:8px 18px;border-radius:999px;border:1px solid '
+          +(dark?'#a8324a':'#c9a24a')+';background:transparent;color:inherit;cursor:pointer;margin-right:8px">'
+          +L('再想想','Not yet')+'</button>':'')
+      +'<button type="button" id="rankTalkBtn" style="font-size:16px;padding:8px 22px;border-radius:999px;border:0;background:'
+      +(dark?'#a8324a':'#e8b93c')+';color:#fff;font-weight:700;cursor:pointer">'
+      +(last?(grant?L('接受位格','Accept the rank'):L('告退','Take my leave')):L('继续','Continue'))
+      +'</button></div></div>';
+    rankTalkEl.querySelector('#rankTalkBtn').onclick=()=>{
+      if(!last){i++;draw();return;}
+      rankTalkEl.style.display='none';
+      if(grant)grantRank(god?'angel':'nether');
+    };
+    const no=rankTalkEl.querySelector('#rankTalkNo');
+    if(no)no.onclick=()=>{rankTalkEl.style.display='none';};
+  };
+  rankTalkEl.style.display='flex';draw();
+}
+openGodTalk=function(){rankTalk('god');};
+grantAngelRank=function(){return grantRank('angel');};
+if(window.__wilds.god)window.__wilds.god.openGodTalk=openGodTalk;
+/* F key + tap both route through interactNearest / tapTileAction */
+const _interactRank=interactNearest;
+interactNearest=function(){
+  const e=slimes.find(x=>x.kind==='netherEmperor');
+  if(e&&Math.hypot(S.px-e.x,S.py-e.y)<3.2){rankTalk('emperor');return true;}
+  const g=slimes.find(x=>x.kind==='god');
+  if(g&&Math.hypot(S.px-g.x,S.py-g.y)<3.2){rankTalk('god');return true;}
+  return _interactRank();
+};
+const _tapRank=tapTileAction;
+tapTileAction=function(tx,ty,phase){
+  if(phase==='up'){
+    for(const[kind,who]of[['netherEmperor','emperor'],['god','god']]){
+      const e=slimes.find(x=>x.kind===kind);
+      if(e&&Math.hypot(e.x-(tx+.5),e.y-(ty+.5))<1.6
+         &&Math.hypot(e.x-S.px,e.y-S.py)<=3.8){rankTalk(who);return;}
+    }
+  }
+  return _tapRank(tx,ty,phase);
+};
+/* ---- damage: emperor invulnerable, rank multipliers, lifesteal ---- */
+const _dmgRank=damageMonster;
+damageMonster=function(e,dmg){
+  if(e&&e.kind==='netherEmperor'){
+    floatText(e.x,e.y-1.4,L('👑 帝威不可犯','👑 The Emperor is untouchable'),'#ff9aa8');
+    return;
+  }
+  if(e&&dmg>0){
+    const realmMob=e.mythRealm||realmAt(Math.floor(e.x),Math.floor(e.y));
+    let mul=1,label=null;
+    if(chaosRank()){mul=realmMob?2.2:1.25;label=L('🌌 混沌位格','🌌 Chaos Rank');}
+    else if(netherRank()&&(e.mythRealm==='heaven'||e.weak==='shadow')){
+      mul=1.8;label=L('👑 幽冥位格 +80%','👑 Nether Rank +80%');}
+    if(mul!==1){
+      dmg=Math.round(dmg*mul);
+      if(!e._rankFloatT||S.time-e._rankFloatT>1.2){
+        e._rankFloatT=S.time;
+        floatText(e.x,e.y-1.2,label,chaosRank()?'#e6c8ff':'#ff9aa8');
+      }
+    }
+  }
+  if(e&&dmg>0&&isNeutralMob(e)){
+    e.provoked=true;e.provokedUntil=S.time+12;e.aggro=true;e.returning=false;
+  }
+  const r=_dmgRank(e,dmg);
+  if(e&&dmg>0&&netherRank()&&!S.dead)
+    S.hp=Math.min(maxHp(),S.hp+Math.min(3,dmg*.04)); /* 幽冥吸血 4% */
+  return r;
+};
+/* ---- emperor model: black-red robe, crown, dark wings, 冥灯 ring (forced FX) ---- */
+const _drawSlimeRank=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  if(e&&e.kind==='netherEmperor'){
+    const bob=Math.sin(t*1.5)*TS*.06,sc=1.55;
+    const gr=ctx.createRadialGradient(sx,sy-TS*.6,4,sx,sy-TS*.6,TS*1.9);
+    gr.addColorStop(0,'rgba(168,50,74,.5)');gr.addColorStop(.6,'rgba(90,30,90,.28)');
+    gr.addColorStop(1,'rgba(60,10,40,0)');
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(sx,sy-TS*.6,TS*1.9,0,6.283);ctx.fill();
+    /* ground rune ring */
+    ctx.strokeStyle='rgba(255,90,110,.8)';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(sx,sy+TS*.34,TS*1.15,TS*.5,0,t*.9,t*.9+5.4);ctx.stroke();
+    ctx.strokeStyle='rgba(190,150,255,.7)';
+    ctx.beginPath();ctx.ellipse(sx,sy+TS*.34,TS*.82,TS*.36,0,-t*1.2,-t*1.2+5.4);ctx.stroke();
+    /* orbiting 冥灯 */
+    for(let i=0;i<8;i++){
+      const a=t*1.3+i*Math.PI/4;
+      const ox=sx+Math.cos(a)*TS*1.5,oy=sy-TS*.35+Math.sin(a)*TS*.55+Math.sin(t*2.4+i)*TS*.07;
+      const lg=ctx.createRadialGradient(ox,oy,1,ox,oy,TS*.34);
+      lg.addColorStop(0,'rgba(190,230,255,.95)');lg.addColorStop(1,'rgba(120,160,255,0)');
+      ctx.fillStyle=lg;ctx.beginPath();ctx.arc(ox,oy,TS*.34,0,6.283);ctx.fill();
+      circ(ox,oy,2.6,'#eaf6ff');
+    }
+    /* dark wings */
+    for(const sd of[-1,1])for(let w=0;w<2;w++){
+      ctx.fillStyle=w?'rgba(40,16,34,.92)':'rgba(24,10,26,.95)';
+      ctx.beginPath();
+      ctx.moveTo(sx+sd*TS*.16*sc,sy-TS*(.45+w*.22)*sc+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*(1.1+w*.25)*sc,sy-TS*(1.2+w*.2)*sc+bob,
+                           sx+sd*TS*(.78+w*.2)*sc,sy-TS*(.02+w*.15)*sc+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.34*sc,sy-TS*(.25+w*.2)*sc+bob,
+                           sx+sd*TS*.16*sc,sy-TS*(.45+w*.22)*sc+bob);
+      ctx.fill();
+      ctx.strokeStyle='rgba(200,60,84,.55)';ctx.lineWidth=1.6;ctx.stroke();
+    }
+    /* black-red imperial robe */
+    poly([[sx-TS*.34*sc,sy+TS*.34*sc+bob],[sx-TS*.18*sc,sy-TS*.55*sc+bob],
+          [sx+TS*.18*sc,sy-TS*.55*sc+bob],[sx+TS*.34*sc,sy+TS*.34*sc+bob]],'#1c0d16');
+    poly([[sx-TS*.2*sc,sy+TS*.3*sc+bob],[sx-TS*.1*sc,sy-TS*.5*sc+bob],
+          [sx+TS*.1*sc,sy-TS*.5*sc+bob],[sx+TS*.2*sc,sy+TS*.3*sc+bob]],'#5e1424');
+    ctx.strokeStyle='#c9a24a';ctx.lineWidth=2.4;
+    ctx.beginPath();
+    ctx.moveTo(sx-TS*.14*sc,sy-TS*.52*sc+bob);ctx.lineTo(sx,sy-TS*.18*sc+bob);
+    ctx.lineTo(sx+TS*.14*sc,sy-TS*.52*sc+bob);ctx.stroke();
+    circ(sx,sy-TS*.1*sc+bob,TS*.075*sc,'#ff5a6e'); /* blood-soul gem */
+    circ(sx,sy-TS*.74*sc+bob,TS*.2*sc,'#e8d8ce');
+    circ(sx-TS*.07*sc,sy-TS*.76*sc+bob,TS*.033*sc,'#ff3b57');
+    circ(sx+TS*.07*sc,sy-TS*.76*sc+bob,TS*.033*sc,'#ff3b57');
+    /* crown with bead curtain */
+    ctx.fillStyle='#2a1420';
+    ctx.fillRect(sx-TS*.24*sc,sy-TS*1.02*sc+bob,TS*.48*sc,TS*.14*sc);
+    ctx.fillStyle='#c9a24a';
+    ctx.fillRect(sx-TS*.24*sc,sy-TS*.9*sc+bob,TS*.48*sc,TS*.045*sc);
+    circ(sx,sy-TS*1.1*sc+bob,TS*.07*sc,'#ff5a6e');
+    ctx.strokeStyle='rgba(230,220,200,.85)';ctx.lineWidth=1.4;
+    for(let i=-2;i<=2;i++){
+      ctx.beginPath();
+      ctx.moveTo(sx+i*TS*.1*sc,sy-TS*.88*sc+bob);
+      ctx.lineTo(sx+i*TS*.1*sc,sy-TS*.66*sc+bob);ctx.stroke();
+      circ(sx+i*TS*.1*sc,sy-TS*.64*sc+bob,1.8,'#f3e9d2');
+    }
+    ctx.font='700 '+Math.round(TS*.36)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#ffd9de';ctx.shadowColor='rgba(60,0,16,.9)';ctx.shadowBlur=6;
+    ctx.fillText(L('👑 幽冥大帝','👑 Nether Emperor'),sx,sy-TS*1.38*sc+bob);
+    ctx.shadowBlur=0;
+    return;
+  }
+  return _drawSlimeRank(sx,sy,e,t);
+};
+/* ---- player wings: nether dark / chaos split holy+dark ---- */
+const _renderRank=render;
+render=function(t){
+  _renderRank(t);
+  try{portalDecor(t);}catch(e){window.__portalDecorErr=String(e&&e.stack||e);}
+  if(S.dead||(!netherRank()&&!chaosRank()))return;
+  try{
+    const sx=window.isoX?window.isoX(S.px,S.py):W/2;
+    const sy=(window.isoY?window.isoY(S.px,S.py,S.pz||0):H/2);
+    const bob=Math.sin(t*.004)*TS*.05;
+    const flap=flying?Math.sin(t*.02)*TS*.16:0;
+    for(const sd of[-1,1]){
+      const holy=chaosRank()&&sd<0;
+      ctx.fillStyle=holy?'rgba(255,250,230,.8)':'rgba(30,14,34,.82)';
+      ctx.beginPath();
+      ctx.moveTo(sx+sd*TS*.13,sy-TS*.62+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.85,sy-TS*1.18+bob-flap,sx+sd*TS*.6,sy-TS*.26+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.28,sy-TS*.42+bob,sx+sd*TS*.13,sy-TS*.62+bob);
+      ctx.fill();
+      ctx.strokeStyle=holy?'rgba(232,185,60,.8)':'rgba(200,60,84,.75)';
+      ctx.lineWidth=1.6;ctx.stroke();
+    }
+    ctx.strokeStyle=chaosRank()?'rgba(220,190,255,.95)':'rgba(255,90,110,.9)';
+    ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(sx,sy-TS*1.06+bob,TS*.22,TS*.075,0,0,6.283);ctx.stroke();
+    if(chaosRank()){
+      ctx.strokeStyle='rgba(255,220,130,.85)';
+      ctx.beginPath();ctx.ellipse(sx,sy-TS*1.13+bob,TS*.17,TS*.06,0,0,6.283);ctx.stroke();
+    }
+  }catch(e){}
+};
+/* ================= 飞行 (混沌位格) =================
+   电脑:双击空格开关 · 长按空格上升 · 长按 Shift 下降(到底自动落地) · 松开悬停
+   手机:🪽按钮开关,飞行中 ▲▼ 升降。飞行可越墙/高差/虚空,位面边界钳制不飞出。 */
+let flying=false,flyH=2.4,flyUpHeld=false,flyDnHeld=false,flyLandT=0,lastSpaceTap=0;
+const flyBtns={};
+function mkFlyBtn(id,label,right,bottom){
+  const b=document.createElement('button');
+  b.type='button';b.id=id;b.textContent=label;
+  b.style.cssText='display:none;position:absolute;z-index:36;right:calc('+right+'px + var(--safe-right,0px));'
+    +'bottom:calc('+bottom+'px + var(--safe-bottom,0px));width:56px;height:56px;border-radius:50%;'
+    +'border:2px solid rgba(230,200,255,.65);background:rgba(70,40,110,.85);color:#fff;'
+    +'font:700 15px var(--font);pointer-events:auto;touch-action:none;cursor:pointer';
+  $('app').appendChild(b);flyBtns[id]=b;return b;
+}
+mkFlyBtn('flyBtn','🪽飞行',22,276);
+mkFlyBtn('flyUpBtn','▲升',88,276);
+mkFlyBtn('flyDnBtn','▼降',154,276);
+function syncFlyBtns(){
+  const show=chaosRank()&&running&&!S.dead;
+  if(flyBtns.flyBtn){
+    flyBtns.flyBtn.style.display=show?'block':'none';
+    flyBtns.flyBtn.textContent=flying?L('🪽落地','🪽 Land'):L('🪽飞行','🪽 Fly');
+    flyBtns.flyBtn.style.background=flying?'rgba(150,90,200,.92)':'rgba(70,40,110,.85)';
+  }
+  if(flyBtns.flyUpBtn)flyBtns.flyUpBtn.style.display=show&&flying?'block':'none';
+  if(flyBtns.flyDnBtn)flyBtns.flyDnBtn.style.display=show&&flying?'block':'none';
+}
+function toggleFly(force){
+  const want=force!==undefined?!!force:!flying;
+  if(want&&!chaosRank()){
+    toast(L('🪽 飞行需要「混沌位格」','🪽 Flight requires the Chaos Rank'));
+    return false;
+  }
+  if(want===flying)return flying;
+  flying=want;flyLandT=0;
+  if(flying){
+    flyH=Math.max(1.8,Math.min(6,(S.pz||0)+1.8));
+    S.vz=0;
+    toast(L('🪽 飞行!长按空格上升 · Shift下降 · 双击空格落地',
+            '🪽 Flying! Hold Space to rise · Shift to descend · double-tap Space to land'));
+    spawnP(S.px,S.py,'star',18);
+  }else{
+    S.vz=0;
+    toast(L('🪽 结束飞行','🪽 Flight ended'));
+  }
+  syncFlyBtns();
+  return flying;
+}
+flyBtns.flyBtn.addEventListener('pointerdown',e=>{e.preventDefault();toggleFly();});
+for(const[id,set]of[['flyUpBtn',v=>flyUpHeld=v],['flyDnBtn',v=>flyDnHeld=v]]){
+  const b=flyBtns[id];
+  b.addEventListener('pointerdown',e=>{e.preventDefault();set(true);
+    try{b.setPointerCapture(e.pointerId);}catch(_){}});
+  for(const ev of['pointerup','pointercancel','pointerleave'])
+    b.addEventListener(ev,()=>set(false));
+}
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.repeat||!running||S.dead>0)return;
+  const tg=e.target;
+  if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.isContentEditable))return;
+  if(!chaosRank())return;
+  const now=performance.now();
+  if(now-lastSpaceTap<340){lastSpaceTap=0;toggleFly();}
+  else lastSpaceTap=now;
+},true);
+function clampFlyBounds(){
+  const r=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!r)return;
+  const f=voidFactor(r,S.px,S.py);
+  if(f<=.98)return;
+  const b=REALM_BOUNDS[r],R=REALM[r];
+  const[cx,cy]=realmLocal(r,S.px,S.py);
+  const k=.98/f;
+  S.px=R.x+64+cx*k;
+  S.py=R.y+64+b.cy+(cy-b.cy)*k;
+}
+/* ---- per-frame rank tick ---- */
+let rankT=0,emperorPromptT=0;
+const _updateRank=update;
+update=function(dt){
+  if(flying&&chaosRank()&&!S.dead)clampFlyBounds();
+  _updateRank(dt);
+  try{
+    /* auto-fuse: 先拿一位格、后解锁三相,再集齐/已集齐即融合 */
+    checkFuse(true);
+    if(running&&!S.dead){
+      if(netherRank()&&!chaosRank()){
+        S.hp=Math.min(maxHp(),S.hp+dt*.5);
+        if(typeof maxMana==='function')S.mana=Math.min(maxMana(),(S.mana||0)+dt*1.2);
+      }
+      if(chaosRank()){
+        S.hp=Math.min(maxHp(),S.hp+dt*.8);
+        if(typeof maxMana==='function')S.mana=Math.min(maxMana(),(S.mana||0)+dt*1.2);
+      }
+    }
+    /* flight physics: hold height layer, core collision sees pz>1 (over walls) */
+    if(flying){
+      if(!chaosRank()||S.dead>0||S.onBoat){flying=false;syncFlyBtns();}
+      else{
+        const up=K.Space||flyUpHeld,dn=K.ShiftLeft||K.ShiftRight||flyDnHeld;
+        if(up&&!dn){flyH=Math.min(6,flyH+2.6*dt);flyLandT=0;}
+        else if(dn&&!up){
+          flyH=Math.max(1.15,flyH-2.6*dt);
+          if(flyH<=1.16){flyLandT+=dt;
+            if(flyLandT>.45){toggleFly(false);S.pz=0;S.vz=0;prevGroundH=null;}}
+          else flyLandT=0;
+        }else flyLandT=0;
+        if(flying){
+          S.pz+=(flyH-S.pz)*Math.min(1,dt*7);
+          if(Math.abs(flyH-S.pz)<.02)S.pz=flyH;
+          S.vz=0;
+          if(Math.random()<dt*8)spawnP(S.px+(Math.random()-.5),S.py+(Math.random()-.5),
+            Math.random()<.5?'star':'poison',1);
+        }
+      }
+    }
+    rankT+=dt;
+    if(rankT>.4){
+      rankT=0;
+      const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+      if(here==='nether')ensureEmperor();
+      if(tenKingsDone()&&!(S.myth&&S.myth.emperorAnnounced)){
+        ensureMyth().emperorAnnounced=true;save();
+        toast(L('👑 幽冥大帝已降临审判高台','👑 The Nether Emperor has descended upon the Judgment Terrace'));
+      }
+      /* attribute-page title */
+      if((chaosRank()||netherRank())&&typeof charPanel!=='undefined'&&charPanel&&!charPanel.hidden){
+        const title=chaosRank()?L('混沌位格','Chaos Rank'):L('幽冥魔诡位格','Nether Emperor Rank');
+        if(!charPanel.innerHTML.includes(title)){
+          const d=document.createElement('div');d.className='derivedBox';
+          d.innerHTML=chaosRank()
+            ?L('<b>🌌 称号:混沌位格</b><br>全属性 +10 · 对神圣/幽冥怪物伤害 +120% · 其余伤害 +25% · 生命/魔法回复 · 吸血 4% · 🪽 可飞行',
+                '<b>🌌 Title: Chaos Rank</b><br>All stats +10 · +120% vs Holy/Nether foes · +25% other damage · regen · 4% lifesteal · 🪽 flight')
+            :L('<b>👑 称号:幽冥魔诡位格</b><br>全属性 +5 · 对神圣怪物伤害 +80% · 生命/魔法缓慢回复 · 吸血 4%',
+                '<b>👑 Title: Nether Emperor Rank</b><br>All stats +5 · +80% vs Holy foes · slow regen · 4% lifesteal');
+          charPanel.appendChild(d);
+        }
+      }
+      if(keepOnDeath()&&typeof charPanel!=='undefined'&&charPanel&&!charPanel.hidden
+         &&!charPanel.innerHTML.includes('忘川不忘')){
+        const d=document.createElement('div');d.className='derivedBox';
+        d.innerHTML=L('<b>🍵 被动:忘川不忘</b><br>死亡不再掉落:物品/装备/属性/等级/位格全部保留',
+                      '<b>🍵 Passive: Lethe Unforgotten</b><br>Death takes nothing: items, gear, stats, levels and rank are kept');
+        charPanel.appendChild(d);
+      }
+      syncFlyBtns();
+    }
+    neutralTick();
+    const emp=slimes.find(x=>x.kind==='netherEmperor');
+    if(emp){
+      const eh=emperorHome();
+      emp.x=eh.x;emp.y=eh.y;emp.hx=eh.x;emp.hy=eh.y;
+      emp.aggro=false;emp.cd=9;emp.hp=emp.maxHp;
+      if(Math.hypot(S.px-emp.x,S.py-emp.y)<3.2){
+        emperorPromptT-=dt;
+        if(emperorPromptT<=0){emperorPromptT=4;
+          toast(L('👑 按 F / 点按与幽冥大帝对话','👑 Press F / tap to speak with the Nether Emperor'));}
+      }
+    }
+  }catch(e){window.__rankErr=String(e&&e.stack||e);}
+};
+/* ================= 两界中立 + 忘川不忘(死亡不掉落) =================
+   击杀加百列→天界普通怪中立;击杀判官→冥界普通怪中立;
+   击杀孟婆→永久被动「忘川不忘」死亡不掉落。
+   状态以 S.bossDown 为准(旧存档已击杀自动生效),myth 只存提示/被动标记。 */
+function bossKilled(kind){return !!(S.bossDown&&kind in S.bossDown);}
+function heavenNeutral(){return bossKilled('bossGuardCaptain');}
+function netherNeutral(){return bossKilled('bossJudge');}
+function keepOnDeath(){return bossKilled('bossMengpo')||!!(S.myth&&S.myth.keepOnDeath);}
+function isNeutralMob(e){
+  if(!e||isBoss(e))return false;
+  if(ANGEL_TIERS[e.kind])return heavenNeutral();
+  if(NETHER_MOBS[e.kind])return netherNeutral();
+  return false;
+}
+/* death keeps everything once 忘川不忘 is earned (die/respawn/watchdog
+   all funnel through clearInventory) */
+const _clearInvRank=clearInventory;
+clearInventory=function(){
+  if(!keepOnDeath())return _clearInvRank();
+  S.onBoat=false;
+  const bp=document.getElementById('boatPanel');if(bp)bp.remove();
+  S.rageT=0;S.counterT=0;S.shieldHp=0;S.shieldT=0;S.swiftT=0;
+  S.healHotT=0;S.buffSpeed=0;S.buffNight=0;S.curseT=0;
+};
+let neutralAnnounceQ=0;
+function announceOnce(flag,zh,en){
+  const m=ensureMyth();
+  if(m[flag])return;
+  m[flag]=true;save();
+  const delay=neutralAnnounceQ++*1100;
+  setTimeout(()=>toast(L(zh,en)),delay);
+}
+function neutralTick(){
+  /* unlock announcements (kill moment + old-save补发, each once) */
+  if(heavenNeutral())
+    announceOnce('heavenNeutralAnnounced',
+      '🕊️ 天界众生不再与你为敌','🕊️ Heaven no longer raises arms against you');
+  if(netherNeutral())
+    announceOnce('netherNeutralAnnounced',
+      '⚖️ 冥界众生不再与你为敌','⚖️ The Nether no longer raises arms against you');
+  if(bossKilled('bossMengpo')&&!(S.myth&&S.myth.keepOnDeath)){
+    ensureMyth().keepOnDeath=true;save();
+  }
+  if(keepOnDeath())
+    announceOnce('keepOnDeathAnnounced',
+      '🍵 忘川不忘:死亡不再掉落','🍵 Lethe Unforgotten: death takes nothing from you');
+  /* neutral mobs: calm unless provoked; provoke expires -> back to neutral */
+  for(const e of slimes){
+    if(!isNeutralMob(e))continue;
+    if(e.provokedUntil&&S.time>=e.provokedUntil){
+      e.provoked=false;e.provokedUntil=0;
+      if(e.aggro){e.aggro=false;e.returning=true;}
+    }else if(!e.provoked&&e.aggro){
+      e.aggro=false;e.returning=true;
+    }
+  }
+  /* death overlay subtitle */
+  const dov=$('deathOverlay');
+  if(dov&&!dov.hidden&&keepOnDeath()){
+    const sub=dov.querySelectorAll('div')[1];
+    if(sub&&!sub.textContent.includes('忘川不忘'))
+      sub.textContent=L('🍵 忘川不忘:物品装备属性全部保留 · 生命和饱食回满 · 有床在床边醒来,没有床在出生区附近重生',
+                        '🍵 Lethe Unforgotten: gear and stats kept · health & food restored · wake by your bed or near spawn');
+  }
+}
+function rankTestKillBoss(kind){
+  if(!S.bossDown)S.bossDown={};
+  S.bossDown[kind]=S.time;
+  const m=ensureMyth();
+  if(kind==='bossGuardCaptain')delete m.heavenNeutralAnnounced;
+  if(kind==='bossJudge')delete m.netherNeutralAnnounced;
+  if(kind==='bossMengpo'){delete m.keepOnDeathAnnounced;}
+  neutralTick();save();updateHud();
+  toast('🧪 已模拟击杀 '+((BOSS_DEFS[kind]||{}).name||kind));
+}
+function rankTestClearNeutral(){
+  if(S.bossDown){
+    delete S.bossDown.bossGuardCaptain;
+    delete S.bossDown.bossJudge;
+    delete S.bossDown.bossMengpo;
+  }
+  const m=ensureMyth();
+  delete m.heavenNeutralAnnounced;delete m.netherNeutralAnnounced;
+  delete m.keepOnDeath;delete m.keepOnDeathAnnounced;
+  save();updateHud();
+  toast('🧪 中立/死亡不掉落状态已清除');
+}
+/* ================= 传送门场景装饰(强制执行,不受画质降级) =================
+   落点一屏内直接可见:天界彩虹桥+圣光柱+花园,冥界冥灯环+彼岸花+冥河;
+   主世界两传送门同样带拱门/冥灯。确定性位置,不依赖区块生成/概率刷装饰,
+   禁刷怪半径不排除装饰。 */
+function portalDecor(t){
+  if(!running||S.dead>0)return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+  const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  const rainbow=(cx,cy,r,alpha)=>{
+    const cols=['255,110,110','255,180,90','255,235,130','140,235,160','120,200,255','190,150,255'];
+    ctx.lineWidth=TS*.3;
+    cols.forEach((c,i)=>{ctx.strokeStyle='rgba('+c+','+alpha+')';ctx.beginPath();
+      ctx.arc(cx,cy,r-i*TS*.3,Math.PI*1.06,Math.PI*1.94);ctx.stroke();});
+  };
+  const pillar=(sx,sy,hgt)=>{
+    const g=ctx.createLinearGradient(0,sy-hgt-TS*3.4,0,sy);
+    g.addColorStop(0,'rgba(255,244,200,0)');
+    g.addColorStop(1,'rgba(255,240,180,.34)');
+    ctx.fillStyle=g;ctx.fillRect(sx-TS*.5,sy-hgt-TS*3.4,TS,hgt+TS*3.4);
+    ctx.fillStyle='#faf5ea';ctx.fillRect(sx-TS*.17,sy-hgt,TS*.34,hgt);
+    ctx.fillStyle='#e2d6c0';ctx.fillRect(sx+TS*.05,sy-hgt,TS*.12,hgt);
+    ctx.fillStyle='#e8b93c';
+    ctx.fillRect(sx-TS*.3,sy-hgt-TS*.3,TS*.6,TS*.3);
+    ctx.fillRect(sx-TS*.3,sy-TS*.26,TS*.6,TS*.26);
+    circ(sx,sy-hgt-TS*.55,TS*.14,'#fff3c4');
+  };
+  const lantern=(sx,sy,label)=>{
+    ctx.strokeStyle='rgba(40,26,44,.95)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx,sy-TS*1.5);ctx.stroke();
+    const fl=.75+.25*Math.sin(t*4+sx*.05);
+    const g=ctx.createRadialGradient(sx,sy-TS*1.7,1,sx,sy-TS*1.7,TS*.95);
+    g.addColorStop(0,'rgba(190,230,255,'+(.9*fl)+')');
+    g.addColorStop(.45,'rgba(140,190,255,.4)');
+    g.addColorStop(1,'rgba(120,160,255,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy-TS*1.7,TS*.95,0,6.283);ctx.fill();
+    circ(sx,sy-TS*1.7,TS*.17,'#dff2ff');
+    circ(sx,sy-TS*1.7,TS*.08,'#ffffff');
+    if(label){
+      ctx.font='700 '+Math.round(TS*.32)+'px serif';ctx.textAlign='center';
+      ctx.fillStyle='#dff2ff';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=5;
+      ctx.fillText(L('冥灯','Nether Lantern'),sx,sy-TS*2.15+Math.sin(t*3+sx)*2);
+      ctx.shadowBlur=0;
+    }
+  };
+  const flowers=(cx,cy,heaven)=>{
+    const cols=heaven?['#ffb7d5','#ffffff','#ffe9a8','#ffc4a3']
+                     :['#ff4d6d','#e63950','#ff7a90','#c9184a'];
+    for(let i=0;i<34;i++){
+      const a=i*2.39996,r=TS*(1.9+hash(i,71,seed)*3.6);
+      const fx=cx+Math.cos(a)*r,fy=cy+Math.sin(a)*r*.5+TS*.2;
+      if(fx<-30||fx>W+30||fy<-30||fy>H+30)continue;
+      ctx.strokeStyle=heaven?'rgba(120,170,110,.8)':'rgba(90,40,60,.9)';
+      ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy-TS*.22);ctx.stroke();
+      const col=cols[i%4];
+      for(let p=0;p<5;p++){
+        const pa=p/5*6.283+t*.4;
+        circ(fx+Math.cos(pa)*TS*.09,fy-TS*.26+Math.sin(pa)*TS*.06,TS*.075,col);
+      }
+      circ(fx,fy-TS*.26,TS*.05,heaven?'#ffd65c':'#ffe3ec');
+    }
+  };
+  if(here){
+    const R=REALM[here],px0=R.x+64.5,py0=R.y+64.5;
+    if(Math.hypot(S.px-px0,S.py-py0)>38){ctx.restore();return;}
+    const cx=ix(px0,py0),cy=iy(px0,py0,here==='heaven'?1:0);
+    if(here==='heaven'){
+      rainbow(cx,cy-TS*.5,TS*4.7,.55);           /* 彩虹桥外拱 */
+      rainbow(cx,cy-TS*.5,TS*3.55,.85);          /* 彩虹桥内拱 */
+      for(const[dx,dy]of[[-3.4,-1.2],[3.4,-1.2],[-5,1.6],[5,1.6],[-2.2,3.4],[2.2,3.4]]){
+        const sx=ix(px0+dx,py0+dy),sy=iy(px0+dx,py0+dy,1);
+        if(sx>-70&&sx<W+70&&sy>-TS*5&&sy<H+70)pillar(sx,sy,TS*2.7);
+      }
+      flowers(cx,cy,true);                        /* 圣光花园 */
+      /* holy light rays over the plaza */
+      for(let i=0;i<5;i++){
+        const bx=cx+(i-2)*TS*2.4+Math.sin(t*.3+i)*TS*.4;
+        const g=ctx.createLinearGradient(bx,cy-TS*7,bx+TS,cy);
+        g.addColorStop(0,'rgba(255,244,200,0)');
+        g.addColorStop(1,'rgba(255,240,180,.20)');
+        ctx.fillStyle=g;ctx.beginPath();
+        ctx.moveTo(bx-TS*.45,cy-TS*7);ctx.lineTo(bx+TS*.45,cy-TS*7);
+        ctx.lineTo(bx+TS*1.3,cy);ctx.lineTo(bx-TS*.2,cy);
+        ctx.closePath();ctx.fill();
+      }
+    }else{
+      /* 冥河带:广场南缘一条魂河 + 骨桥 */
+      const ry=py0+11;
+      const x1=ix(px0-16,ry),y1=iy(px0-16,ry,0);
+      const x2=ix(px0+16,ry),y2=iy(px0+16,ry,0);
+      if(y1<H+120&&y2>-120){
+        const g=ctx.createLinearGradient(0,Math.min(y1,y2)-TS,0,Math.max(y1,y2)+TS*2);
+        g.addColorStop(0,'rgba(70,140,220,0)');
+        g.addColorStop(.5,'rgba(80,160,235,.42)');
+        g.addColorStop(1,'rgba(70,140,220,0)');
+        ctx.fillStyle=g;ctx.beginPath();
+        ctx.moveTo(x1,y1-TS*.7);ctx.lineTo(x2,y2-TS*.7);
+        ctx.lineTo(x2,y2+TS*1.5);ctx.lineTo(x1,y1+TS*1.5);
+        ctx.closePath();ctx.fill();
+        ctx.strokeStyle='rgba(190,230,255,.55)';ctx.lineWidth=2;
+        for(let i=0;i<22;i++){
+          const f=(hash(i,83,seed)+t*.03)%1;
+          const sx=x1+(x2-x1)*f,sy=y1+(y2-y1)*f+Math.sin(t*2+i)*TS*.18;
+          ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+TS*.8,sy);ctx.stroke();
+        }
+        const bx=ix(px0,ry),by=iy(px0,ry,0);
+        ctx.strokeStyle='rgba(235,230,215,.9)';ctx.lineWidth=3.4;
+        for(let i=-2;i<=2;i++){
+          ctx.beginPath();ctx.arc(bx+i*TS*.95,by+TS*.25,TS*.62,Math.PI,0);ctx.stroke();
+        }
+        ctx.font='700 '+Math.round(TS*.34)+'px serif';ctx.textAlign='center';
+        ctx.fillStyle='#dff2ff';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=5;
+        ctx.fillText(L('冥河','River of Souls'),bx,by-TS*1.15);
+        ctx.shadowBlur=0;
+      }
+      flowers(cx,cy,false);                       /* 彼岸花海 */
+      for(let i=0;i<6;i++){                       /* 冥灯环 */
+        const a=i/6*6.283+.5;
+        const sx=ix(px0+Math.cos(a)*4.4,py0+Math.sin(a)*4.4);
+        const sy=iy(px0+Math.cos(a)*4.4,py0+Math.sin(a)*4.4,0);
+        if(sx>-70&&sx<W+70&&sy>-TS*4&&sy<H+70)lantern(sx,sy,i%2===0);
+      }
+    }
+  }else if(!dgLoc(Math.floor(S.px),Math.floor(S.py))){
+    /* main-world portals: same scene decor,贴身可见 */
+    if(heavenUnlocked()){
+      const p=portalPos('heaven');
+      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<30){
+        const cx=ix(p.x+.5,p.y+.5),cy=iy(p.x+.5,p.y+.5,getH(p.x,p.y));
+        rainbow(cx,cy-TS*.4,TS*2.9,.8);
+        pillar(cx-TS*2.3,cy+TS*.3,TS*2.1);
+        pillar(cx+TS*2.3,cy+TS*.3,TS*2.1);
+        flowers(cx,cy,true);
+      }
+    }
+    if(netherUnlocked()){
+      const p=portalPos('nether');
+      if(Math.hypot(S.px-(p.x+.5),S.py-(p.y+.5))<30){
+        const cx=ix(p.x+.5,p.y+.5),cy=iy(p.x+.5,p.y+.5,getH(p.x,p.y));
+        flowers(cx,cy,false);
+        lantern(cx-TS*2.2,cy+TS*.35,true);
+        lantern(cx+TS*2.2,cy+TS*.35,false);
+        lantern(cx-TS*3.4,cy-TS*.6,false);
+        lantern(cx+TS*3.4,cy-TS*.6,true);
+      }
+    }
+  }
+  ctx.restore();
+}
+/* keys help */
+try{
+  const kp=$('keysPC');
+  if(kp){const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=L('双击空格','Double-tap Space');
+    dd.textContent=L('混沌位格飞行开关;飞行中长按空格上升、Shift下降、松开悬停',
+                     'Chaos Rank flight toggle; hold Space to rise, Shift to descend, release to hover');
+    kp.appendChild(dt);kp.appendChild(dd);}
+  const kt=$('keysTouch');
+  if(kt){const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent='🪽';dd.textContent=L('混沌位格:点🪽飞行,▲▼升降',
+                                        'Chaos Rank: tap 🪽 to fly, ▲▼ to rise/descend');
+    kt.appendChild(dt);kt.appendChild(dd);}
+}catch(e){}
+try{const tv=$('titleVer');if(tv)tv.textContent=L(CHAR_VER[0],CHAR_VER[1]);}catch(e){}
+/* test helpers (test panel buttons) */
+function rankTestGrant(kind){
+  if(grantRank(kind))toast('🧪 已授予'+(kind==='angel'?'神圣天使位格':'幽冥魔诡位格'));
+  else toast('🧪 未授予:已有该位格,或未解锁三相且已有另一位格(互斥)');
+}
+function rankTestChaos(){
+  const m=ensureMyth();m.angelRank=true;m.netherRank=true;m.chaosRank=true;
+  save();updateHud();syncFlyBtns();
+  toast('🧪 混沌位格已集齐:双击空格 / 🪽按钮飞行');
+}
+function rankTestClear(){
+  const m=ensureMyth();
+  m.angelRank=false;m.netherRank=false;m.chaosRank=false;
+  flying=false;save();updateHud();syncFlyBtns();
+  toast('🧪 位格已清除');
+}
+function rankTestEmperorTp(){
+  if(!S.bossDown)S.bossDown={};
+  S.bossDown.bossKing10=S.time;
+  realmTeleport('nether');
+  const h=emperorHome();
+  S.px=h.x;S.py=h.y+4;S.pz=0;S.vz=0;prevGroundH=null;
+  warmSync(S.px,S.py);ensureEmperor();save();updateHud();
+  toast('🧪 已传送审判高台:幽冥大帝在前方,按F/点按对话');
+}
+window.__wilds.rank={netherRank,chaosRank,rankAttrBonus,triReady,tenKingsDone,
+  ensureEmperor,emperorHome,grantRank,checkFuse,rankTalk,toggleFly,
+  get flying(){return flying;},get flyH(){return flyH;},
+  testGrant:rankTestGrant,testChaos:rankTestChaos,testClear:rankTestClear,
+  testEmperorTp:rankTestEmperorTp,heavenNeutral,netherNeutral,keepOnDeath,
+  isNeutralMob,bossKilled,testKillBoss:rankTestKillBoss,
+  testClearNeutral:rankTestClearNeutral};
+Object.assign(window.__wilds,{damageMonster,interactNearest});
+
 
 hasSave=load();
 if(!hasSave)newWorld();
