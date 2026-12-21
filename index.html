@@ -922,8 +922,23 @@ function caveAt(x,y){
 let dgFadeT=0,dgSpawnT=2,dgAmbientT=3,dgTrapCd=0,dgPromptT=0;
 function dgFade(text){
   const f=$('respawnFade');if(!f)return;
-  f.textContent=text;f.hidden=false;
-  clearTimeout(dgFadeT);dgFadeT=setTimeout(()=>{f.hidden=true;},900);
+  f.textContent=text;f.hidden=false;f._shownAt=Date.now();
+  f.style.pointerEvents='none';
+  clearTimeout(dgFadeT);dgFadeT=setTimeout(()=>{f.hidden=true;},550);
+}
+/* teleport/respawn overlay watchdog: never let a fade cover the game
+   (chunk-gen hitches can delay timers; force-hide and stay operable) */
+setInterval(()=>{
+  const f=$('respawnFade');
+  if(f&&!f.hidden&&Date.now()-(f._shownAt||0)>1300)f.hidden=true;
+},400);
+window.addEventListener('pointerdown',()=>{const f=$('respawnFade');if(f)f.hidden=true;},true);
+window.addEventListener('keydown',()=>{const f=$('respawnFade');if(f)f.hidden=true;},true);
+function warmSync(wx,wy){
+  try{const pcx=Math.floor(wx/16),pcy=Math.floor(wy/16);
+    chunk(pcx,pcy);chunk(pcx+1,pcy);chunk(pcx-1,pcy);chunk(pcx,pcy+1);chunk(pcx,pcy-1);
+  }catch(e){}
+  try{warmAround(wx,wy,3);}catch(e){}
 }
 function dgEnter(floor,fromX,fromY){
   const d=ensureDg();
@@ -931,7 +946,7 @@ function dgEnter(floor,fromX,fromY){
   d.maxFloor=Math.max(d.maxFloor,floor);
   const g=dgGen(floor),o=dgOrigin(floor);
   slimes=[];deer=[];npcs=[];arrows=[];lockTarget=null;
-  S.px=o.x+g.entry.cx+.5;S.py=o.y+g.entry.cy+.5;S.pz=0;S.vz=0;prevGroundH=null;
+  S.px=o.x+g.entry.cx+.5;S.py=o.y+g.entry.cy+.5;S.pz=0;S.vz=0;prevGroundH=null;warmSync(S.px,S.py);
   dgFade('⛏️ 地下城 · 第 '+floor+' 层');
   toast('⛏️ 地下城第'+floor+'层:越深矿石越好怪越强,火把/灯照明驱怪;楼梯口按 F 上下层');
   SFX.door();vibrate(40);
@@ -943,7 +958,7 @@ function dgExit(){
   slimes=[];arrows=[];lockTarget=null;
   S.px=Number.isFinite(d.returnX)?d.returnX:S.sx;
   S.py=Number.isFinite(d.returnY)?d.returnY:S.sy;
-  S.pz=0;S.vz=0;prevGroundH=null;
+  S.pz=0;S.vz=0;prevGroundH=null;warmSync(S.px,S.py);
   dgFade('🌤️ 回到地面');
   toast('回到地面了,地下进度与宝箱记录已保存');
   SFX.door();updateHud();save();
@@ -956,7 +971,7 @@ function dgGoFloor(floor){
   const spot=goingDown?g.entry:(g.down||g.entry);
   S.px=o.x+(spot.cx!==undefined?spot.cx:spot.x)+.5;
   S.py=o.y+(spot.cy!==undefined?spot.cy:spot.y)+.5;
-  S.pz=0;S.vz=0;prevGroundH=null;
+  S.pz=0;S.vz=0;prevGroundH=null;warmSync(S.px,S.py);
   dgFade('⛏️ 地下城 · 第 '+floor+' 层');
   toast('地下城第'+floor+'层'+(floor===DG_FLOORS?':深处有强大的气息…攻击深渊矿主即可开战':''));
   SFX.door();vibrate(35);
@@ -9096,8 +9111,8 @@ respawn=function(showToast,skipHud){
   if(SET.cut&&showToast!==false&&running){
     const f=$('respawnFade');
     f.textContent=L('🌅 你再次醒来……','🌅 You wake again…');
-    f.hidden=false;
-    clearTimeout(f._t);f._t=setTimeout(()=>{f.hidden=true;},650);
+    f.hidden=false;f._shownAt=Date.now();f.style.pointerEvents='none';
+    clearTimeout(f._t);f._t=setTimeout(()=>{f.hidden=true;},500);
   }
 };
 $('respawnFade').addEventListener('pointerdown',()=>{$('respawnFade').hidden=true;});
@@ -11380,7 +11395,7 @@ function realmTeleport(kind){
     toast(kind==='heaven'?L('☁️ 天界:云端浮岛,天使守卫巡逻,采集天界星辉','☁️ Heaven: floating isles, angel guards, gather starlight')
       :L('💀 冥界:冥河与亡灵,审判庭在中央,采集冥界魂晶','💀 Nether: river of souls and wraiths, gather soul crystals'));}
   S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;realmSpawnT=0;
-  warmAround(S.px,S.py,2);SFX.door();vibrate(50);updateHud();save();
+  warmSync(S.px,S.py);SFX.door();vibrate(50);updateHud();save();
 }
 function mythTick(dt){
   portalCd=Math.max(0,portalCd-dt);mythT+=dt;
@@ -11598,8 +11613,13 @@ window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalP
     if(T.god){S.hp=maxHp();S.food=100;S.mana=maxMana();S.stamina=100;}
     if(T.inf)for(const k in S.inv)if(S.inv[k]<999)S.inv[k]=999;
   },700);
-  const tp=(x,y,label)=>{S.px=x;S.py=y;S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;
-    S.safeT=Math.max(S.safeT||0,2);warmAround(x,y,2);updateHud();save();
+  const tp=(x,y,label)=>{warmSync(x,y);
+    S.px=x;S.py=y;S.pz=0;S.vz=0;prevGroundH=null;slimes=[];arrows=[];lockTarget=null;
+    S.safeT=Math.max(S.safeT||0,2);
+    const f=$('respawnFade');if(f)f.hidden=true;
+    if(invOpen)closeInvMenu();if(craftOpen)closeCraftPanel();
+    joy.x=joy.y=0;for(const k in K)K[k]=false;running=true;last=performance.now();
+    updateHud();save();
     toast('🧪 传送:'+label+' ('+Math.round(x)+','+Math.round(y)+')');closePanel();};
   const grantAll=()=>{
     for(const [k] of INV_NAMES)S.inv[k]=999;
