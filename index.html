@@ -11436,7 +11436,7 @@ try{const tv=$('titleVer');if(tv)tv.textContent=MYTH_VER[LANG==='en'?1:0];}catch
 /* ---- mythic renames (keys unchanged: old saves keep every item) ---- */
 const MYTH_NAMES={boss:'撼地者·泰坦蛮王',bossFlame:'焚天者·熔火虫母',bossFrost:'永冻者·极寒巫妖',bossOmen:'瘟疫君王·厄兆法皇',bossMine:'深渊之主·噬矿魔君',bossNightmare:'神之内魇·梦魇之源'};
 for(const k in MYTH_NAMES)if(BOSS_DEFS[k])BOSS_DEFS[k].name=MYTH_NAMES[k];
-const MYTH_ITEMS={magicStone:'星核魔法石',infIngot:'无尽神锭',diamond:'苍穹钻石',steel:'龙纹钢',flameCore:'焚天核心',barbHeart:'泰坦之心',frostCore:'永冻核心',omenCore:'瘟疫核心',earthCore:'大地母神核心',mineHeart:'深渊之心',magicCrystal:'星辉水晶',infShard:'无尽神格碎片',totemFlame:'焚天图腾',totemBarb:'泰坦图腾',totemFrost:'永冻图腾',totemOmen:'瘟疫图腾',huntMap:'讨伐神谕图',bandage:'圣光绷带',potionHp:'生命圣泉',potionMana:'法力星泉',enchantTable:'星界附魔台',blastFurnace:'熔火神炉',mineKey:'深渊之钥'};
+const MYTH_ITEMS={magicStone:'星核魔法石',infIngot:'无尽神锭',diamond:'苍穹钻石',steel:'龙纹钢',flameCore:'焚天核心',barbHeart:'泰坦之心',frostCore:'永冻核心',omenCore:'瘟疫核心',earthCore:'大地母神核心',mineHeart:'深渊之心',magicCrystal:'星辉水晶',infShard:'无尽神格碎片',totemFlame:'焚天图腾',totemBarb:'泰坦图腾',totemFrost:'永冻图腾',totemOmen:'瘟疫图腾',huntMap:'讨伐神谕图',bandage:'圣光绷带',potionHp:'生命光泉',potionMana:'法力星泉',enchantTable:'星界附魔台',blastFurnace:'熔火神炉',mineKey:'深渊之钥'};
 for(const e of INV_NAMES)if(MYTH_ITEMS[e[0]])e[1]=MYTH_ITEMS[e[0]];
 INV_NAMES.push(['soulCrystal','冥界魂晶'],['starlight','天界星辉'],['angelFeather','天使之羽'],['soulShard','亡魂碎片']);
 Object.assign(ITEM_ICONS,{soulCrystal:'🔮',starlight:'⭐',angelFeather:'🪶',soulShard:'👻'});
@@ -11634,7 +11634,7 @@ render=function(t){
       ctx.fillStyle='rgba('+col+',.9)';
       ctx.beginPath();ctx.arc(cx+Math.cos(a)*TS*1.5,cy+Math.sin(a)*TS*.72,2.6,0,6.283);ctx.fill();}
     /* rising vortex particles */
-    const vn=PERF.level>=2?8:16;
+    const vn=16; /* forced FX */
     for(let i=0;i<vn;i++){
       const ph=(t*.35+hash(i,7,seed))%1,a=ph*9+i*2.4;
       const rr=TS*.62*(1-ph*.55);
@@ -11654,7 +11654,7 @@ render=function(t){
   if(here){const R=REALM[here];drawPortal(R.x+64,R.y+64,here==='heaven'?'255,220,130':'170,120,255',L('↩ 荒野','↩ Wilds'));
     /* realm ambience */
     ctx.fillStyle=here==='heaven'?'rgba(255,244,200,.05)':'rgba(60,30,90,.09)';ctx.fillRect(0,0,W,H);
-    for(let i=0;i<(PERF.level>=2?10:26);i++){
+    for(let i=0;i<26;i++){
       const px=((hash(i,7,seed)+t*.012*(i%3+1))%1)*W,py=((hash(i,13,seed)+t*.02)%1)*H;
       ctx.fillStyle=here==='heaven'?'rgba(255,240,180,.8)':'rgba(190,150,255,.7)';
       ctx.beginPath();ctx.arc(px,py,1.8+((i*7)%3),0,6.283);ctx.fill();}
@@ -11671,7 +11671,7 @@ render=function(t){
     if(netherUnlocked()){const p=portalPos('nether');drawPortal(p.x,p.y,'170,120,255',L('💀 冥界','💀 Nether'));}
   }
   /* ---- mythic plane decor: heaven / nether / dungeon ---- */
-  const decorN=PERF.level>=2?10:PERF.level===1?18:30;
+  const decorN=30; /* forced FX */
   if(here==='heaven'){
     const R=REALM.heaven,cx0=ix(R.x+64.5,R.y+64.5),cy0=iy(R.x+64.5,R.y+64.5,2);
     /* rainbow bridge to the north */
@@ -11692,8 +11692,8 @@ render=function(t){
     /* holy spring */
     const sxp=ix(R.x+56.5,R.y+72.5),syp=iy(R.x+56.5,R.y+72.5,1);
     ctx.globalAlpha=.75;ctx.drawImage(mythGlow(),sxp-TS*2.4,syp-TS*2.4,TS*4.8,TS*4.8);ctx.globalAlpha=1;
-    ctx.fillStyle='rgba(160,225,255,.75)';ctx.beginPath();ctx.ellipse(sxp,syp,TS*1.7,TS*.8,0,0,6.283);ctx.fill();
-    ctx.font=Math.round(TS*.55)+'px serif';ctx.textAlign='center';ctx.fillText('⛲',sxp,syp-TS*.5+Math.sin(t*2)*2);
+    ctx.fillStyle='rgba(255,236,170,.85)';ctx.beginPath();ctx.ellipse(sxp,syp,TS*1.7,TS*.8,0,0,6.283);ctx.fill();
+    ctx.font=Math.round(TS*.55)+'px serif';ctx.textAlign='center';ctx.fillText('✨',sxp,syp-TS*.5+Math.sin(t*2)*2);
     /* drifting cloud sea */
     ctx.fillStyle='rgba(255,255,255,.34)';
     for(let i=0;i<decorN;i++){
@@ -13938,6 +13938,159 @@ window.__wilds.blood={BLOOD_ITEMS};
 
 /* ================= 两界特效强制执行(不受画质/性能降级关闭) ================= */
 window.__wilds.realmFxForced=true;
+
+/* ================= 实测修复:天界无水/禁刷区/传送门落点特效强制 ================= */
+const _getBFix=getB;
+getB=function(x,y){
+  const r=realmAt(x,y);
+  if(r==='heaven')return 15; /* heaven: quartz everywhere, no water at all */
+  return _getBFix(x,y);
+};
+let fixT=0;
+const _updateFix=update;
+update=function(dt){
+  _updateFix(dt);
+  try{
+    fixT+=dt;if(fixT<.25)return;fixT=0;
+    const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(!here)return;
+    const R=REALM[here],pcx=R.x+64.5,pcy=R.y+64.5;
+    const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
+    slimes=slimes.filter(e=>{
+      if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god')return true;
+      if(Math.hypot(e.x-pcx,e.y-pcy)<18)return false;      /* portal no-spawn zone */
+      if(bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<16))return false; /* boss no-spawn zone */
+      return true;
+    });
+  }catch(e){window.__fixErr=String(e&&e.stack||e);}
+};
+/* landing FX ring: always drawn, forced, strong */
+const _renderFix=render;
+render=function(t){
+  _renderFix(t);
+  try{
+    if(!running)return;
+    const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+    if(!here)return;
+    const R=REALM[here],px0=R.x+64.5,py0=R.y+64.5;
+    if(Math.hypot(S.px-px0,S.py-py0)>36)return;
+    const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+    const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+    const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    const cx=ix(px0,py0),cy=iy(px0,py0,here==='heaven'?1:0);
+    const heaven=here==='heaven';
+    const col=heaven?'255,214,92':'170,120,255';
+    const pulse=.8+.2*Math.sin(t*3.2);
+    /* ground rings */
+    for(let i=0;i<3;i++){
+      ctx.strokeStyle='rgba('+col+','+(.95-i*.22)*pulse+')';
+      ctx.lineWidth=4-i;
+      ctx.beginPath();
+      ctx.ellipse(cx,cy,TS*(2.6-i*.55),TS*(1.25-i*.26),0,t*(.7+i*.35),t*(.7+i*.35)+5.2);
+      ctx.stroke();
+    }
+    /* orbiting orbs / 冥灯 */
+    for(let i=0;i<12;i++){
+      const a=t*1.6+i*Math.PI/6;
+      const ox=cx+Math.cos(a)*TS*2.6,oy=cy+Math.sin(a)*TS*1.25-TS*.25;
+      const g=ctx.createRadialGradient(ox,oy,1,ox,oy,TS*.5);
+      g.addColorStop(0,heaven?'rgba(255,240,180,.95)':'rgba(190,150,255,.95)');
+      g.addColorStop(1,'rgba('+col+',0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(ox,oy,TS*.5,0,6.283);ctx.fill();
+      circ(ox,oy,3.2,'#fffdf4');
+    }
+    /* arch: rainbow (heaven) / dark gate (nether) */
+    if(heaven){
+      const cols=['255,110,110','255,180,90','255,235,130','140,235,160','120,200,255','190,150,255'];
+      ctx.lineWidth=TS*.34;
+      cols.forEach((c,i)=>{
+        ctx.strokeStyle='rgba('+c+',.75)';
+        ctx.beginPath();ctx.arc(cx,cy-TS*.4,TS*(3.6-i*.34),Math.PI*1.08,Math.PI*1.92);ctx.stroke();});
+    }else{
+      ctx.strokeStyle='rgba(120,80,200,.9)';ctx.lineWidth=TS*.3;
+      ctx.beginPath();ctx.arc(cx,cy-TS*.4,TS*3.4,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+      ctx.strokeStyle='rgba(255,90,110,.65)';ctx.lineWidth=TS*.16;
+      ctx.beginPath();ctx.arc(cx,cy-TS*.4,TS*3.05,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+    }
+    /* light pillar + rising particles (forced count) */
+    const pg=ctx.createLinearGradient(0,cy-TS*6,0,cy);
+    pg.addColorStop(0,'rgba('+col+',0)');
+    pg.addColorStop(1,'rgba('+col+','+.34*pulse+')');
+    ctx.fillStyle=pg;ctx.fillRect(cx-TS*.6,cy-TS*6,TS*1.2,TS*6);
+    for(let i=0;i<36;i++){
+      const ph=(hash(i,61,seed)+t*.22*(1+(i%3)*.4))%1;
+      const a=ph*10+i*2.39,rr=TS*1.9*(1-ph*.6);
+      ctx.fillStyle='rgba('+col+','+(.95*(1-ph))+')';
+      ctx.beginPath();
+      ctx.arc(cx+Math.cos(a)*rr,cy-ph*TS*3.4,2.6+(i%3),0,6.283);ctx.fill();
+    }
+    ctx.font='700 '+Math.round(TS*.42)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=6;
+    ctx.fillText(heaven?'🌈 天界传送门':'🏮 冥界传送门',cx,cy-TS*4.6);
+    ctx.shadowBlur=0;
+    ctx.restore();
+  }catch(e){window.__fixErr=String(e&&e.stack||e);}
+};
+window.__wilds.realmFix={};
+
+/* ================= 位面刷怪门控(根因修复:trySpawn 无位面门控) =================
+   入口审计:夜晚trySpawn/水鬼藤精/Boss召唤/宝箱守卫/测试召唤/联机同步/
+   旧存档残留/传送带入 —— 全部在此统一门控+每帧净化。 */
+const HEAVEN_OK=new Set(['angel','archangel','powerAngel','god',
+  'bossGuardCaptain','bossSeraph','bossVirtue','bossPower','bossDominion',
+  'bossThroneLeft','bossThroneRight']);
+const NETHER_OK=new Set(['yinchai','guizu','hellGhost','bossJudge','bossMengpo','bossYama',
+  'bossKing1','bossKing2','bossKing3','bossKing4','bossKing6','bossKing7',
+  'bossKing8','bossKing9','bossKing10']);
+function realmMobAllowed(r,kind){return r==='heaven'?HEAVEN_OK.has(kind):NETHER_OK.has(kind);}
+const _trySpawnGate=trySpawn;
+trySpawn=function(){
+  if(realmAt(Math.floor(S.px),Math.floor(S.py))){
+    ensureRealmBosses(); /* realm bosses only; guards via mythTick series */
+    return;
+  }
+  return _trySpawnGate();
+};
+const _bossSummonGate=bossSummon;
+bossSummon=function(e,kind,n,hp){
+  const r=e&&realmAt(Math.floor(e.x),Math.floor(e.y));
+  if(r==='heaven')return _bossSummonGate(e,Math.random()<.6?'angel':'archangel',n,Math.max(hp,60));
+  if(r==='nether')return _bossSummonGate(e,Math.random()<.6?'yinchai':'guizu',n,Math.max(hp,60));
+  return _bossSummonGate(e,kind,n,hp);
+};
+const _checkTreasureGuardsGate=checkTreasureGuards;
+checkTreasureGuards=function(){
+  if(realmAt(Math.floor(S.px),Math.floor(S.py)))return;
+  return _checkTreasureGuardsGate();
+};
+function purgeRealmMobs(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here)return 0;
+  const before=slimes.length;
+  slimes=slimes.filter(e=>{
+    const r=realmAt(Math.floor(e.x),Math.floor(e.y));
+    if(!r)return true;
+    return realmMobAllowed(r,e.kind);
+  });
+  if(typeof deer!=='undefined')deer=deer.filter(d=>!realmAt(Math.floor(d.x),Math.floor(d.y)));
+  return before-slimes.length;
+}
+const _updateGate=update;
+update=function(dt){
+  _updateGate(dt);
+  try{purgeRealmMobs();
+    for(const e of slimes){
+      const r=realmAt(Math.floor(e.x),Math.floor(e.y));
+      if(r&&!e.mythRealm){e.mythRealm=r;
+        if(ANGEL_TIERS[e.kind]){e.angelTier=e.kind;e.weak='shadow';e.mythName=ANGEL_TIERS[e.kind].name;}
+        if(NETHER_MOBS[e.kind]){e.netherTier=e.kind;e.weak='holy';
+          e.hellLayer=hellLayerAt(e.x,e.y);
+          e.mythName=e.kind==='hellGhost'?HELL_LAYERS[e.hellLayer]+'恶鬼':NETHER_MOBS[e.kind].name;}}
+    }
+  }catch(e){window.__gateErr=String(e&&e.stack||e);}
+};
+window.__wilds.mobGate={purgeRealmMobs,realmMobAllowed,HEAVEN_OK,NETHER_OK};
 
 hasSave=load();
 if(!hasSave)newWorld();
