@@ -7625,7 +7625,7 @@ if(sp&&(sp.dg||sp.t==='cave'))ents.push({k:sp.t,d:x+y+1+(sp.t==='dgTrap'||sp.t==
       drawBoat(isoX(S.boat.x,S.boat.y),isoY(S.boat.x,S.boat.y,0),t);
     }else if(e.k==='p'){
       const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
-      drawMountUnder(t);drawPlayer(gx,gy-(riding?TS*.42:0)-S.pz*TS*.85-(S.onBoat?TS*.38:0),t,gy);drawRemotePlayers(t);
+      drawMountUnder(t);drawPlayer(gx,gy-(riding?TS*.42:0)-S.pz*TS*.85-(S.onBoat?TS*.38+Math.sin(t*2.2)*TS*.03:0),t,gy); /* 人船同起伏 */drawRemotePlayers(t);
     }else if(e.k==='m'){
       const gx=isoX(e.e.x,e.e.y),gy=isoY(e.e.x,e.e.y,e.e.vh===undefined?getH(Math.floor(e.e.x),Math.floor(e.e.y)):e.e.vh);
       if(gx<-TS*3||gx>W+TS*3||gy<-TS*4||gy>H+TS*2)continue;
@@ -10544,10 +10544,7 @@ function petInteract(){
     const st=stAt(x,y);
     if(st&&st.t==='door'&&Math.hypot(x+.5-S.px,y+.5-S.py)<1.7)return false; // door first
   }
-  // mount toggle nearby
-  if(S.mount&&mountEnt&&Math.hypot(mountEnt.x-S.px,mountEnt.y-S.py)<2.4){
-    toggleRide();return true;
-  }
+  /* F 只互动/对话/传送门:上下马只用 K 键与手机按钮,不在此触发 */
   let best=null,bd=2.3;
   for(const e of wildPets){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best=e;}}
   if(!best)return false;
@@ -10561,7 +10558,7 @@ function petInteract(){
     if(def.mount){
       S.inv.saddle--;S.mount={kind:best.kind,name:def.name,armor:0};
       mountEnt={x:best.x,y:best.y,ph:0};
-      toast('🎉 驯服了'+def.name+'!靠近按 F 或 K 上马,移速×'+def.speed);
+      toast('🎉 驯服了'+def.name+'!靠近按 K 上马,移速×'+def.speed);
     }else{
       S.pet={kind:best.kind,name:def.name,lv:1,xp:0,bond:60,hp:def.hp,mode:'follow'};
       petEnt={x:best.x,y:best.y,ph:0};
@@ -10574,7 +10571,7 @@ function petInteract(){
 function toggleRide(){
   if(!S.mount){toast(L('还没有坐骑:喂野马苹果/灵鹿浆果+马鞍驯服','No mount yet'));return;}
   riding=!riding;
-  if(riding){if(!mountEnt)mountEnt={x:S.px,y:S.py,ph:0};mountEnt.x=S.px;mountEnt.y=S.py;toast('🐴 上马!移速大幅提升,跳跃更高,战斗冲锋加成;F/K 下马');}
+  if(riding){if(!mountEnt)mountEnt={x:S.px,y:S.py,ph:0};mountEnt.x=S.px;mountEnt.y=S.py;toast('🐴 上马!移速大幅提升,跳跃更高,战斗冲锋加成;K 下马');}
   else toast('下马');
   SFX.ui&&SFX.ui();
 }
@@ -10680,7 +10677,7 @@ RECIPES.push({id:'horseArmor',name:'马铠',icon:'🛡️',cost:{iron:6,wood:4},
 function drawMountUnder(t){
   if(riding&&S.mount){
     const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
-    drawMountShape(gx,gy-TS*.18,S.mount.kind,t);
+    drawMountShape(gx,gy-TS*.18-S.pz*TS*.85,S.mount.kind,t); /* 人马同高同步 */
     // mount stamina bar
     ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(gx-TS*.4,gy+TS*.42,TS*.8,TS*.1);
     ctx.fillStyle='#7fe07f';ctx.fillRect(gx-TS*.4,gy+TS*.42,TS*.8*mountStam/100,TS*.1);
@@ -12217,7 +12214,7 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
     section('宠物/坐骑/联机',[
       ['🐺 小狼',()=>{S.pet={kind:'wolf',name:'小狼',lv:5,mode:'follow'};save();toast('🧪 小狼已获得');closePanel();}],
       ['🦉 猫头鹰',()=>{S.pet={kind:'owl',name:'猫头鹰',lv:5,mode:'follow'};save();closePanel();}],
-      ['🐴 野马坐骑',()=>{S.mount={kind:'horse',name:'野马'};S.inv.saddle=99;save();toast('🧪 野马已获得,靠近按F/K骑乘');closePanel();}],
+      ['🐴 野马坐骑',()=>{S.mount={kind:'horse',name:'野马'};S.inv.saddle=99;save();toast('🧪 野马已获得,靠近按K骑乘');closePanel();}],
       ['🦌 灵鹿坐骑',()=>{S.mount={kind:'deerM',name:'灵鹿'};save();closePanel();}],
       ['🌐 联机面板',()=>{closePanel();openMp();}],
     ]);
@@ -13175,7 +13172,7 @@ function openGodTalk(){
   let i=0;
   const draw=()=>{
     const last=i>=lines.length-1;
-    godTalkEl.innerHTML='<div style="margin:0 12px calc(84px + env(safe-area-inset-bottom));max-width:560px;width:100%;background:rgba(255,250,235,.96);border:2px solid #e8b93c;border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);color:#5a4310;font-family:serif">'
+    godTalkEl.innerHTML='<div style="margin:0 12px calc(84px + var(--safe-bottom,0px));max-width:560px;width:100%;background:rgba(255,250,235,.96);border:2px solid #e8b93c;border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);color:#5a4310;font-family:serif">'
       +'<div style="font-size:19px;line-height:1.6">'+lines[i]+'</div>'
       +'<div style="text-align:right;margin-top:12px"><button type="button" id="godTalkBtn" style="font-size:16px;padding:8px 22px;border-radius:999px;border:0;background:#e8b93c;color:#fff;font-weight:700;cursor:pointer">'
       +(last?(angelRank()?'告退':'接受位格'):'继续')+'</button></div></div>';
@@ -14142,7 +14139,7 @@ function checkFuse(announce){
   spawnP(S.px,S.py,'star',60);spawnP(S.px,S.py,'poison',40);
   try{addRing(S.px,S.py,2.2,'199,146,255');addRing(S.px,S.py,1.5,'255,214,92');}catch(e){}
   if(announce!==false)
-    toast(L('🌌 神圣与幽冥相融——获得「混沌位格」!全属性+10 · 对两界怪物伤害+120% · 双击空格飞行',
+    toast(L('🌌 神圣与幽冥相融——获得「混沌位格」!全属性+10 · 对两界怪物伤害+120% · 长按空格起飞',
             '🌌 Holy and Nether merge — Chaos Rank! All stats +10 · +120% vs realm foes · double-tap Space to fly'));
   save();updateHud();syncFlyBtns();
   return true;
@@ -14212,7 +14209,7 @@ function rankTalk(who){
   let i=0;
   const draw=()=>{
     const last=i>=lines.length-1;
-    rankTalkEl.innerHTML='<div style="margin:0 12px calc(84px + env(safe-area-inset-bottom));max-width:560px;width:100%;background:'
+    rankTalkEl.innerHTML='<div style="margin:0 12px calc(84px + var(--safe-bottom,0px));max-width:560px;width:100%;background:'
       +(dark?'rgba(26,12,20,.97)':'rgba(255,250,235,.96)')
       +';border:2px solid '+(dark?'#a8324a':'#e8b93c')
       +';border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.45);color:'
@@ -14284,7 +14281,7 @@ damageMonster=function(e,dmg){
     e.provoked=true;e.provokedUntil=S.time+12;e.aggro=true;e.returning=false;
   }
   const r=_dmgRank(e,dmg);
-  if(e&&dmg>0&&netherRank()&&!S.dead)
+  if(e&&dmg>0&&netherRank()&&!S.dead&&e.kind!=='god'&&e.kind!=='netherEmperor')
     S.hp=Math.min(maxHp(),S.hp+Math.min(3,dmg*.04)); /* 幽冥吸血 4% */
   return r;
 };
@@ -14389,9 +14386,9 @@ render=function(t){
   }catch(e){}
 };
 /* ================= 飞行 (混沌位格) =================
-   电脑:双击空格开关 · 长按空格上升 · 长按 Shift 下降(到底自动落地) · 松开悬停
+   电脑:地面长按空格起飞 · 空中空格落地 · Shift加速 Ctrl减速 · ▲▼升降
    手机:🪽按钮开关,飞行中 ▲▼ 升降。飞行可越墙/高差/虚空,位面边界钳制不飞出。 */
-let flying=false,flyH=2.4,flyUpHeld=false,flyDnHeld=false,flyLandT=0,lastSpaceTap=0;
+let flying=false,flyH=2.4,flyUpHeld=false,flyDnHeld=false,flyLandT=0,spaceDownAt=0,flyLanding=false;
 const flyBtns={};
 function mkFlyBtn(id,label,right,bottom){
   const b=document.createElement('button');
@@ -14402,7 +14399,7 @@ function mkFlyBtn(id,label,right,bottom){
     +'font:700 15px var(--font);pointer-events:auto;touch-action:none;cursor:pointer';
   $('app').appendChild(b);flyBtns[id]=b;return b;
 }
-mkFlyBtn('flyBtn','🪽飞行',22,276);
+mkFlyBtn('flyBtn','🪽飞行',22,296);
 mkFlyBtn('flyUpBtn','▲升',88,276);
 mkFlyBtn('flyDnBtn','▼降',154,276);
 function syncFlyBtns(){
@@ -14426,8 +14423,8 @@ function toggleFly(force){
   if(flying){
     flyH=Math.max(1.8,Math.min(6,(S.pz||0)+1.8));
     S.vz=0;
-    toast(L('🪽 飞行!长按空格上升 · Shift下降 · 双击空格落地',
-            '🪽 Flying! Hold Space to rise · Shift to descend · double-tap Space to land'));
+    toast(L('🪽 飞行!Shift加速 · Ctrl减速 · 空格落地 · ▲▼升降',
+            '🪽 Flying! Shift boost · Ctrl slow · Space to land · ▲▼ rise/sink'));
     spawnP(S.px,S.py,'star',18);
   }else{
     S.vz=0;
@@ -14449,9 +14446,11 @@ document.addEventListener('keydown',e=>{
   const tg=e.target;
   if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.isContentEditable))return;
   if(!chaosRank())return;
-  const now=performance.now();
-  if(now-lastSpaceTap<340){lastSpaceTap=0;toggleFly();}
-  else lastSpaceTap=now;
+  if(flying){flyLanding=true;}          /* 空中按空格:平滑落地 */
+  else spaceDownAt=performance.now();   /* 地面长按空格起飞(短按跳跃) */
+},true);
+document.addEventListener('keyup',e=>{
+  if(e.code==='Space')spaceDownAt=0;
 },true);
 function clampFlyBounds(){
   const r=realmAt(Math.floor(S.px),Math.floor(S.py));
@@ -14483,15 +14482,20 @@ update=function(dt){
         if(typeof maxMana==='function')S.mana=Math.min(maxMana(),(S.mana||0)+dt*1.2);
       }
     }
+    if(!flying&&chaosRank()&&running&&!S.dead&&spaceDownAt
+       &&performance.now()-spaceDownAt>=350&&(S.pz||0)<1.3&&!S.onBoat){
+      spaceDownAt=0;toggleFly(true);
+    }
     /* flight physics: hold height layer, core collision sees pz>1 (over walls) */
     if(flying){
       if(!chaosRank()||S.dead>0||S.onBoat){flying=false;syncFlyBtns();}
       else{
-        const up=K.Space||flyUpHeld,dn=K.ShiftLeft||K.ShiftRight||flyDnHeld;
+        const up=flyUpHeld,dn=flyDnHeld||flyLanding;
         if(up&&!dn){flyH=Math.min(6,flyH+2.6*dt);flyLandT=0;}
         else if(dn&&!up){
-          flyH=Math.max(1.15,flyH-2.6*dt);
-          if(flyH<=1.16){flyLandT+=dt;
+          flyH=Math.max(flyLanding?0:1.15,flyH-(flyLanding?3.4:2.6)*dt);
+          if(flyLanding&&S.pz<.08){flyLanding=false;toggleFly(false);S.pz=0;S.vz=0;prevGroundH=null;}
+          else if(!flyLanding&&flyH<=1.16){flyLandT+=dt;
             if(flyLandT>.45){toggleFly(false);S.pz=0;S.vz=0;prevGroundH=null;}}
           else flyLandT=0;
         }else flyLandT=0;
@@ -14669,11 +14673,8 @@ function portalDecor(t){
     ctx.strokeStyle='rgba(40,26,44,.95)';ctx.lineWidth=3;
     ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx,sy-TS*1.5);ctx.stroke();
     const fl=.75+.25*Math.sin(t*4+sx*.05);
-    const g=ctx.createRadialGradient(sx,sy-TS*1.7,1,sx,sy-TS*1.7,TS*.95);
-    g.addColorStop(0,'rgba(190,230,255,'+(.9*fl)+')');
-    g.addColorStop(.45,'rgba(140,190,255,.4)');
-    g.addColorStop(1,'rgba(120,160,255,0)');
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy-TS*1.7,TS*.95,0,6.283);ctx.fill();
+    drawGlow('lantern',[[0,'rgba(190,230,255,.9)'],[.45,'rgba(140,190,255,.4)'],[1,'rgba(120,160,255,0)']],
+      sx,sy-TS*1.7,TS*.95,fl);
     circ(sx,sy-TS*1.7,TS*.17,'#dff2ff');
     circ(sx,sy-TS*1.7,TS*.08,'#ffffff');
     if(label){
@@ -14694,10 +14695,13 @@ function portalDecor(t){
       ctx.lineWidth=1.6;
       ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy-TS*.22);ctx.stroke();
       const col=cols[i%4];
+      ctx.fillStyle=col;ctx.beginPath();
       for(let p=0;p<5;p++){
         const pa=p/5*6.283+t*.4;
-        circ(fx+Math.cos(pa)*TS*.09,fy-TS*.26+Math.sin(pa)*TS*.06,TS*.075,col);
+        const px2=fx+Math.cos(pa)*TS*.09,py2=fy-TS*.26+Math.sin(pa)*TS*.06;
+        ctx.moveTo(px2+TS*.075,py2);ctx.arc(px2,py2,TS*.075,0,6.283);
       }
+      ctx.fill();
       circ(fx,fy-TS*.26,TS*.05,heaven?'#ffd65c':'#ffe3ec');
     }
   };
@@ -14788,11 +14792,455 @@ function portalDecor(t){
   }
   ctx.restore();
 }
+/* ================= 王座顺序 / 固定站位 / 神殿特效 / 加载动画 ================= */
+/* --- 神·上帝严格顺序:天界庭通关→两护法全死→米迦勒击杀,才出现 --- */
+function godReady(){
+  return courtStage()>=3
+    &&!!(S.bossDown&&S.bossDown.bossThroneLeft&&S.bossDown.bossThroneRight
+         &&S.bossDown.bossSeraph);
+}
+const _ensureGodStrict=ensureGod;
+ensureGod=function(){
+  if(!godReady()){
+    /* 纠正提前出现的存档:未走完顺序则上帝不出现 */
+    slimes=slimes.filter(e=>e.kind!=='god');
+    return null;
+  }
+  return _ensureGodStrict();
+};
+/* 炽天使严格在两护法全死后才刷新(已刷出也移除,含已接战) */
+const _ensureRealmBossesStrict=ensureRealmBosses;
+ensureRealmBosses=function(){
+  _ensureRealmBossesStrict();
+  if(!(S.bossDown&&S.bossDown.bossThroneLeft&&S.bossDown.bossThroneRight)){
+    if(slimes.some(e=>e.kind==='bossSeraph')){
+      slimes=slimes.filter(e=>e.kind!=='bossSeraph');
+      if(typeof hideBossBar==='function')hideBossBar();
+      if(typeof AU!=='undefined'&&AU.bossKind==='bossSeraph'){AU.boss=false;AU.bossKind=null;}
+    }
+  }
+};
+/* 幽冥大帝严格以转轮王击杀为准 */
+const _ensureEmperorStrict=ensureEmperor;
+ensureEmperor=function(){
+  if(!tenKingsDone()){
+    slimes=slimes.filter(e=>e.kind!=='netherEmperor');
+    return null;
+  }
+  return _ensureEmperorStrict();
+};
+/* 位格授予前再验顺序(测试按钮走 grantRank 不受影响) */
+const _rankTalkStrict=rankTalk;
+rankTalk=function(who){
+  if(who==='god'&&!godReady()&&!angelRank()&&!netherRank()&&!chaosRank()){
+    toast(L('👑 神·上帝尚未降临:先通关天界庭、击败两护法与炽天使',
+            '👑 God has not descended: clear the Court, both guardians and the Seraph first'));
+    return;
+  }
+  if(who!=='god'&&!tenKingsDone()&&!netherRank()&&!angelRank()&&!chaosRank()){
+    toast(L('👑 幽冥大帝尚未降临:先平定十殿','👑 The Emperor has not descended: still the Ten Halls first'));
+    return;
+  }
+  return _rankTalkStrict(who);
+};
+/* --- 固定站位:王座/帝座前方,不被建筑遮挡,不移动不击退 --- */
+godHome=function(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+3.2};};
+emperorHome=function(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+55.7};};
+let _pinT=0;
+const _updatePin=update;
+update=function(dt){
+  _updatePin(dt);
+  try{
+    for(const e of slimes){
+      if(e.kind==='god'||e.kind==='netherEmperor'){
+        const h=e.kind==='god'?godHome():emperorHome();
+        e.x=h.x;e.y=h.y;e.hx=h.x;e.hy=h.y;
+        e.vx=0;e.vy=0;e.aggro=false;e.cd=9;e.hp=e.maxHp;
+        e.face=Math.atan2(S.py-e.y,S.px-e.x); /* 朝向玩家 */
+      }
+    }
+    _pinT+=dt;
+    if(_pinT>.5){_pinT=0;
+      const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+      if(here==='heaven')ensureGod();
+      if(here==='nether')ensureEmperor();
+    }
+  }catch(e){window.__pinErr=String(e&&e.stack||e);}
+};
+/* --- 神殿建筑特效 + 人物置顶(战斗中强制执行,不受画质降级) --- */
+function palaceFx(t){
+  if(!running||S.dead>0)return;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here)return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+  const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  const R=REALM[here];
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  const sites=here==='heaven'
+    ?[[64,26],[64,0]]            /* 天界庭 cy-38 / 神圣王座 cy-64 */
+    :[[64,44],[64,53.5]];        /* 冥界宫殿 / 审判高台 */
+  for(const[ox,oy]of sites){
+    const px0=R.x+ox+.5,py0=R.y+oy+.5;
+    if(Math.hypot(S.px-px0,S.py-py0)>42)continue;
+    const cx=ix(px0,py0),cy=iy(px0,py0,here==='heaven'?2:0);
+    const heaven=here==='heaven';
+    /* 光柱 */
+    for(let i=-2;i<=2;i++){
+      const bx=cx+i*TS*2.6+Math.sin(t*.5+i*1.7)*TS*.3;
+      const g=ctx.createLinearGradient(bx,cy-TS*8,bx,cy);
+      g.addColorStop(0,heaven?'rgba(255,244,200,0)':'rgba(255,120,150,0)');
+      g.addColorStop(1,heaven?'rgba(255,238,170,.30)':'rgba(255,90,130,.30)');
+      ctx.fillStyle=g;ctx.beginPath();
+      ctx.moveTo(bx-TS*.5,cy-TS*8);ctx.lineTo(bx+TS*.5,cy-TS*8);
+      ctx.lineTo(bx+TS*1.1,cy);ctx.lineTo(bx-TS*1.1,cy);
+      ctx.closePath();ctx.fill();
+    }
+    /* 辉光环 + 轨道粒子 */
+    ctx.strokeStyle=heaven?'rgba(255,220,130,.75)':'rgba(255,110,150,.75)';
+    ctx.lineWidth=2.5;
+    for(let rI=0;rI<2;rI++){
+      ctx.beginPath();
+      ctx.ellipse(cx,cy+TS*.3,TS*(3.4+rI*1.3),TS*(1.7+rI*.65),0,0,6.283);
+      ctx.stroke();
+    }
+    for(let i=0;i<18;i++){
+      const a=t*.9+i/18*6.283;
+      const px2=cx+Math.cos(a)*TS*4.1,py2=cy+TS*.3+Math.sin(a)*TS*2.05
+        -Math.abs(Math.sin(t*2+i))*TS*.8;
+      circ(px2,py2,TS*.09,heaven?'#ffe9a8':'#ff9ab0');
+    }
+    /* 上升粒子 */
+    for(let i=0;i<22;i++){
+      const f=(hash(i,97,seed)+t*.07*(1+(i%3)*.4))%1;
+      const px2=cx+(hash(i,101,seed)-.5)*TS*9;
+      const py2=cy-f*TS*6;
+      ctx.fillStyle=heaven?'rgba(255,240,180,'+(.85*(1-f))+')'
+                          :'rgba(255,150,175,'+(.85*(1-f))+')';
+      ctx.beginPath();ctx.arc(px2,py2,1.6+(i%3),0,6.283);ctx.fill();
+    }
+    if(!heaven){ /* 冥灯点缀宫殿 */
+      for(const dx of[-5.5,5.5]){
+        const sx=ix(px0+dx,py0+2),sy=iy(px0+dx,py0+2,0);
+        drawGlow('lantern',[[0,'rgba(190,230,255,.9)'],[.45,'rgba(140,190,255,.4)'],[1,'rgba(120,160,255,0)']],
+          sx,sy-TS*1.6,TS);
+        circ(sx,sy-TS*1.6,TS*.16,'#dff2ff');
+      }
+    }
+  }
+  /* 上帝/幽冥大帝置顶重绘:王座建筑永不遮挡人物与名字 */
+  for(const e of slimes){
+    if(e.kind!=='god'&&e.kind!=='netherEmperor')continue;
+    if(Math.hypot(S.px-e.x,S.py-e.y)>42)continue;
+    const sx=ix(e.x,e.y),sy=iy(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
+    if(sx<-140||sx>W+140||sy<-180||sy>H+140)continue;
+    drawSlime(sx,sy,e,t);
+  }
+  ctx.restore();
+}
+const _renderPalace=render;
+render=function(t){
+  _renderPalace(t);
+  try{palaceFx(t);}catch(e){window.__palaceFxErr=String(e&&e.stack||e);}
+};
+/* --- 加载动画:场景切换保持加载,首帧就绪后淡出,超时兜底 --- */
+let loadEl=null,loadShownAt=0,loadTimer=null,loadRaf=0;
+function ensureLoadEl(){
+  if(loadEl)return loadEl;
+  const st=document.createElement('style');
+  st.textContent='@keyframes wildsSpin{to{transform:rotate(360deg)}}'
+    +'@keyframes wildsPulse{0%,100%{opacity:.55}50%{opacity:1}}'
+    +'#loadOverlay{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;'
+    +'align-items:center;justify-content:center;gap:16px;pointer-events:auto;'
+    +'background:radial-gradient(ellipse at 50% 38%,#2a2148 0%,#14102a 55%,#0a0818 100%);'
+    +'color:#f3e9cf;font-family:serif;transition:opacity .35s}'
+    +'#loadOverlay .ring{width:74px;height:74px;border-radius:50%;'
+    +'border:3px solid rgba(232,185,60,.22);border-top-color:#e8b93c;'
+    +'border-right-color:#c792ff;animation:wildsSpin 1s linear infinite;'
+    +'box-shadow:0 0 34px rgba(232,185,60,.35),inset 0 0 22px rgba(199,146,255,.3)}'
+    +'#loadOverlay .ttl{font-size:21px;letter-spacing:.35em;font-weight:700;'
+    +'animation:wildsPulse 1.6s ease-in-out infinite}'
+    +'#loadOverlay .sub{font-size:13px;opacity:.75;letter-spacing:.12em}'
+    +'#loadOverlay .bar{width:min(260px,64vw);height:5px;border-radius:99px;'
+    +'background:rgba(255,255,255,.14);overflow:hidden}'
+    +'#loadOverlay .bar i{display:block;height:100%;width:8%;border-radius:99px;'
+    +'background:linear-gradient(90deg,#e8b93c,#c792ff,#7ad0ff);transition:width .3s}';
+  document.head.appendChild(st);
+  loadEl=document.createElement('div');
+  loadEl.id='loadOverlay';
+  loadEl.innerHTML='<div class="ring"></div><div class="ttl">无 尽 荒 野</div>'
+    +'<div class="bar"><i></i></div><div class="sub"></div>';
+  document.body.appendChild(loadEl);
+  return loadEl;
+}
+function showLoad(label){
+  try{
+    const el=ensureLoadEl();
+    el.querySelector('.sub').textContent=label||L('正在加载地形与生灵…','Loading terrain and creatures…');
+    el.style.display='flex';el.style.opacity='1';
+    loadShownAt=performance.now();
+    const bar=el.querySelector('.bar i');
+    bar.style.width='12%';
+    clearTimeout(loadTimer);cancelAnimationFrame(loadRaf);
+    /* 超时兜底:绝不无限卡加载 */
+    loadTimer=setTimeout(()=>hideLoad(true),3500);
+    let frames=0;
+    const tick=()=>{
+      frames++;
+      bar.style.width=Math.min(92,12+frames*16)+'%';
+      /* 地形/特效/怪物首帧渲染完成(3帧)且最短展示450ms后淡出 */
+      if(frames>=3&&performance.now()-loadShownAt>=450){hideLoad(false);return;}
+      loadRaf=requestAnimationFrame(tick);
+    };
+    loadRaf=requestAnimationFrame(tick);
+    window.__loadState={shown:true,at:loadShownAt,label:label||''};
+  }catch(e){window.__loadErr=String(e&&e.stack||e);}
+}
+function hideLoad(timeout){
+  try{
+    if(!loadEl||loadEl.style.display==='none')return;
+    clearTimeout(loadTimer);cancelAnimationFrame(loadRaf);
+    const bar=loadEl.querySelector('.bar i');if(bar)bar.style.width='100%';
+    loadEl.style.opacity='0';
+    setTimeout(()=>{if(loadEl)loadEl.style.display='none';},360);
+    if(typeof keysDown!=='undefined'&&keysDown)for(const k in keysDown)keysDown[k]=false;
+    window.__loadState={shown:false,timeout:!!timeout,
+      heldMs:Math.round(performance.now()-loadShownAt)};
+  }catch(e){if(loadEl)loadEl.style.display='none';}
+}
+document.addEventListener('keydown',e=>{
+  if(loadEl&&loadEl.style.display!=='none'&&loadEl.style.opacity!=='0'){
+    e.stopPropagation();e.preventDefault();
+  }
+},true);
+const _startLoad=start;
+start=function(){showLoad(L('正在进入荒野…','Entering the Wilds…'));return _startLoad();};
+const _realmTeleportLoad=realmTeleport;
+realmTeleport=function(kind){
+  showLoad(kind==='heaven'?L('正在前往天界…','Ascending to Heaven…')
+    :kind==='nether'?L('正在前往冥界…','Descending to the Nether…')
+    :L('正在回到荒野…','Returning to the Wilds…'));
+  return _realmTeleportLoad(kind);
+};
+const _dgEnterLoad=dgEnter;
+dgEnter=function(f,x,y){showLoad(L('正在深入地下…','Descending underground…'));return _dgEnterLoad(f,x,y);};
+const _dgExitLoad=dgExit;
+dgExit=function(){showLoad(L('正在回到地面…','Returning to the surface…'));return _dgExitLoad();};
+const _respawnLoad=respawn;
+respawn=function(a,b){const r=_respawnLoad(a,b);showLoad(L('正在重生…','Reborn…'));return r;};
+window.__wilds.loadFx={showLoad,hideLoad,godReady,palaceFx};
+if(window.__wilds){window.__wilds.start=start;window.__wilds.dgEnter=dgEnter;
+  window.__wilds.dgExit=dgExit;window.__wilds.respawn=respawn;
+  if(window.__wilds.myth)window.__wilds.myth.realmTeleport=realmTeleport;
+  if(window.__wilds.god)window.__wilds.god.ensureGod=ensureGod;
+  if(window.__wilds.rank){window.__wilds.rank.ensureEmperor=ensureEmperor;
+    window.__wilds.rank.rankTalk=rankTalk;}}
+/* ================= 底层性能优化(不砍特效/画质) =================
+   辉光精灵预渲染复用、标签描边替代 shadowBlur、零分配扫描、
+   帧数显示(设置开关,默认关)、手机坐骑按钮。 */
+const _glowSprites={};
+function glowSprite(key,stops){
+  let c=_glowSprites[key];
+  if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,2,64,64,64);
+  for(const[o,col]of stops)gr.addColorStop(o,col);
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  _glowSprites[key]=c;return c;
+}
+function drawGlow(key,stops,x,y,r,alpha){
+  const c=glowSprite(key,stops);
+  if(alpha!==undefined)ctx.globalAlpha=alpha;
+  ctx.drawImage(c,x-r,y-r,r*2,r*2);
+  if(alpha!==undefined)ctx.globalAlpha=1;
+}
+/* purge:先扫描,无异位面实体时零分配直接返回 */
+purgeRealmMobs=function(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here)return 0;
+  let bad=0;
+  for(const e of slimes){
+    const r=realmAt(Math.floor(e.x),Math.floor(e.y));
+    if(r&&!realmMobAllowed(r,e.kind))bad++;
+  }
+  if(bad){
+    const before=slimes.length;
+    slimes=slimes.filter(e=>{
+      const r=realmAt(Math.floor(e.x),Math.floor(e.y));
+      return !r||realmMobAllowed(r,e.kind);
+    });
+    if(typeof deer!=='undefined'&&deer.some(d=>realmAt(Math.floor(d.x),Math.floor(d.y))))
+      deer=deer.filter(d=>!realmAt(Math.floor(d.x),Math.floor(d.y)));
+    return before-slimes.length;
+  }
+  return 0;
+};
+/* --- 帧数显示:设置开关,默认关 --- */
+if(typeof SET!=='undefined'&&SET.fps===undefined)SET.fps=false;
+let fpsEl=null,fpsFrames=0,fpsLast=performance.now(),fpsEma=16.7;
+function ensureFpsEl(){
+  if(fpsEl)return fpsEl;
+  fpsEl=document.createElement('div');fpsEl.id='fpsMeter';
+  fpsEl.style.cssText='position:fixed;left:calc(10px + env(safe-area-inset-left));'
+    +'top:calc(64px + env(safe-area-inset-top));z-index:60;pointer-events:none;'
+    +'background:rgba(10,10,24,.55);color:#b8ffc8;border:1px solid rgba(140,255,170,.35);'
+    +'border-radius:8px;padding:2px 8px;font:700 12px monospace;display:none';
+  document.body.appendChild(fpsEl);
+  return fpsEl;
+}
+const _renderFps=render;
+render=function(t){
+  const a=performance.now();
+  _renderFps(t);
+  const cost=performance.now()-a;
+  fpsEma=fpsEma*.92+cost*.08;
+  if(typeof SET!=='undefined'&&SET.fps){
+    fpsFrames++;
+    const now=performance.now();
+    if(now-fpsLast>=500){
+      const el=ensureFpsEl();el.style.display='block';
+      el.textContent=Math.round(fpsFrames*1000/(now-fpsLast))+' FPS · '
+        +fpsEma.toFixed(1)+'ms';
+      fpsFrames=0;fpsLast=now;
+    }
+  }else if(fpsEl&&fpsEl.style.display!=='none')fpsEl.style.display='none';
+};
+try{
+  const row=$('setRow');
+  if(row&&!$('sFps')){
+    const b=document.createElement('button');b.id='sFps';b.type='button';
+    const label=()=>{b.textContent=L('📈 帧数显示:','📈 FPS: ')
+      +(SET.fps?L('开','On'):L('关','Off'));b.classList.toggle('on',!!SET.fps);};
+    b.addEventListener('click',()=>{
+      SET.fps=!SET.fps;
+      try{localStorage.setItem('endless-wilds-set',JSON.stringify(SET));}catch(e){}
+      label();toast(L('帧数显示:','FPS meter: ')+(SET.fps?L('开','On'):L('关','Off')));
+    });
+    label();row.appendChild(b);
+  }
+}catch(e){}
+/* --- 手机坐骑按钮(有坐骑时显示,K 键同效) --- */
+let mountBtnEl=null;
+const _updateMountBtn=update;
+update=function(dt){
+  _updateMountBtn(dt);
+  try{
+    if(!mountBtnEl){
+      mountBtnEl=document.createElement('button');
+      mountBtnEl.id='mountBtn';mountBtnEl.type='button';
+      mountBtnEl.textContent='🐴';
+      mountBtnEl.style.cssText='position:fixed;right:calc(22px + var(--safe-right,0px));'
+        +'bottom:calc(356px + var(--safe-bottom,0px));z-index:36;width:52px;height:52px;'
+        +'border-radius:50%;border:2px solid rgba(255,255,255,.4);'
+        +'background:rgba(120,84,40,.88);color:#fff;font-size:22px;display:none;'
+        +'pointer-events:auto;touch-action:none';
+      mountBtnEl.addEventListener('pointerdown',e=>{e.preventDefault();toggleRide();});
+      ($('app')||document.body).appendChild(mountBtnEl);
+    }
+    const show=!!(S.mount&&running&&!S.dead);
+    mountBtnEl.style.display=show?'block':'none';
+    if(show)mountBtnEl.style.background=riding?'rgba(70,140,70,.92)':'rgba(120,84,40,.88)';
+  }catch(e){}
+};
+window.__wilds.perfFx={drawGlow,glowSprite,get fpsEma(){return fpsEma;}};
+/* ================= 战斗平滑 / 飞行变速预加载 ================= */
+/* 飞行速度:Shift 加速 / Ctrl 减速(仅飞行;地面疾跑蹲伏不变) */
+const _speedMulFly=charSpeedMul;
+charSpeedMul=function(){
+  let m=_speedMulFly();
+  if(typeof flying!=='undefined'&&flying){
+    if(K.ShiftLeft||K.ShiftRight)m*=1.9;
+    else if(K.ControlLeft||K.ControlRight)m*=.42;
+  }
+  return m;
+};
+/* 粒子爆发分帧释放:单帧上限,超出排队下帧补发,总特效不减 */
+let _spawnBudget=90,_spawnQueue=[];
+const _spawnPSmooth=spawnP;
+spawnP=function(x,y,kind,n){
+  n=n||6;
+  if(_spawnBudget<=0){_spawnQueue.push([x,y,kind,n]);return;}
+  const take=Math.min(n,_spawnBudget);
+  _spawnBudget-=take;
+  _spawnPSmooth(x,y,kind,take);
+  if(take<n)_spawnQueue.push([x,y,kind,n-take]);
+};
+/* 战斗资源预热:接近 Boss 领地提前生成辉光精灵,避免开战同帧尖峰 */
+let _prewarmDone=false;
+function prewarmCombatFx(){
+  if(_prewarmDone)return;_prewarmDone=true;
+  try{
+    glowSprite('lantern',[[0,'rgba(190,230,255,.9)'],[.45,'rgba(140,190,255,.4)'],[1,'rgba(120,160,255,0)']]);
+    glowSprite('holy',[[0,'rgba(255,240,190,.85)'],[1,'rgba(255,240,190,0)']]);
+    glowSprite('nether',[[0,'rgba(255,140,170,.85)'],[1,'rgba(255,140,170,0)']]);
+  }catch(e){}
+}
+/* 飞行方向预加载:前方 chunk 分帧摊销,速度越快距离越远 */
+let _preloadT=0,_preloadQueue=[];
+const _updateSmooth=update;
+update=function(dt){
+  _spawnBudget=90;
+  if(_spawnQueue.length){
+    const q=_spawnQueue;_spawnQueue=[];
+    for(const[x,y,k,n]of q)spawnP(x,y,k,n);
+  }
+  _updateSmooth(dt);
+  try{
+    if(running&&!S.dead){
+      /* 接近任一 Boss 时预热 */
+      if(!_prewarmDone)for(const e of slimes){
+        if(BOSS_DEFS[e.kind]&&Math.hypot(e.x-S.px,e.y-S.py)<30){prewarmCombatFx();break;}
+      }
+      if(typeof flying!=='undefined'&&flying){
+        _preloadT-=dt;
+        if(_preloadT<=0){
+          _preloadT=.25;
+          const boost=(K.ShiftLeft||K.ShiftRight)?2.2:(K.ControlLeft||K.ControlRight)?.7:1.4;
+          const dist=26*boost;
+          const fx=S.fx||0,fy=S.fy||1;
+          /* 前方扇形 5 点入队,每帧只生成 1 个 chunk 摊销 */
+          for(const[ox,oy]of[[dist,0],[dist*.8,dist*.45],[dist*.8,-dist*.45],
+                              [dist*.55,dist*.7],[dist*.55,-dist*.7]]){
+            _preloadQueue.push([S.px+fx*ox-fy*oy,S.py+fy*ox+fx*oy]);
+          }
+          if(_preloadQueue.length>24)_preloadQueue.splice(0,_preloadQueue.length-24);
+        }
+        if(_preloadQueue.length){
+          const[wx,wy]=_preloadQueue.shift();
+          try{chunk(Math.floor(wx/16),Math.floor(wy/16));}catch(e){}
+          try{warmAround(wx,wy,1);}catch(e){}
+        }
+      }else if(_preloadQueue.length)_preloadQueue.length=0;
+    }
+  }catch(e){window.__smoothErr=String(e&&e.stack||e);}
+};
+/* FPS 显示附带 1% low(最差帧) */
+const _fpsWorst=[];
+const _renderSmooth=render;
+render=function(t){
+  const a=performance.now();
+  _renderSmooth(t);
+  if(typeof SET!=='undefined'&&SET.fps){
+    const cost=performance.now()-a;
+    _fpsWorst.push(cost);
+    if(_fpsWorst.length>240)_fpsWorst.shift();
+    if(fpsEl&&fpsEl.style.display!=='none'&&_fpsWorst.length>30){
+      const sorted=[..._fpsWorst].sort((x,y)=>y-x);
+      const low=sorted[Math.max(0,Math.floor(sorted.length*.01)-1)]||sorted[0];
+      if(!fpsEl.textContent.includes('1%'))
+        fpsEl.textContent+=' · 1%low '+Math.round(1000/Math.max(low,1))+'fps';
+    }
+  }
+};
+window.__wilds.smoothFx={prewarmCombatFx,
+  get spawnQueued(){return _spawnQueue.length;},
+  get preloadQueued(){return _preloadQueue.length;}};
 /* keys help */
 try{
   const kp=$('keysPC');
   if(kp){const dt=document.createElement('dt'),dd=document.createElement('dd');
-    dt.textContent=L('双击空格','Double-tap Space');
+    dt.textContent=L('长按空格起飞 · 空中空格落地','Hold Space to fly · Space to land');
     dd.textContent=L('混沌位格飞行开关;飞行中长按空格上升、Shift下降、松开悬停',
                      'Chaos Rank flight toggle; hold Space to rise, Shift to descend, release to hover');
     kp.appendChild(dt);kp.appendChild(dd);}
@@ -14811,7 +15259,7 @@ function rankTestGrant(kind){
 function rankTestChaos(){
   const m=ensureMyth();m.angelRank=true;m.netherRank=true;m.chaosRank=true;
   save();updateHud();syncFlyBtns();
-  toast('🧪 混沌位格已集齐:双击空格 / 🪽按钮飞行');
+  toast('🧪 混沌位格已集齐:长按空格起飞 / 🪽按钮飞行');
 }
 function rankTestClear(){
   const m=ensureMyth();
