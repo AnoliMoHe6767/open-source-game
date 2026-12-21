@@ -1683,7 +1683,7 @@ function load(){
     for(const k in b.inv){const v=b.inv[k];b.inv[k]=Number.isFinite(v)?Math.max(0,Math.floor(v)):0;}
     for(const k in b.tools)b.tools[k]=Math.max(0,Math.min(6,Math.floor(b.tools[k])||0));
     for(const k in b.weapons)b.weapons[k]=Math.max(0,Math.min(3,Math.floor(b.weapons[k])||0));
-    b.armor=Math.max(0,Math.min(9,Math.floor(b.armor)||0));
+    b.armor=Math.max(0,Math.min(12,Math.floor(b.armor)||0));
     b.food=Math.max(0,Math.min(100,b.food));
     if(b.hp>999)b.hp=999; /* character edition: hp cap grows with vitality */
     for(const k in b.st){const st=b.st[k];
@@ -4579,7 +4579,7 @@ function musicStep(t){
   if(k===0){
     seq.night=dayInfo().dark>.5;seq.plane=planeAt();
     seq.bar=(seq.bar+1)%4;
-    const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84,bossNightmare:112,bossMine:72}[AU.bossKind]||92;
+    const bossTempo={boss:92,bossFlame:108,bossFrost:76,bossOmen:84,bossNightmare:112,bossMine:72,bossVirtue:96,bossPower:104,bossDominion:112,bossThroneLeft:100,bossThroneRight:100,bossSeraph:116,bossGuardCaptain:98,bossJudge:76,bossYama:84}[AU.bossKind]||92;
     seq.dur=60/(AU.boss?bossTempo:seq.plane==='heaven'?54:seq.plane==='nether'?44:seq.plane==='dungeon'?40:seq.night?50:66)/2;
     const bossChords={
       boss:[[38,41,45,48],[36,39,43,46],[34,38,41,45],[36,39,43,47]],
@@ -9792,7 +9792,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['两 界 重 做 版','HEAVEN & NETHER REBORN'];
+const CHAR_VER=['天 界 庭 版','HEAVEN COURT EDITION'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
@@ -9904,7 +9904,7 @@ function attrSig(){
     al.endurance||0,al.strength||0,al.manaAttr||0,al.defense||0,al.vitality||0,
     al.critDmg||0,al.critRate||0,al.agility||0,al.focus||0,
     e('weapon'),e('weapon2'),e('armor'),e('armor2'),
-    (typeof LANG!=='undefined'?LANG:'')].join('|');
+    (S.myth&&S.myth.angelRank)?1:0,(typeof LANG!=='undefined'?LANG:'')].join('|');
 }
 function attrTotals(){
   const sig=attrSig();
@@ -9914,7 +9914,7 @@ function attrTotals(){
   const eq=equipBonus();
   const total={},excess={};
   for(const k of ATTR_KEYS){
-    total[k]=5+(at.alloc[k]||0)+(prof[k]||0)+(eq.bonus[k]||0);
+    total[k]=5+(at.alloc[k]||0)+(prof[k]||0)+(eq.bonus[k]||0)+((S.myth&&S.myth.angelRank)?5:0);
     excess[k]=Math.max(0,total[k]-5);
   }
   attrCacheSig=sig;derivedCacheVal=null;
@@ -12193,6 +12193,8 @@ try{const tip=document.querySelector('#intro .tip');if(tip)tip.style.display='no
       ['🌑 神之内魇',()=>bossTp('bossNightmare')],
       ['🕊️ 守卫长·加百列',()=>bossTp('bossGuardCaptain')],['☀️ 炽天使长·米迦勒',()=>bossTp('bossSeraph')],
       ['⚖️ 判官·崔珏',()=>bossTp('bossJudge')],['💀 冥王·阎罗',()=>bossTp('bossYama')],
+      ['🪽 能天使',()=>bossTp('bossVirtue')],['⚔️ 力天使',()=>bossTp('bossPower')],['👑 主天使',()=>bossTp('bossDominion')],
+      ['🛞 座天使',()=>bossTp('bossThroneLeft')],['🦁 智天使',()=>bossTp('bossThroneRight')],
       ['⛏️ 地下城1层',()=>{closePanel();dgEnter(1,S.px,S.py);}],
       ['⛏️ 地下城3层',()=>{closePanel();dgEnter(3,S.px,S.py);}],
       ['⛏️ 地下城5层',()=>{closePanel();dgEnter(5,S.px,S.py);}],
@@ -12572,7 +12574,7 @@ bossHome=function(kind){
 const _spawnBoss2=spawnBoss;
 spawnBoss=function(kind){
   const e=_spawnBoss2(kind);
-  if(e&&REALM_BOSS_HOME[kind])e.weak=(kind==='bossSeraph'||kind==='bossGuardCaptain')?'shadow':'holy';
+  if(e&&REALM_BOSS_HOME[kind])e.weak=(kind==='bossSeraph'||kind==='bossGuardCaptain'||kind.startsWith('bossVirtue')||kind.startsWith('bossPower')||kind.startsWith('bossDominion')||kind.startsWith('bossThrone'))?'shadow':'holy';
   return e;
 };
 function ensureRealmBosses(){
@@ -12626,7 +12628,7 @@ updateBoss=function(e,dt,d,dx,dy){
   const def=BOSS_DEFS[e.kind];
   e.skillCd-=dt;e.summonCd-=dt;e.castT=Math.max(0,(e.castT||0)-dt);
   if(!e.engaged)return null;
-  const big=e.kind==='bossSeraph'||e.kind==='bossYama';
+  const big=['bossSeraph','bossYama','bossDominion','bossThroneLeft','bossThroneRight'].includes(e.kind);
   if(big&&!e.enraged&&e.hp<e.maxHp*.35){
     e.enraged=true;toast(def.icon+' '+def.name+'狂暴了!');floatText(e.x,e.y-1.2,'🔥 狂暴!','#ff9a7a');
     spawnP(e.x,e.y,'star',30);SFX.die();
@@ -12740,8 +12742,8 @@ hurtPlayer=function(n,quiet){
 };
 /* ---- realm boss drawing ---- */
 function drawRealmBoss(sx,sy,e,t){
-  const holy=e.kind==='bossSeraph'||e.kind==='bossGuardCaptain';
-  const big=e.kind==='bossSeraph'||e.kind==='bossYama';
+  const holy=e.kind!=='bossJudge'&&e.kind!=='bossYama';
+  const big=['bossSeraph','bossYama','bossDominion','bossThroneLeft','bossThroneRight'].includes(e.kind);
   const bob=Math.sin(t*2.6+e.ph)*TS*.06,sc=big?1.35:1.12;
   ell(sx,sy+TS*.32,TS*.55*sc,TS*.2*sc,'rgba(0,0,0,.28)');
   /* wings */
@@ -12842,6 +12844,428 @@ Object.assign(window.__wilds,{damageMonster,spawnBoss,castSpell,bossHome,getB:(x
 window.__wilds.realm2={REALM_BOSS_HOME,bossHome,ensureRealmBosses,STATION_LADDER,STATION_NAMES,
   getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y)};
 
+
+
+/* ===== 天界庭追加: angel mobs / Heaven Court stages / Holy Throne / light ===== */
+try{const tv=$('titleVer');if(tv)tv.textContent=LANG==='en'?'HEAVEN COURT EDITION':'天 界 庭 版';}catch(e){}
+const COURT_BOSSES=['bossVirtue','bossPower','bossDominion'];
+const THRONE_BOSSES=['bossThroneLeft','bossThroneRight','bossSeraph'];
+function courtStage(){
+  const m=ensureMyth();
+  let st=Number.isFinite(m.courtStage)?m.courtStage:0;
+  COURT_BOSSES.forEach((k,i)=>{if(S.bossDown&&S.bossDown[k])st=Math.max(st,i+1);});
+  m.courtStage=Math.min(3,st);
+  return m.courtStage;
+}
+function throneUnlocked(){return courtStage()>=3;}
+/* relocate seraph to throne centre; add court + throne guardians */
+REALM_BOSS_HOME.bossSeraph={realm:'heaven',cx:0,cy:-52};
+Object.assign(REALM_BOSS_HOME,{
+  bossVirtue:{realm:'heaven',cx:0,cy:-38},
+  bossPower:{realm:'heaven',cx:0,cy:-38},
+  bossDominion:{realm:'heaven',cx:0,cy:-38},
+  bossThroneLeft:{realm:'heaven',cx:-9,cy:-52},
+  bossThroneRight:{realm:'heaven',cx:9,cy:-52}
+});
+Object.assign(BOSS_DEFS,{
+  bossVirtue:{name:'能天使·维尔图',icon:'🪽',hp:480,dmg:28,speed:1.4,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#c9a13c,#ffe9a8,#ffffff)',drops:[['holyCore',1],['angelFeather',4],['starlight',6],['potionMana',2]],dropText:'☀️圣光核心 🪶×4 ⭐×6 · 天界庭第一阶段通过',warn:'⚠️ 天界庭第一阶段——能天使·维尔图降临!'},
+  bossPower:{name:'力天使·波塔斯',icon:'⚔️',hp:580,dmg:31,speed:1.45,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#d98a1c,#ffd65c,#ffffff)',drops:[['holyCore',2],['angelFeather',5],['starlight',7],['enchAegis3',1],['potionMana',2]],dropText:'☀️圣光核心×2 🪶×5 ⭐×7 · 天界庭第二阶段通过',warn:'⚠️ 天界庭第二阶段——力天使·波塔斯持剑而来!'},
+  bossDominion:{name:'主天使·多米尼翁',icon:'👑',hp:700,dmg:34,speed:1.5,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#b8860b,#ffe27a,#ffffff)',drops:[['holyCore',3],['angelFeather',6],['starlight',8],['bk_holyAegis',1],['magicStone',2],['potionMana',3]],dropText:'☀️圣光核心×3 🪶×6 ⭐×8 · 神圣王座开启!',warn:'⚠️ 天界庭最终阶段——主天使·多米尼翁亲临!'},
+  bossThroneLeft:{name:'座天使·欧法尼姆',icon:'🛞',hp:650,dmg:33,speed:1.35,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#8a6a1c,#f2d98c,#ffffff)',drops:[['holyCore',2],['angelFeather',6],['starlight',8],['enchSeraph3',1]],dropText:'☀️圣光核心×2 🪶×6 ⭐×8',warn:'⚠️ 神圣王座左护法——座天使·欧法尼姆苏醒!'},
+  bossThroneRight:{name:'智天使·基路伯',icon:'🦁',hp:650,dmg:33,speed:1.4,particle:'star',biomes:[6],bar:'linear-gradient(90deg,#a87c1c,#ffe9a8,#ffffff)',drops:[['holyCore',2],['angelFeather',6],['starlight',8],['bk_seraphJudge',1]],dropText:'☀️圣光核心×2 🪶×6 ⭐×8',warn:'⚠️ 神圣王座右护法——智天使·基路伯苏醒!'}
+});
+Object.assign(BOSS_INTRO,{
+  bossVirtue:{elem:'🪽 神圣 · 天界庭·一',sky:'linear-gradient(180deg,rgba(130,100,25,.9),rgba(210,170,70,.55) 55%,rgba(0,0,0,.25))',sub:'天界庭钟声初响,光羽如雨——<br>能天使展开双翼,第一阶段开始。'},
+  bossPower:{elem:'⚔️ 神圣 · 天界庭·二',sky:'linear-gradient(180deg,rgba(150,105,15,.92),rgba(225,180,70,.58) 55%,rgba(0,0,0,.28))',sub:'剑光划破云海,战号震彻浮岛——<br>力天使的审判之剑已经出鞘。'},
+  bossDominion:{elem:'👑 神圣 · 天界庭·三',sky:'linear-gradient(180deg,rgba(170,120,10,.95),rgba(240,195,80,.62) 55%,rgba(0,0,0,.32))',sub:'王冠的光辉压得云层低垂——<br>主天使亲临,胜者方可登临神圣王座。'},
+  bossThroneLeft:{elem:'🛞 神圣 · 神圣王座左护法',sky:'linear-gradient(180deg,rgba(140,105,20,.93),rgba(220,180,80,.6) 55%,rgba(0,0,0,.3))',sub:'光轮转动,万眼齐睁——<br>座天使守在王座左侧。'},
+  bossThroneRight:{elem:'🦁 神圣 · 神圣王座右护法',sky:'linear-gradient(180deg,rgba(140,105,20,.93),rgba(220,180,80,.6) 55%,rgba(0,0,0,.3))',sub:'狮吼与圣歌同响——<br>智天使守在王座右侧。'}
+});
+Object.assign(ARENA,{
+  bossVirtue:{zh:'🏛️ 天界庭·第一阶段',c:'255,220,130'},
+  bossPower:{zh:'🏛️ 天界庭·第二阶段',c:'255,205,100'},
+  bossDominion:{zh:'🏛️ 天界庭·最终阶段',c:'255,190,70'},
+  bossThroneLeft:{zh:'👑 神圣王座·左护法',c:'255,220,130'},
+  bossThroneRight:{zh:'👑 神圣王座·右护法',c:'255,220,130'},
+  bossSeraph:{zh:'👑 神圣王座·炽天使',c:'255,200,80'}
+});
+for(const k of[...COURT_BOSSES,'bossThroneLeft','bossThroneRight']){bossCds[k]=0;QUEST_REWARD[k]={gold:45,magic:4};}
+/* gated spawning: court stages in order, throne only after court cleared */
+ensureRealmBosses=function(){
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(!here||S.dead>0)return;
+  for(const k in REALM_BOSS_HOME){
+    if(REALM_BOSS_HOME[k].realm!==here)continue;
+    if(COURT_BOSSES.includes(k)&&COURT_BOSSES.indexOf(k)!==courtStage())continue;
+    if(THRONE_BOSSES.includes(k)&&!throneUnlocked())continue;
+    if(slimes.some(e=>e.kind===k))continue;
+    const home=bossHome(k);
+    if(Math.hypot(home.x-S.px,home.y-S.py)>72)continue;
+    const down=S.bossDown&&S.bossDown[k];
+    if(down&&S.time<down+300)continue;
+    spawnBoss(k);
+  }
+};
+if(window.__wilds.realm2)window.__wilds.realm2.ensureRealmBosses=ensureRealmBosses;
+const _killMonsterH=killMonster;
+killMonster=function(e){
+  const kind=e&&e.kind;
+  const r=_killMonsterH(e);
+  if(COURT_BOSSES.includes(kind)){
+    const st=courtStage();
+    if(st>=3)toast('👑 天界庭三阶段全部通过!浮岛上层「神圣王座」已开放——沿圣光阶梯北上');
+    else toast('🏛️ 天界庭进度 '+st+'/3:下一阶段 '+BOSS_DEFS[COURT_BOSSES[st]].name+' 即将降临');
+    save();
+  }
+  return r;
+};
+/* throne gate: locked until court cleared (test mode bypass) */
+const _collideH=collide;
+collide=function(x,y,r,ignoreWalls,who){
+  if(who!=='monster'&&realmAt(Math.floor(x),Math.floor(y))==='heaven'&&!throneUnlocked()){
+    const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
+    if(cy<-48.5&&Math.abs(cx)<14)return true;
+  }
+  return _collideH(x,y,r,ignoreWalls,who);
+};
+/* court / throne terrain + stair */
+const _getBH=getB,_getHH=getH;
+getB=function(x,y){
+  if(realmAt(x,y)==='heaven'){
+    const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
+    if(Math.hypot(cx,cy+38)<13)return 6;                 /* Heaven Court */
+    if(Math.hypot(cx,cy+52)<11.5)return 6;               /* Holy Throne */
+    if(Math.abs(cx)<=2&&cy>=-52&&cy<=-38)return 6;      /* holy stair */
+  }
+  return _getBH(x,y);
+};
+getH=function(x,y){
+  if(realmAt(x,y)==='heaven'){
+    const R=REALM.heaven,cx=x-(R.x+64),cy=y-(R.y+64);
+    if(Math.abs(cx)<=2&&cy>=-52&&cy<=-38)return cy<-47?3:2; /* holy stair */
+    if(Math.hypot(cx,cy+52)<9)return 3;                  /* throne upper layer */
+    if(Math.hypot(cx,cy+38)<11)return 2;                 /* court layer */
+  }
+  return _getHH(x,y);
+};
+/* ---- angel-series mobs replace heaven guards ---- */
+const ANGEL_TIERS={
+  angel:{name:'天使',hp:95,dmg:13,icon:'🪽',col:'#f7efcf',drop:[['angelFeather',1],['starlight',1]]},
+  archangel:{name:'大天使',hp:150,dmg:18,icon:'🕊️',col:'#ffe9a8',drop:[['angelFeather',2],['starlight',2]]},
+  powerAngel:{name:'权天使',hp:220,dmg:23,icon:'⚔️',col:'#ffd65c',drop:[['angelFeather',2],['starlight',3],['holyCore',0]]}
+};
+function convertHeavenGuards(){
+  for(const e of slimes){
+    if(e.mythRealm!=='heaven'||e.angelTier)continue;
+    if(!['skeleton','ghost','zombie'].includes(e.kind))continue;
+    const roll=Math.random();
+    const kind=roll<.55?'angel':roll<.85?'archangel':'powerAngel';
+    const d=ANGEL_TIERS[kind];
+    e.kind=kind;e.angelTier=kind;e.hp=d.hp;e.maxHp=d.hp;e.weak='shadow';
+    e.mythName=d.name;e.cd=1+Math.random();
+  }
+}
+const _killMonsterH2=killMonster;
+killMonster=function(e){
+  const kind=e&&e.kind;
+  const r=_killMonsterH2(e);
+  if(ANGEL_TIERS[kind]){
+    for(const[k,n]of ANGEL_TIERS[kind].drop){
+      const amt=k==='holyCore'?(Math.random()<.12?1:0):n;
+      if(amt>0)S.inv[k]=(S.inv[k]||0)+amt;
+    }
+    floatText(e.x,e.y-.8,'🪽 '+ANGEL_TIERS[kind].name+' 羽毛/星辉','#ffe9a8');
+    updateHud();save();
+  }
+  return r;
+};
+function drawAngel(sx,sy,e,t){
+  const d=ANGEL_TIERS[e.kind]||ANGEL_TIERS.angel;
+  const sc=e.kind==='powerAngel'?1.15:e.kind==='archangel'?1.02:.9;
+  const bob=Math.sin(t*3+e.ph)*TS*.07;
+  ell(sx,sy+TS*.3,TS*.42*sc,TS*.16*sc,'rgba(0,0,0,.25)');
+  for(const sd of[-1,1]){
+    ctx.fillStyle='rgba(255,250,230,.92)';
+    ctx.beginPath();
+    ctx.moveTo(sx+sd*TS*.14*sc,sy-TS*.42*sc+bob);
+    ctx.quadraticCurveTo(sx+sd*TS*.85*sc,sy-TS*.95*sc+bob,sx+sd*TS*.62*sc,sy-TS*.08*sc+bob);
+    ctx.quadraticCurveTo(sx+sd*TS*.3*sc,sy-TS*.2*sc+bob,sx+sd*TS*.14*sc,sy-TS*.42*sc+bob);
+    ctx.fill();}
+  poly([[sx-TS*.26*sc,sy+TS*.26*sc+bob],[sx-TS*.15*sc,sy-TS*.48*sc+bob],
+        [sx+TS*.15*sc,sy-TS*.48*sc+bob],[sx+TS*.26*sc,sy+TS*.26*sc+bob]],d.col);
+  circ(sx,sy-TS*.64*sc+bob,TS*.19*sc,'#ffe3c2');
+  ctx.strokeStyle='rgba(255,220,130,.95)';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.ellipse(sx,sy-TS*.92*sc+bob,TS*.24*sc,TS*.08*sc,0,0,6.283);ctx.stroke();
+  circ(sx-TS*.07*sc,sy-TS*.66*sc+bob,TS*.03*sc,'#8a6a1c');
+  circ(sx+TS*.07*sc,sy-TS*.66*sc+bob,TS*.03*sc,'#8a6a1c');
+  if(e.kind!=='angel'){
+    const wx=sx+TS*.42*sc,wy=sy-TS*.25*sc+bob;
+    seg(wx,wy+TS*.32*sc,wx+TS*.1*sc,wy-TS*.42*sc,TS*.06*sc,'#e8b93c');
+    circ(wx+TS*.11*sc,wy-TS*.46*sc,TS*.07*sc,'#fff6c0');}
+  ctx.font='700 '+Math.round(TS*.3)+'px serif';ctx.textAlign='center';
+  ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=4;
+  ctx.fillText(d.icon+' '+d.name,sx,sy-TS*1.12*sc+bob);ctx.shadowBlur=0;
+}
+const _drawSlimeH=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  if(e&&ANGEL_TIERS[e.kind])return drawAngel(sx,sy,e,t);
+  return _drawSlimeH(sx,sy,e,t);
+};
+/* ---- heaven light: volumetric rays / cloud shadows / island shadows / starlight ---- */
+const _renderH=render;
+render=function(t){
+  _renderH(t);
+  if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM.heaven;
+  const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  /* floating-island drop shadows on cloud sea (sampled, soft, perf-tiered) */
+  const stepN=PERF.level>=2?5:PERF.level===1?4:3;
+  ctx.fillStyle='rgba(60,80,120,.13)';
+  for(let j=-14;j<=14;j+=stepN)for(let i=-14;i<=14;i+=stepN){
+    const x=Math.floor(S.px)+i,y=Math.floor(S.py)+j;
+    if(realmAt(x,y)!=='heaven')continue;
+    const h=getH(x,y);if(h<2||getB(x,y)<2)continue;
+    const sx=ix(x+.5,y+.5)+TS*.55,sy=iy(x+.5,y+.5,0)+TS*.5;
+    if(sx<-TS*2||sx>W+TS*2||sy<-TS||sy>H+TS)continue;
+    ctx.beginPath();ctx.ellipse(sx,sy,TS*1.15,TS*.5,0,0,6.283);ctx.fill();
+  }
+  /* drifting cloud shadows */
+  const clouds=PERF.level>=2?3:6;
+  for(let i=0;i<clouds;i++){
+    const cx=((hash(i,31,seed)+t*.008*(1+i*.13))%1.3-.15)*W;
+    const cy=((hash(i,37,seed)+t*.004)%1.2-.1)*H;
+    const g=ctx.createRadialGradient(cx,cy,4,cx,cy,TS*3.2);
+    g.addColorStop(0,'rgba(90,110,150,.14)');g.addColorStop(1,'rgba(90,110,150,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.ellipse(cx,cy,TS*3.4,TS*1.5,0,0,6.283);ctx.fill();
+  }
+  /* volumetric holy rays from upper sky */
+  const rays=PERF.level>=2?3:PERF.level===1?5:7;
+  for(let i=0;i<rays;i++){
+    const bx=((i+.5)/rays)*W+Math.sin(t*.12+i*1.7)*TS*1.2;
+    const sway=Math.sin(t*.18+i*2.1)*TS*.8;
+    const g=ctx.createLinearGradient(bx,0,bx+sway,H*.85);
+    g.addColorStop(0,'rgba(255,244,200,.13)');
+    g.addColorStop(.6,'rgba(255,240,180,.05)');
+    g.addColorStop(1,'rgba(255,240,180,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(bx-TS*.5,-10);ctx.lineTo(bx+TS*.5,-10);
+    ctx.lineTo(bx+sway+TS*1.7,H*.85);ctx.lineTo(bx+sway-TS*1.7,H*.85);
+    ctx.closePath();ctx.fill();
+  }
+  /* starlight particles */
+  const stars=PERF.level>=2?12:PERF.level===1?24:40;
+  for(let i=0;i<stars;i++){
+    const px=((hash(i,41,seed)+t*.01*(1+(i%3)*.4))%1)*W;
+    const py=((hash(i,43,seed)+t*.016)%1)*H;
+    const tw=.35+.65*Math.abs(Math.sin(t*2.2+i*1.3));
+    ctx.fillStyle='rgba(255,240,180,'+(.55*tw)+')';
+    ctx.beginPath();ctx.arc(px,py,1.4+(i%3)*.7,0,6.283);ctx.fill();
+  }
+  /* court / throne labels + lock state */
+  const marks=[[0,-38,'🏛️ 天界庭 '+Math.min(3,courtStage())+'/3'],
+    [0,-52,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座(通关天界庭开放)']];
+  for(const[cx,cy,label]of marks){
+    const x=R.x+64+cx,y=R.y+64+cy;
+    if(Math.hypot(S.px-x,S.py-y)>40)continue;
+    const sx=ix(x+.5,y+.5),sy=iy(x+.5,y+.5,getH(x,y));
+    if(sx<-110||sx>W+110||sy<-90||sy>H+90)continue;
+    ctx.font='700 '+Math.round(TS*.38)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=6;
+    ctx.fillText(label,sx,sy-TS*1.7+Math.sin(t*2+cx)*2);ctx.shadowBlur=0;
+    if(cy===-52&&!throneUnlocked()){
+      ctx.strokeStyle='rgba(255,220,130,.65)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.ellipse(sx,sy-TS*.4,TS*2.2,TS*1.05,0,0,6.283);ctx.stroke();}
+  }
+  ctx.restore();
+};
+/* big-map markers for court/throne */
+const _drawBigMapH=drawBigMap;
+drawBigMap=function(){
+  _drawBigMapH();
+  try{
+    if(planeAt()!=='heaven'||!mapOpen)return;
+    const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2)return;
+    const w=wrap.clientWidth,h=wrap.clientHeight;
+    const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2);
+    c.setTransform(dpr,0,0,dpr,0,0);
+    const R=REALM.heaven,sc=Math.max(2,mapScale);
+    const mark=(cx,cy,label,col)=>{
+      const px=w/2+(R.x+64+cx+.5-mapCx)*sc,py=h/2+(R.y+64+cy+.5-mapCy)*sc;
+      if(px<-40||px>w+40||py<-40||py>h+40)return;
+      c.fillStyle=col;c.beginPath();c.arc(px,py,8,0,6.283);c.fill();
+      c.fillStyle='#fff';c.font='700 12px serif';c.textAlign='center';
+      c.fillText(label,px,py-12);};
+    mark(0,-38,'🏛️ 天界庭 '+Math.min(3,courtStage())+'/3','#e8b93c');
+    mark(0,-52,throneUnlocked()?'👑 神圣王座':'🔒 神圣王座','#c792ff');
+    const info=$('bigMapInfo');
+    if(info)info.textContent='天界庭三阶段:'+COURT_BOSSES.map((k,i)=>(courtStage()>i?'✅':'⬜')+BOSS_DEFS[k].name).join(' → ')
+      +(throneUnlocked()?' · 神圣王座已开放':' · 通关后开放神圣王座');
+  }catch(e){}
+};
+/* angel ranged holy bolts + conversion each frame */
+let heavenT=0;
+const _updateH=update;
+update=function(dt){
+  _updateH(dt);
+  try{
+    convertHeavenGuards();
+    heavenT+=dt;
+    if(heavenT>.4){heavenT=0;
+      for(const e of slimes){
+        if(!ANGEL_TIERS[e.kind]||!e.aggro||e.hp<=0)continue;
+        const d=Math.hypot(S.px-e.x,S.py-e.y);
+        if(d<3||d>11)continue;
+        e._boltCd=(e._boltCd||0)-.4;
+        if(e._boltCd>0)continue;
+        e._boltCd=e.kind==='powerAngel'?2.2:e.kind==='archangel'?2.8:3.6;
+        const ang=Math.atan2(S.py-e.y,S.px-e.x);
+        bossShoot(e,ang,9,'bossFire',ANGEL_TIERS[e.kind].dmg,1.6);
+        spawnP(e.x,e.y,'star',6);
+      }
+    }
+  }catch(e){window.__heavenErr=String(e&&e.stack||e);}
+};
+window.__wilds.heaven2={COURT_BOSSES,THRONE_BOSSES,courtStage,throneUnlocked,ANGEL_TIERS};
+
+/* ================= 神·上帝 / 神圣天使位格 ================= */
+function angelRank(){return !!(S.myth&&S.myth.angelRank);}
+function godHome(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-52+0.5};}
+function ensureGod(){
+  if(!(S.bossDown&&S.bossDown.bossSeraph))return null;
+  let g=slimes.find(e=>e.kind==='god');
+  if(!g){const h=godHome();
+    g={x:h.x,y:h.y,hx:h.x,hy:h.y,hp:99999,maxHp:99999,cd:0,ph:0,kind:'god',aggro:false,mythName:'神·上帝',mythRealm:'heaven',passive:true};
+    slimes.push(g);}
+  g.aggro=false;g.hp=g.maxHp;
+  const h=godHome();g.x=h.x;g.y=h.y;
+  return g;
+}
+const _damageMonsterGod=damageMonster;
+damageMonster=function(e,dmg){
+  if(e&&e.kind==='god'){floatText(e.x,e.y-1.4,'✨ 神圣不可侵犯','#ffe9a8');return;}
+  if(e&&angelRank()&&(e.mythRealm==='nether'||e.weak==='holy')){
+    dmg=Math.round(dmg*1.8);floatText(e.x,e.y-1.2,'🪽 神圣位格 +80%','#ffe9a8');}
+  return _damageMonsterGod(e,dmg);
+};
+function grantAngelRank(){
+  if(!S.myth)S.myth={};
+  S.myth.angelRank=true;
+  S.hp=Math.min(maxHp(),S.hp+60);
+  spawnP(S.px,S.py,'star',40);
+  toast('🪽 获得称号「神圣天使位格」:全属性+5 · 对幽冥怪物伤害+80%');
+  save();updateHud();
+}
+let godTalkEl=null;
+function openGodTalk(){
+  if(!godTalkEl){
+    godTalkEl=document.createElement('div');godTalkEl.id='godTalk';
+    godTalkEl.style.cssText='position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,16,40,.35);pointer-events:auto';
+    document.body.appendChild(godTalkEl);
+  }
+  const lines=angelRank()
+    ?['神·上帝:「位格已在你身。去吧,光与你同行。」']
+    :['神·上帝:「凡人,你走过了天界庭,胜过了炽天使。」',
+      '神·上帝:「这份位格,赐予你。」'];
+  let i=0;
+  const draw=()=>{
+    const last=i>=lines.length-1;
+    godTalkEl.innerHTML='<div style="margin:0 12px calc(84px + env(safe-area-inset-bottom));max-width:560px;width:100%;background:rgba(255,250,235,.96);border:2px solid #e8b93c;border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);color:#5a4310;font-family:serif">'
+      +'<div style="font-size:19px;line-height:1.6">'+lines[i]+'</div>'
+      +'<div style="text-align:right;margin-top:12px"><button type="button" id="godTalkBtn" style="font-size:16px;padding:8px 22px;border-radius:999px;border:0;background:#e8b93c;color:#fff;font-weight:700;cursor:pointer">'
+      +(last?(angelRank()?'告退':'接受位格'):'继续')+'</button></div></div>';
+    godTalkEl.querySelector('#godTalkBtn').onclick=()=>{
+      if(!last){i++;draw();return;}
+      godTalkEl.style.display='none';
+      if(!angelRank())grantAngelRank();
+    };
+  };
+  godTalkEl.style.display='flex';draw();
+}
+document.addEventListener('keydown',e=>{
+  if((e.key==='f'||e.key==='F')&&!e.repeat){
+    const g=slimes.find(x=>x.kind==='god');
+    if(g){g.aggro=false;g.cd=9;g.hp=g.maxHp;}
+    if(g&&Math.hypot(S.px-g.x,S.py-g.y)<2.6){e.stopPropagation();openGodTalk();}
+  }
+},true);
+const _drawSlimeGod=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  if(e&&e.kind==='god'){
+    const bob=Math.sin(t*1.6)*TS*.06,sc=1.5;
+    const gr=ctx.createRadialGradient(sx,sy-TS*.6,4,sx,sy-TS*.6,TS*1.7);
+    gr.addColorStop(0,'rgba(255,240,190,.55)');gr.addColorStop(1,'rgba(255,240,190,0)');
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(sx,sy-TS*.6,TS*1.7,0,6.283);ctx.fill();
+    for(const sd of[-1,1])for(let w=0;w<2;w++){
+      ctx.fillStyle='rgba(255,252,240,.95)';
+      ctx.beginPath();
+      ctx.moveTo(sx+sd*TS*.16*sc,sy-TS*(.45+w*.22)*sc+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*(1.05+w*.25)*sc,sy-TS*(1.15+w*.2)*sc+bob,sx+sd*TS*(.75+w*.2)*sc,sy-TS*(.05+w*.15)*sc+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.34*sc,sy-TS*(.25+w*.2)*sc+bob,sx+sd*TS*.16*sc,sy-TS*(.45+w*.22)*sc+bob);
+      ctx.fill();}
+    poly([[sx-TS*.3*sc,sy+TS*.3*sc+bob],[sx-TS*.17*sc,sy-TS*.55*sc+bob],
+          [sx+TS*.17*sc,sy-TS*.55*sc+bob],[sx+TS*.3*sc,sy+TS*.3*sc+bob]],'#fffdf4');
+    circ(sx,sy-TS*.74*sc+bob,TS*.2*sc,'#ffe9cf');
+    ctx.strokeStyle='rgba(255,214,92,.98)';ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.ellipse(sx,sy-TS*1.05*sc+bob,TS*.3*sc,TS*.1*sc,0,0,6.283);ctx.stroke();
+    ctx.font='700 '+Math.round(TS*.34)+'px serif';ctx.textAlign='center';
+    ctx.fillStyle='#fff7dd';ctx.shadowColor='rgba(120,80,0,.85)';ctx.shadowBlur=6;
+    ctx.fillText('👑 神·上帝',sx,sy-TS*1.32*sc+bob);ctx.shadowBlur=0;
+    return;
+  }
+  return _drawSlimeGod(sx,sy,e,t);
+};
+const _renderGod=render;
+render=function(t){
+  _renderGod(t);
+  if(!angelRank()||S.dead)return;
+  try{
+    const sx=window.isoX?window.isoX(S.px,S.py):W/2;
+    const sy=(window.isoY?window.isoY(S.px,S.py,S.pz||0):H/2);
+    const bob=Math.sin(t*.004)*TS*.05;
+    for(const sd of[-1,1]){
+      ctx.fillStyle='rgba(255,250,230,.75)';
+      ctx.beginPath();
+      ctx.moveTo(sx+sd*TS*.13,sy-TS*.62+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.8,sy-TS*1.12+bob,sx+sd*TS*.58,sy-TS*.3+bob);
+      ctx.quadraticCurveTo(sx+sd*TS*.28,sy-TS*.42+bob,sx+sd*TS*.13,sy-TS*.62+bob);
+      ctx.fill();}
+    ctx.strokeStyle='rgba(255,220,130,.95)';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(sx,sy-TS*1.06+bob,TS*.22,TS*.075,0,0,6.283);ctx.stroke();
+  }catch(e){}
+};
+let godT=0,godPromptT=0;
+const _updateGod=update;
+update=function(dt){
+  _updateGod(dt);
+  try{
+    godT+=dt;
+    if(godT>.5){godT=0;
+      if(realmAt(Math.floor(S.px),Math.floor(S.py))==='heaven')ensureGod();
+      if(angelRank()&&typeof charPanel!=='undefined'&&charPanel&&!charPanel.hidden
+         &&!charPanel.innerHTML.includes('神圣天使位格')){
+        const d=document.createElement('div');d.className='derivedBox';
+        d.innerHTML='<b>🪽 称号:神圣天使位格</b><br>全属性 +5 · 对幽冥怪物伤害 +80% · 生命/魔法缓慢回复';
+        charPanel.appendChild(d);
+      }
+    }
+    if(angelRank()&&!S.dead){
+      S.hp=Math.min(maxHp(),S.hp+dt*.8);
+      if(typeof maxMana==='function')S.mana=Math.min(maxMana(),(S.mana||0)+dt*1.2);
+    }
+    const g=slimes.find(x=>x.kind==='god');
+    if(g){g.aggro=false;g.cd=9;g.hp=g.maxHp;}
+    if(g&&Math.hypot(S.px-g.x,S.py-g.y)<2.6){
+      godPromptT-=dt;
+      if(godPromptT<=0){godPromptT=4;toast('👑 按 F 与神·上帝对话');}
+    }
+  }catch(e){window.__godErr=String(e&&e.stack||e);}
+};
+window.__wilds.god={ensureGod,angelRank,grantAngelRank,openGodTalk};
+Object.assign(window.__wilds,{damageMonster});
 
 hasSave=load();
 if(!hasSave)newWorld();
