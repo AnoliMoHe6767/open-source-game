@@ -1877,6 +1877,31 @@ function overrideHeight(x,y,natural){
   }
   return natural;
 }
+/* 3.2 结构注册表(MC StructureSet/Placement 语义):锚点网格 spacing/
+   separation/salt + 包围盒,保留区与审计共用同一份结构元数据 */
+const STRUCTURE_SETS={
+  village:{spacing:0,separation:34,salt:9101,maxDistanceFromCenter:10},
+  ruin:{spacing:64,separation:32,salt:777,chance:.5},
+  landmark:{spacing:66,separation:30,salt:0x51ab3},
+  bossHome:{spacing:0,separation:44,salt:9200}};
+function structureStartsNear(x,y,r){
+  const out=[],L=layout();
+  if(L){const v=L.village;
+    out.push({type:'village',style:v.style,anchor:{x:v.cx,y:v.cy},
+      bbox:{x0:v.cx-10,y0:v.cy-9,x1:v.cx+10,y1:v.cy+9}});
+    for(const h of L.homeList)out.push({type:'bossHome',kind:h.kind,
+      anchor:{x:Math.round(h.x),y:Math.round(h.y)},
+      bbox:{x0:Math.round(h.x)-15,y0:Math.round(h.y)-15,x1:Math.round(h.x)+15,y1:Math.round(h.y)+15}});}
+  for(let ry=Math.floor((y-r)/64);ry<=Math.floor((y+r)/64);ry++)
+    for(let rx=Math.floor((x-r)/64);rx<=Math.floor((x+r)/64);rx++){
+      const ri=ruinInfo(rx,ry);
+      if(ri)out.push({type:'ruin',anchor:{x:ri.cx,y:ri.cy},integrity:ri.integ,
+        bbox:{x0:ri.x0,y0:ri.y0,x1:ri.x0+ri.w-1,y1:ri.y0+ri.d-1}});}
+  try{if(typeof geoLandmarks!=='undefined')for(const lm of geoLandmarks)
+    if(Math.hypot(lm.x-x,lm.y-y)<=r+lm.r)out.push({type:'landmark',kind:lm.kind,
+      anchor:{x:lm.x,y:lm.y},bbox:{x0:lm.x-lm.r,y0:lm.y-lm.r,x1:lm.x+lm.r,y1:lm.y+lm.r}});}catch(e){}
+  return out.filter(s2=>s2.bbox.x1>=x-r&&s2.bbox.x0<=x+r&&s2.bbox.y1>=y-r&&s2.bbox.y0<=y+r);
+}
 function dirName(dx,dy){
   const names=['东','东南','南','西南','西','西北','北','东北'];
   let a=Math.atan2(dy,dx);if(a<0)a+=6.2832;
@@ -22868,6 +22893,7 @@ function natural26TopDetail(kind,x,y,cx,cy,IW,IH){
 /* ---- 验收定位钩子 ---- */
 window.__wilds=window.__wilds||{};
 /* 3.1 地表方块统一数据入口:渲染/大地图/碰撞/采集/存档同源 */
+window.__wilds.structures={sets:typeof STRUCTURE_SETS!=='undefined'?STRUCTURE_SETS:null,startsNear:(x,y,r)=>structureStartsNear(x,y,r||80)};
 window.__wilds.surfaceBlock={
   kindAt:(x,y)=>natural26SurfaceKind(Math.floor(x),Math.floor(y)),
   idAt:(x,y)=>{const k=natural26SurfaceKind(Math.floor(x),Math.floor(y));
