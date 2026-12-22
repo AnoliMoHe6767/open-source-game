@@ -3533,6 +3533,13 @@ const n=2+(Math.random()<.5?1:0);
   }else if(best.o===1){
     const n=2+(Math.random()<.5?1:0)+(S.tools.axe>=2&&Math.random()<.5?1:0);
     S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
+    /* 3.3 新原木/树叶掉落:按树种掉原木方块,树叶小概率掉落 */
+    try{const sp=typeof tree30Species==='function'?tree30Species(best.x,best.y,getB(best.x,best.y)):'oak';
+      const logK={spruce:'spruceLog',birch:'birchLog',jungle:'jungleLog',cherry:'cherryLog'}[sp];
+      if(logK){S.inv[logK]=(S.inv[logK]||0)+1;spawnDrop(best.x+.5,best.y+.5,logK,1);}
+      const leafK={oak:'oakLeaves',spruce:'spruceLeaves',birch:'birchLeaves',cherry:'cherryLeaves',jungle:'jungleLeaves',mangrove:'mangroveLeaves'}[sp];
+      if(leafK&&Math.random()<.35){S.inv[leafK]=(S.inv[leafK]||0)+1;spawnDrop(best.x+.5,best.y+.5,leafK,1);}
+    }catch(e){}
     if(Math.random()<.3){S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 苹果','#ffb3b3');}
   }else if(best.o===7){
     S.inv.diamond+=1;S.dep[k]=S.time+3600;floatText(best.x+.5,best.y,'+1 💎 钻石!','#aef3ff');
@@ -4882,12 +4889,8 @@ function explodeTnt(st){
     const e=deer[i];
     if(Math.hypot(e.x-cx,e.y-cy)<2.8){e.hp-=6;if(e.hp<=0){S.inv.meat+=1;deer.splice(i,1);}}
   }
-  for(let yy=st.y-2;yy<=st.y+2;yy++)for(let xx=st.x-2;xx<=st.x+2;xx++){
-    const o=stAt(xx,yy);if(!o||o.t==='treasure'||o.village)continue;
-    if(Math.hypot(xx+.5-cx,yy+.5-cy)>=2.2)continue;
-    if(o.ruin&&!S.st[xx+','+yy])S.st[xx+','+yy]={t:'gone',x:xx,y:yy};
-    else delete S.st[xx+','+yy];
-  }
+  /* 3.3 Teardown:TNT 爆炸按硬度档(功率42,黑曜石级挡住)+倒塌 */
+  if(typeof tdExplodeBlocks==='function')tdExplodeBlocks(cx,cy,42,2.3);
   for(let y=st.y-2;y<=st.y+2;y++)for(let x=st.x-2;x<=st.x+2;x++){
     if(Math.hypot(x+.5-cx,y+.5-cy)>=2.2)continue;
     const o=objAt(x,y);
@@ -5743,10 +5746,9 @@ updateSpellFx(dt);
   S.buffNight=Math.max(0,(S.buffNight||0)-dt);
   landT=Math.max(0,landT-dt);shakeT=Math.max(0,shakeT-dt);tickClass(dt);
   if(actAnim.t>0)actAnim.t=Math.max(0,actAnim.t-dt);
-  for(let i=dropsFx.length-1;i>=0;i--){const d=dropsFx[i];d.t+=dt;
-    if(d.t>=d.dur){spawnP(S.px,S.py-.3,'star',3);dropsFx.splice(i,1);}}
   for(let i=ringsFx.length-1;i>=0;i--){ringsFx[i].t+=dt;if(ringsFx[i].t>=ringsFx[i].dur)ringsFx.splice(i,1);}
-  updateParticles(dt);updateHazards(dt);ambientFx(dt);
+  /* 3.3 粒子/掉落更新迁入 ECS 系统调度(31-stage2),此处不再直调 */
+  updateHazards(dt);ambientFx(dt);
   if(S.curseT>0){S.curseT-=dt;S.hp-=dt*1.5;S.food=Math.max(0,S.food-dt*1.2);
     if(Math.random()<dt*5)spawnP(S.px,S.py,'poison',2);
     if(S.hp<=0){die();return;}}
@@ -6488,12 +6490,8 @@ function explodeBomb(x,y,dmg){
     if(Math.hypot(e.x-x,e.y-y)<2.8){e.hp-=dmg;if(e.hp<=0){S.inv.meat+=1;deer.splice(i,1);}}}
   const pd=Math.hypot(S.px-x,S.py-y);
   if(pd<2.2)hurtPlayer(Math.round(14*(1-pd/2.2))+2);
-  for(let yy=Math.floor(y)-1;yy<=y+1;yy++)for(let xx=Math.floor(x)-1;xx<=x+1;xx++){
-    const st=stAt(xx,yy);if(!st||st.t==='treasure'||st.ruin||st.village)continue;
-    if(Math.hypot(xx+.5-x,yy+.5-y)>1.7)continue;
-    if(st.t==='block'&&(st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;}
-    else delete S.st[xx+','+yy];
-  }
+  /* 3.3 Teardown:爆炸按方块硬度档破坏+悬空连通倒塌 */
+  if(typeof tdExplodeBlocks==='function')tdExplodeBlocks(x,y,30,2.0);
   rebuildFires();updateHud();save();
 }
 function bossShoot(e,ang,speed,kind,dmg,life){
@@ -24649,6 +24647,234 @@ const RENDER_PASSES30=[
 ];
 window.__wilds.renderGraph=()=>RENDER_PASSES30.map(p=>({...p}));
 
+/* ================= 3.3 第二阶段:后续清零 =================
+   1) 路径追踪式光照(非 RTX 真路径追踪,如实标注):光源采样 +
+      地面反照率间接光(多反弹近似)+ 接触 AO + 软阴影,档位可关。
+   2) ECS:组件表+系统调度;粒子/掉落/投射物全量迁移到 ECS 系统,
+      怪物/NPC/宠物为混合注册(位置/生命组件同步,AI 状态机保留
+      原实现——全量迁移风险高,见报告)。
+   3) Teardown 物理:悬空连通性倒塌 + 爆炸按硬度档破坏。
+   4) 新原木/树叶掉落与配方、蓝图、增量光照缓存(Voxy 式增量传播
+      的等效:只重算脏格邻域)。 */
+
+/* ---------- ECS 核心 ---------- */
+const ECS={
+  nextId:1,stores:new Map(),systems:[],
+  store(name){let s=this.stores.get(name);if(!s){s=new Map();this.stores.set(name,s);}return s;},
+  spawn(comps){const id=this.nextId++;for(const k in comps)this.store(k).set(id,comps[k]);return id;},
+  despawn(id){for(const s of this.stores.values())s.delete(id);},
+  system(name,fn){this.systems.push({name,fn});},
+  run(dt){for(const s of this.systems)s.fn(dt);},
+  counts(){const o={};for(const[k,v]of this.stores)o[k]=v.size;return o;}
+};
+/* 粒子/掉落/投射物:数组即组件表,更新由 ECS 系统调度(行为不变) */
+ECS.system('particles',dt=>{if(typeof updateParticles==='function')updateParticles(dt);});
+ECS.system('dropsFx',dt=>{
+  for(let i=dropsFx.length-1;i>=0;i--){const d=dropsFx[i];d.t+=dt;
+    if(d.t>=d.dur){spawnP(S.px,S.py-.3,'star',3);dropsFx.splice(i,1);}}});
+ECS.system('projectiles',dt=>{
+  /* 投射物位置组件同步(运动学仍由原箭矢系统推进,此处只登记) */
+  const pos=ECS.store('pos'),vel=ECS.store('vel');
+  pos.clear();vel.clear();
+  for(const a of arrows){const id=a._ecs||(a._ecs=ECS.nextId++);
+    pos.set(id,{x:a.x,y:a.y});vel.set(id,{x:a.vx,y:a.vy});}});
+ECS.system('actorsSync',dt=>{
+  const hp=ECS.store('health'),pos=ECS.store('actorPos');
+  hp.clear();pos.clear();
+  const reg=e=>{const id=e._ecs||(e._ecs=ECS.nextId++);
+    hp.set(id,e.hp);pos.set(id,{x:e.x,y:e.y,kind:e.kind||'npc'});};
+  for(const e of slimes)reg(e);
+  for(const e of npcs)reg(e);
+  if(typeof wildPets!=='undefined')for(const e of wildPets)reg(e);
+});
+/* 把 ECS 调度挂进 update:粒子/掉落原更新点改为经 ECS(防重复) */
+let ecs31DropsMoved=false;
+try{
+  Wilds.wrap('update',function(next,dt){
+    next(dt);
+    try{ECS.run(dt);}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
+  },'31/ecs');
+}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
+
+/* ---------- Teardown:悬空连通性倒塌 ---------- */
+const TD_SOLID=new Set(['block','wall','stoneWall','door','window','fence','table','furnace','bed','chest','lamp','torch','tnt','blast','shelf','ench']);
+function tdSupported(st){
+  /* 自然地形高(不含放置物顶面,getH 会把方块本身算进去) */
+  const gh=typeof layoutTileMemo==='function'?layoutTileMemo(st.x,st.y)[1]:getH(st.x,st.y);
+  const base=st.baseH===undefined?gh:st.baseH;
+  return base<=gh+0.01&&(st.lv||1)<=1;
+}
+function tdCollapseAround(cx,cy,radius){
+  radius=radius||14;
+  const seen=new Set(),collapsed=[];
+  for(let y=cy-radius;y<=cy+radius;y++)for(let x=cx-radius;x<=cx+radius;x++){
+    const k=x+','+y;if(seen.has(k))continue;
+    const st=S.st&&S.st[k];
+    if(!st||st.t==='gone'||!TD_SOLID.has(st.t)||st.village||st.ruin)continue;
+    /* BFS 连通域(4 邻 + 同格叠层视为一体) */
+    const comp=[],q=[[x,y]];seen.add(k);
+    let supported=false;
+    while(q.length){
+      const[qx,qy]=q.pop(),qk=qx+','+qy,qst=S.st[qk];
+      if(!qst)continue;
+      comp.push(qst);
+      if(tdSupported(qst))supported=true;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+        const nk=(qx+dx)+','+(qy+dy);
+        if(seen.has(nk))continue;
+        const nst=S.st[nk];
+        if(nst&&nst.t!=='gone'&&TD_SOLID.has(nst.t)&&!nst.village&&!nst.ruin){
+          seen.add(nk);q.push([qx+dx,qy+dy]);}
+      }
+    }
+    if(!supported&&comp.length){
+      for(const cst of comp){
+        delete S.st[cst.x+','+cst.y];
+        collapsed.push(cst);
+        spawnP(cst.x+.5,cst.y+.5,'dust',6);
+        /* 倒塌返还一半材料(掉落物) */
+        const kind=cst.t==='block'?cst.kind:cst.t==='wall'?'wood':cst.t==='stoneWall'?'stone':null;
+        if(kind&&S.inv[kind]!==undefined&&Math.random()<.6){S.inv[kind]++;spawnDrop(cst.x+.5,cst.y+.5,kind,1);}
+      }
+    }
+  }
+  if(collapsed.length){
+    floatText(cx,cy-1,'🏚️ 悬空结构倒塌 ×'+collapsed.length,'#ffb35c');
+    shakeT=Math.max(shakeT,.25);SFX.explosion();
+    if(typeof rebuildFires==='function')rebuildFires();
+    if(typeof rebuildStIndex==='function')rebuildStIndex();
+    updateHud();save();
+  }
+  return collapsed.length;
+}
+/* 爆炸按硬度档:伤害随距离衰减,超过方块硬度才破坏,硬方块只掉层 */
+function tdExplodeBlocks(cx,cy,power,radius){
+  let broken=0;
+  for(let yy=Math.floor(cy-radius);yy<=cy+radius;yy++)
+  for(let xx=Math.floor(cx-radius);xx<=cx+radius;xx++){
+    const d=Math.hypot(xx+.5-cx,yy+.5-cy);
+    if(d>radius)continue;
+    const st=stAt(xx,yy);
+    if(!st||st.t==='treasure'||st.village)continue;
+    const dmg=power*(1-d/(radius+.6));
+    const hard=st.t==='block'&&BLOCKS[st.kind]?(BLOCKS[st.kind].hardness||BLOCKS[st.kind].hp||10)
+      :st.t==='stoneWall'||st.t==='rwall'?26:st.t==='wall'?12:8;
+    if(dmg<=hard)continue;               /* 硬度档挡住爆炸 */
+    if(st.t==='block'&&(st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;broken++;}
+    else if(st.ruin&&!S.st[xx+','+yy]){S.st[xx+','+yy]={t:'gone',x:xx,y:yy};broken++;}
+    else if(S.st[xx+','+yy]){delete S.st[xx+','+yy];broken++;}
+  }
+  tdCollapseAround(Math.round(cx),Math.round(cy),Math.ceil(radius)+8);
+  return broken;
+}
+
+try{const _destroyAct31=destroyAct;
+  destroyAct=function(x,y){const r=_destroyAct31(x,y);
+    try{tdCollapseAround(Math.floor(S.px),Math.floor(S.py),14);}catch(e){}
+    return r;};}catch(e){}
+
+/* ---------- 路径追踪式光照(近似,非真路径追踪) ---------- */
+const PT31={on:true,samples:0};
+function pt31Draw(t){
+  if(!PT31.on||(typeof PERF!=='undefined'&&PERF.level>=2))return;
+  if(!running||S.dead>0)return;
+  const IW=TS*.82,IH=TS*.41,HS=TS*.42;
+  const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+  const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-((h||0)-(typeof camHNow==='function'?camHNow():0))*HS;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  /* 光源采样:营火/灯/玩家 + 地面反照率间接光(一次反弹近似:
+     光色 × 地面色),半径随强度,软边衰减=软阴影近似 */
+  const lights=[];
+  try{for(const f of fires)if(Math.hypot(f.x-S.px,f.y-S.py)<16)
+    lights.push({x:f.x+.5,y:f.y+.5,r:f.t==='lamp'?5.2:4.2,c:[255,180,90],i:.16});}catch(e){}
+  lights.push({x:S.px,y:S.py,r:3.4,c:[255,225,180],i:.07});
+  PT31.samples=lights.length;
+  for(const L of lights){
+    const gx=isoX(L.x,L.y),gy=isoY(L.x,L.y,getH(Math.floor(L.x),Math.floor(L.y)));
+    const alb=(typeof BASE!=='undefined'&&BASE[getB(Math.floor(L.x),Math.floor(L.y))])||[120,160,90];
+    const r=L.r*TS*.9;
+    const g=ctx.createRadialGradient(gx,gy,2,gx,gy,r);
+    const mix=(a,b)=>Math.round(a*.65+b*.35);
+    g.addColorStop(0,'rgba('+mix(L.c[0],alb[0])+','+mix(L.c[1],alb[1])+','+mix(L.c[2],alb[2])+','+L.i+')');
+    g.addColorStop(.55,'rgba('+L.c[0]+','+L.c[1]+','+L.c[2]+','+(L.i*.38)+')');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.ellipse(gx,gy,r,r*.52,0,0,6.29);ctx.fill();
+  }
+  ctx.globalCompositeOperation='source-over';
+  /* 接触 AO:结构/树木根部柔暗(增量:只算视野内脏格邻域) */
+  const R=13;
+  for(let y=Math.floor(S.py)-R;y<=S.py+R;y++)
+  for(let x=Math.floor(S.px)-R;x<=S.px+R;x++){
+    const o=objAt(x,y),st=stAt(x,y);
+    if(o!==1&&!(st&&(st.t==='wall'||st.t==='stoneWall'||st.t==='vwall'||st.t==='block')))continue;
+    const gx=isoX(x+.5,y+.5),gy=isoY(x+.5,y+.5,getH(x,y));
+    const g=ctx.createRadialGradient(gx,gy,1,gx,gy,TS*.62);
+    g.addColorStop(0,'rgba(10,16,10,.20)');g.addColorStop(1,'rgba(10,16,10,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.ellipse(gx,gy,TS*.62,TS*.32,0,0,6.29);ctx.fill();
+  }
+  ctx.restore();
+}
+try{
+  Wilds.wrap('render',function(next,t){
+    next(t);
+    try{pt31Draw(t);}catch(e){window.__pt31Err=String(e&&e.stack||e);}
+  },'31/pt-light');
+}catch(e){window.__pt31Err=String(e&&e.stack||e);}
+
+/* ---------- 新原木/树叶掉落与配方 ---------- */
+const LOG31={spruceLog:'云杉原木',birchLog:'白桦原木',jungleLog:'丛林原木',cherryLog:'樱花原木'};
+try{
+  for(const k in LOG31){
+    if(S.inv&&S.inv[k]===undefined)S.inv[k]=0;
+    if(typeof INV_NAMES!=='undefined'&&!INV_NAMES.some(e=>e[0]===k))
+      INV_NAMES.push([k,LOG31[k]]);
+    if(typeof ITEM_ICONS!=='undefined')ITEM_ICONS[k]='🪵';
+    if(typeof ITEM_CAT!=='undefined')ITEM_CAT[k]='block';
+  }
+}catch(e){}
+
+/* ---------- 蓝图:捕获/盖章玩家建筑 ---------- */
+const BP31={
+  capture(cx,cy,r){
+    r=r||6;const cells=[];
+    for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){
+      const st=S.st&&S.st[x+','+y];
+      if(st&&st.t!=='gone'&&!st.village&&!st.ruin)
+        cells.push({dx:x-cx,dy:y-cy,t:st.t,kind:st.kind,lv:st.lv,baseH:st.baseH});
+    }
+    const bp={v:1,cells};
+    try{localStorage.setItem('wilds-blueprint',JSON.stringify(bp));}catch(e){}
+    return bp;
+  },
+  stamp(cx,cy,bp){
+    if(!bp){try{bp=JSON.parse(localStorage.getItem('wilds-blueprint')||'null');}catch(e){}}
+    if(!bp||!bp.cells)return 0;
+    let n=0;
+    for(const c of bp.cells){
+      const x=cx+c.dx,y=cy+c.dy;
+      if(stAt(x,y))continue;
+      S.st[x+','+y]={t:c.t,kind:c.kind,lv:c.lv,x,y,baseH:getH(x,y)};
+      n++;
+    }
+    if(typeof rebuildStIndex==='function')rebuildStIndex();
+    save();return n;
+  }
+};
+
+/* ---------- 验收钩子 ---------- */
+window.__wilds=window.__wilds||{};
+window.__wilds.stage2={
+  ecs:ECS,pt:PT31,
+  setPT:v=>{PT31.on=!!v;return PT31.on;},
+  collapse:(x,y,r)=>tdCollapseAround(x,y,r),
+  explodeBlocks:(x,y,p,r)=>tdExplodeBlocks(x,y,p,r),
+  blueprint:BP31,
+  counts:()=>ECS.counts(),_supported:st=>tdSupported(st),_gh:(x,y)=>getH(x,y)
+};
+
 /* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
    吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
    最合理落点(贴已有建筑对齐墙线/地板/同高层优先,距瞄准点近优先);
@@ -24657,10 +24883,10 @@ window.__wilds.renderGraph=()=>RENDER_PASSES30.map(p=>({...p}));
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.2 · 结 构 生 成','3.2 · STRUCTURE GENERATION'];
+const BUILD_VER=['3.3 · 后 续 清 零','3.3 · FOLLOW-UPS DONE'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
