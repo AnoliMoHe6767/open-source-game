@@ -5419,7 +5419,7 @@ updateSpellFx(dt);
     const tryAxis=(dx,dy)=>{
       if(!dx&&!dy)return true;
       if(!playerCollide(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;return true;}
-      for(const off of[.06,-.06,.12,-.12]){
+      for(const off of[.05,-.05,.1,-.1,.16,-.16]){
         const ox=dx?0:off,oy=dx?off:0;
         if(!playerCollide(p.x+dx+ox,p.y+dy+oy)){p.x+=dx+ox;p.y+=dy+oy;return true;}
       }
@@ -5445,31 +5445,31 @@ updateSpellFx(dt);
      救援搜索(每格多次 getB/getH/objAt),复杂地形明显卡顿。
      现:中心格障碍顶高于脚下 .55(被墙/家具嵌住)或深水/洞壁才救援,
      贴崖站立、站在方块/屋顶上都不误判。 */
-  const _cxT=Math.floor(S.px),_cyT=Math.floor(S.py);
-  const _feetZ=groundHAt(_cxT,_cyT)+(S.pz||0);
-  const _topZ=(typeof zTop==='function')?zTop(_cxT,_cyT):-1e9;
-  const _embedded=!S.onBoat&&S.pz<=0&&(getB(_cxT,_cyT)===13
-    ||(getB(_cxT,_cyT)===0&&(S.pz||0)<1.2)||_topZ>_feetZ+.55);
+  /* 2.2:真嵌入才救援——站在树/矿格边缘(圆形净空外)不算嵌入,
+     旧版只看中心格顶高,绕树走进树格边缘就被救援弹走(瞬移感)。
+     playerEmbedded 由 22 号地形管线提供,按障碍形状判深陷。 */
+  const _embedded=(typeof playerEmbedded==='function')?playerEmbedded()
+    :(!S.onBoat&&S.pz<=0&&getB(Math.floor(S.px),Math.floor(S.py))===13);
   if(!S.onBoat&&S.pz<=0&&!_embedded){lastSafePos={x:S.px,y:S.py};_rescueTgt=null;}
   if(_embedded){
     _rescueCd-=dt;
     if(!_rescueTgt&&_rescueCd<=0){
       _rescueCd=.25; /* 搜索节流:找不到时最多 4 次/秒,不再每帧全搜索 */
-      if(lastSafePos&&Math.hypot(lastSafePos.x-S.px,lastSafePos.y-S.py)<=2.2
-         &&!playerCollide(lastSafePos.x,lastSafePos.y))_rescueTgt=lastSafePos;
-      else{
-        outer:
-        for(let r=1;r<=2;r++){
-          for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-            if(!dx&&!dy)continue;
-            const nx=Math.floor(S.px)+dx+.5,ny=Math.floor(S.py)+dy+.5;
-            const keepX=S.px,keepY=S.py;S.px=nx;S.py=ny;
-            const ok=!playerCollide(nx,ny)&&getB(Math.floor(nx),Math.floor(ny))>=2;
-            S.px=keepX;S.py=keepY;
-            if(ok){_rescueTgt={x:nx,y:ny};break outer;}
-          }
+      /* 最小位移脱困:由近到远环形采样最近的无碰撞点(步长.12格),
+         不再跳到 1~2 格外的格中心;lastSafe 只作兜底且限 1.2 格内 */
+      let best=null,bestD=1e9;
+      for(let r=.12;r<=1.32&&!best;r+=.12){
+        for(let a=0;a<16;a++){
+          const nx=S.px+Math.cos(a/16*6.2832)*r,ny=S.py+Math.sin(a/16*6.2832)*r;
+          const keepX=S.px,keepY=S.py;S.px=nx;S.py=ny;
+          const ok=!playerCollide(nx,ny)&&getB(Math.floor(nx),Math.floor(ny))>=2;
+          S.px=keepX;S.py=keepY;
+          if(ok&&r<bestD){best={x:nx,y:ny};bestD=r;}
         }
       }
+      if(best)_rescueTgt=best;
+      else if(lastSafePos&&Math.hypot(lastSafePos.x-S.px,lastSafePos.y-S.py)<=1.2
+         &&!playerCollide(lastSafePos.x,lastSafePos.y))_rescueTgt=lastSafePos;
     }
     if(_rescueTgt){
       const rdx=_rescueTgt.x-S.px,rdy=_rescueTgt.y-S.py,rd=Math.hypot(rdx,rdy)||1;
@@ -17482,7 +17482,7 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
    梯度溯源入海入湖(支流溪流/瀑布/三角洲/泉眼)、纬度+海拔+距海+
    洋流+雨影气候场决定生物群系与天气概率。旧存档建筑/地形修改保留,
    玩家位置安全迁移。特效仍为世界坐标。 */
-const GEO_VER=['2.1.5 · 地 图 与 移 动','2.1.5 · MAP & MOVEMENT'];
+const GEO_VER=['2.2 · 地 形 大 重 构','2.2 · TERRAIN REFORGED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=GEO_VER[LANG==='en'?1:0];}catch(e){}
 const GEO_BIOMES=[
  [52,140,74,'🌴雨林'],[168,180,168,'🍂苔原'],[176,128,88,'🏜️峡谷岩'],
@@ -18048,14 +18048,83 @@ function geoMakeRivers(){
         geoFalls.push({x:L.x+dx,y:L.y+dy,drop:.4});
   }
 }
+/* ===== 2.2 地形生成管线(知识库 worldgen-knowledge #13/#22) =====
+   顺序不可颠倒:板块/六噪声场 → 地标塑形 → 水力+热侵蚀 → D8
+   流量累积 → 海洋连通判定(#3) → 湖泊 → 河流栅格化 → 气候/群系
+   (geoField 按需) → 空间索引。各阶段独立种子分流(geoRng 不同
+   常量),同种子必同世界;阶段耗时与校验结果登记 geoPipeStats。 */
+let geoPipeStats=null,geoOcean=null,geoSiteIndex=null;
+const GEO_PIPELINE=[
+  ['grid','板块+六噪声场+地标塑形+侵蚀+D8流量',()=>geoBuildGrid()],
+  ['ocean','海洋连通判定(flood-fill,湖/海分离)',()=>geoMakeOcean()],
+  ['lakes','湖泊 Poisson 选址',()=>geoMakeLakes()],
+  ['rivers','河流 D8 提取+栅格化+河口校验',()=>geoMakeRivers()],
+  ['index','湖泊/地标空间索引',()=>geoBuildSiteIndex()]];
+function geoMakeOcean(){
+  const{step,x0,y0,gw,gh}=GEO_GRID,H=geoGrid.H;
+  const mask=new Uint8Array(gw*gh),stack=[];
+  const wet=k=>H[k]<.015;
+  for(let i=0;i<gw;i++){if(wet(i))stack.push(i);const k=(gh-1)*gw+i;if(wet(k))stack.push(k);}
+  for(let j=0;j<gh;j++){const a=j*gw,b=j*gw+gw-1;if(wet(a))stack.push(a);if(wet(b))stack.push(b);}
+  while(stack.length){
+    const k=stack.pop();if(mask[k]||!wet(k))continue;mask[k]=1;
+    const i=k%gw,j=(k/gw)|0;
+    if(i>0)stack.push(k-1);if(i<gw-1)stack.push(k+1);
+    if(j>0)stack.push(k-gw);if(j<gh-1)stack.push(k+gw);
+  }
+  let ocean=0,lake=0;
+  for(let k=0;k<gw*gh;k++)if(wet(k)){if(mask[k])ocean++;else lake++;}
+  geoOcean={mask,oceanCells:ocean,lakeCells:lake};
+}
+function geoWaterKind(x,y){ /* 'ocean'|'lake'|'land':沙滩/海洋内容只认 ocean */
+  if(!geoInWorld(x,y))return 'ocean';
+  geoInit();
+  const{step,x0,y0,gw,gh}=GEO_GRID;
+  const i=geoClamp(Math.round((x-x0)/step),0,gw-1),j=geoClamp(Math.round((y-y0)/step),0,gh-1);
+  const k=j*gw+i;
+  if(geoGrid.H[k]>=.015)return 'land';
+  return geoOcean&&geoOcean.mask[k]?'ocean':'lake';
+}
+function geoBuildSiteIndex(){
+  /* 审计 §4:geoField 每格遍历全部湖泊+地标 → 48 格桶空间索引,
+     候选按原序排序,结果与全量遍历逐格一致(同种子地形不变) */
+  const CELL=48,map=new Map();
+  const put=(x,y,r,kind,idx)=>{
+    const x0=Math.floor((x-r)/CELL),x1=Math.floor((x+r)/CELL);
+    const y0=Math.floor((y-r)/CELL),y1=Math.floor((y+r)/CELL);
+    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+      const k=i*100000+j;let b=map.get(k);
+      if(!b){b={lakes:[],marks:[]};map.set(k,b);}
+      b[kind].push(idx);
+    }
+  };
+  geoLakes.forEach((L,i)=>put(L.x,L.y,L.r,'lakes',i));
+  geoLandmarks.forEach((L,i)=>put(L.x,L.y,L.r*1.25,'marks',i));
+  geoSiteIndex={cell:CELL,map};
+}
+function geoSiteCandidates(x,y){
+  if(!geoSiteIndex)return null;
+  const k=Math.floor(x/geoSiteIndex.cell)*100000+Math.floor(y/geoSiteIndex.cell);
+  return geoSiteIndex.map.get(k)||null;
+}
 function geoInit(){
   if(geoSeed===seed)return;
   geoSeed=seed;
   geoCache=new Map();geoElevCache=new Map();
-  geoGrid=null;geoGridSeed=null;
-  geoBuildGrid();          /* 内含地标选址+塑形+侵蚀+流量累积 */
-  geoMakeLakes();
-  geoMakeRivers();
+  geoGrid=null;geoGridSeed=null;geoOcean=null;geoSiteIndex=null;
+  geoPipeStats={seed,stages:{}};
+  for(const[id,name,fn]of GEO_PIPELINE){
+    const t0=performance.now();fn();
+    geoPipeStats.stages[id]={name,ms:Math.round((performance.now()-t0)*10)/10};
+  }
+  /* 河口校验(#15):每条河终点应在低地/水边,结果登记不改图 */
+  let mouthOk=0;
+  for(const r of geoRiverPaths){
+    const m=r.mouth;
+    if(m.e<.06||geoNearWater(m.x,m.y,4,.03))mouthOk++;
+  }
+  geoPipeStats.riverMouth={ok:mouthOk,total:geoRiverPaths.length};
+  geoPipeStats.ocean=geoOcean?{oceanCells:geoOcean.oceanCells,lakeCells:geoOcean.lakeCells}:null;
 }
 /* 间距校验表:任意两地点包围圈间隙(负=重合) */
 function geoSpacing(){
@@ -18093,12 +18162,17 @@ function geoField(x,y){
   const e=geoElev(x,y);
   const river=geoRivers.get(k);
   let lake=null;
-  for(const L of geoLakes){
+  const _cand=geoSiteCandidates(x,y);
+  const _lakeIdx=_cand?_cand.lakes:geoLakes.map((_,i)=>i);
+  for(const li of _lakeIdx){
+    const L=geoLakes[li];
     const d=Math.hypot(x-L.x,y-L.y);
     if(d<L.r&&e<L.level+.06){lake=L;break;}
   }
   let mirror=false,volcano=false,karstLm=false;
-  for(const L of geoLandmarks){
+  const _markIdx=_cand?_cand.marks:geoLandmarks.map((_,i)=>i);
+  for(const li of _markIdx){
+    const L=geoLandmarks[li];
     const d=Math.hypot(x-L.x,y-L.y);
     if(d>L.r*1.25)continue;
     if(L.kind==='mirrorLake'&&d<L.r*.78)mirror=true;
@@ -18594,7 +18668,8 @@ function geoStats(){
     continents:P.conts.length,islandArcs:P.arcs.length,isles:P.isles.length,
     boundaries:P.bounds.map(b=>b.kind),equatorY:Math.round(geoEquatorY),
     peak:Math.round(peak*100)/100,biomeKinds:Object.keys(biomes).length,
-    biomes,landmarks:geoLandmarks.length,rivers:geoRiverPaths.length};
+    biomes,landmarks:geoLandmarks.length,rivers:geoRiverPaths.length,
+    pipeline:geoPipeStats};
 }
 try{
   const bar=document.getElementById('bigMapBar');
@@ -18623,6 +18698,7 @@ try{
   }
 }catch(e){}
 window.__wilds.geo={field:geoField,climate:window.__geoClimate,stats:geoStats,
+  waterKind:geoWaterKind,pipeline:()=>{geoInit();return geoPipeStats;},
   plates:()=>geoMakePlates(),
   newSeed:n=>{window.__pendingSeed=n;newWorld();geoSeed=null;geoInit();geoBuildLandmarkParts();return geoStats();},
   landmarks:()=>{geoInit();return geoLandmarks;},
@@ -19323,11 +19399,23 @@ launchBoat=function(type){
 };
 /* ---- 浸泡效果 ---- */
 let _fluidFxT=0;
+/* 提示只在每次进入位面后首次接触时出现一次(用户定版):
+   离开位面(回主世界/换界)后重置,下次进入可再提示一次;
+   不再每 .5 秒刷悬浮字。 */
+let _fluidPromptRealm=null,_fluidPrompted=false;
 function fluidTick(dt){
   for(const[k]of FLUID_ITEMS)if(S.inv[k]===undefined)S.inv[k]=0;
   if(!running||S.dead>0)return;
   const kind=(S.pz||0)<.6&&!S.onBoat&&!(typeof flying!=='undefined'&&flying)
     ?fluidAt(S.px,S.py):null;
+  const _realmNow=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(_realmNow!==_fluidPromptRealm){_fluidPromptRealm=_realmNow;_fluidPrompted=false;}
+  if(kind&&_realmNow&&!_fluidPrompted){
+    _fluidPrompted=true;
+    toast(kind==='ming'
+      ?L('🩸 冥血:有毒减速,玻璃瓶可接取炼剧毒药水','🩸 Netherblood: toxic and slowing — bottle it for venom')
+      :L('✨ 琼浆:浸泡回复加速,玻璃瓶可接取炼回复药水','✨ Ambrosia: restores and hastens — bottle it for healing'));
+  }
   if(kind&&!chaosRank()){ /* 混沌位格完全免疫冥血与琼浆 */
     if(kind==='ming'){
       const mul=angelRank()?.5:1; /* 神圣位格效果减半 */
@@ -19356,13 +19444,185 @@ function fluidTick(dt){
         e.hp=Math.min(e.maxHp||e.hp,e.hp+2);
       if(e._mingBuff>0)e._mingBuff-=.5;
     }
-    if(kind&&(S.inv.glassBottle||0)>0)
-      floatText(S.px,S.py-1.1,L('🍶 背包点玻璃瓶接取','🍶 Fill a bottle from inventory'),'#fff');
   }
 }
 const _updateFluid=update;
 update=function(dt){_updateFluid(dt);try{fluidTick(dt);}catch(e){}};
-window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick};
+window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick,
+  get prompted(){return _fluidPrompted;},get promptRealm(){return _fluidPromptRealm;}};
+
+/* ================= 2.2 地形管线大重构 + 碰撞净空 =================
+   依据 docs/worldgen-knowledge.md / movement-camera.md / audit-2.1.5.md:
+   1) 两界高度场可达性保证:对天界/冥界原始高度场做 1-Lipschitz
+      下包络(距离变换 cap(x)=min_y h(y)+曼哈顿距离),相邻格高差
+      恒 ≤1 —— 庭院0→审判高台2、竞技场2、边缘崖3 这类"看得见
+      上不去"的断崖自动生成逐级坡道台阶,王座/十殿等高处因原有
+      阶梯渐进而保持原高。虚空(f>1)不参与、不被抬高。
+   2) 玩家碰撞净空重做:树木/矿物是圆形障碍(树干/矿体半径),
+      不再整格阻挡——贴树干滑过、林间穿行;墙/方块/建筑部件是
+      方形障碍,身体圆与方块求最近点,拐角自然滑动。骑马身体
+      更宽但可上更高台阶。飞行在移动前按速度前瞻扫描障碍顶高
+      并平滑抬升,不再先撞停再弹起。
+   3) 地形管线登记表:阶段/种子分流/校验结果统一暴露 geoPipe,
+      主世界管线本体见 16-geo-earth.js(空间索引+海洋连通+河口
+      校验在该文件)。同种子地形保持一致:本层只改两界断崖处
+      高度(旧存档建筑 baseH 锁定不受影响)。 */
+const TERRAIN_VER=['2.2 · 地 形 大 重 构','2.2 · TERRAIN REFORGED'];
+try{const tv=$('titleVer');if(tv)tv.textContent=TERRAIN_VER[LANG==='en'?1:0];}catch(e){}
+
+/* ---- 两界高度场 Lipschitz 下包络 ---- */
+const _realmCap={seed:null,heaven:null,nether:null,stats:{}};
+const _getHCap=getH;
+function realmCapBuild(r){
+  const R=REALM[r],b=REALM_BOUNDS[r];
+  const x0=R.x+64-Math.ceil(b.rx)-2,x1=R.x+64+Math.ceil(b.rx)+2;
+  const y0=R.y+64+b.cy-Math.ceil(b.ry)-2,y1=R.y+64+b.cy+Math.ceil(b.ry)+2;
+  const W=x1-x0+1,H=y1-y0+1,N=W*H;
+  const cap=new Float32Array(N),orig=new Float32Array(N);
+  const inside=new Uint8Array(N);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const x=x0+i,y=y0+j,k=j*W+i;
+    if(voidFactor(r,x,y)>1){cap[k]=1e9;orig[k]=0;continue;}
+    inside[k]=1;orig[k]=_getHCap(x,y);cap[k]=orig[k];
+  }
+  /* 两遍距离变换(4邻域):cap = min_y orig(y)+dist,1-Lipschitz 下包络 */
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const k=j*W+i;if(!inside[k])continue;
+    if(i>0&&inside[k-1])cap[k]=Math.min(cap[k],cap[k-1]+1);
+    if(j>0&&inside[k-W])cap[k]=Math.min(cap[k],cap[k-W]+1);
+  }
+  for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){
+    const k=j*W+i;if(!inside[k])continue;
+    if(i<W-1&&inside[k+1])cap[k]=Math.min(cap[k],cap[k+1]+1);
+    if(j<H-1&&inside[k+W])cap[k]=Math.min(cap[k],cap[k+W]+1);
+  }
+  let changed=0,maxDrop=0,maxStep=0;
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const k=j*W+i;if(!inside[k])continue;
+    if(cap[k]<orig[k]-1e-6){changed++;maxDrop=Math.max(maxDrop,orig[k]-cap[k]);}
+    if(i<W-1&&inside[k+1])maxStep=Math.max(maxStep,Math.abs(cap[k]-cap[k+1]));
+    if(j<H-1&&inside[k+W])maxStep=Math.max(maxStep,Math.abs(cap[k]-cap[k+W]));
+  }
+  _realmCap.stats[r]={tiles:N,changed,maxDrop:Math.round(maxDrop*100)/100,
+    maxStep:Math.round(maxStep*1000)/1000};
+  return{x0,y0,W,H,cap,inside};
+}
+function realmCapGrid(r){
+  if(_realmCap.seed!==seed){_realmCap.seed=seed;_realmCap.heaven=null;_realmCap.nether=null;}
+  if(!_realmCap[r])_realmCap[r]=realmCapBuild(r);
+  return _realmCap[r];
+}
+getH=function(x,y){
+  const r=realmAt(x,y);
+  if(!r||!Number.isInteger(x)||!Number.isInteger(y))return _getHCap(x,y);
+  if(voidFactor(r,x,y)>1)return _getHCap(x,y);
+  const g=realmCapGrid(r);
+  const i=x-g.x0,j=y-g.y0;
+  if(i<0||j<0||i>=g.W||j>=g.H)return _getHCap(x,y);
+  const k=j*g.W+i;
+  return g.inside[k]?g.cap[k]:_getHCap(x,y);
+};
+
+/* ---- 玩家碰撞净空:圆形自然物 + 方形建筑 + 地形台阶 ---- */
+const _playerCollideCap=playerCollide;
+const OBJ_CLEAR_R={1:.30,10:.30,2:.36,6:.36,7:.36,12:.34}; /* 树/棕榈/石/矿/水晶 */
+const OBJ_TOP_H={1:2.6,10:2.8,2:1.15,6:1.15,7:1.15,12:1.3};
+playerCollide=function(px,py){
+  if(S.onBoat)return _playerCollideCap(px,py);
+  const isFly=typeof flying!=='undefined'&&flying;
+  const isRide=typeof riding!=='undefined'&&riding&&!isFly;
+  const feet=playerFeetZ();
+  const air=(S.pz||0)>.05;
+  const bodyR=isRide?.30:.24;
+  const topStep=air?.05:isRide?.8:.55;
+  const surfStep=air?.12:isRide?1.9:1.55;
+  const x0=Math.floor(px-1),x1=Math.floor(px+1),y0=Math.floor(py-1),y1=Math.floor(py+1);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const b=getB(x,y);
+    if(b===13){ /* 地下城墙:方形全挡 */
+      const qx=Math.max(x,Math.min(px,x+1)),qy=Math.max(y,Math.min(py,y+1));
+      if(Math.hypot(px-qx,py-qy)<bodyR)return true;
+      continue;
+    }
+    if(b===0&&(S.pz||0)<1.2){ /* 深水:中心进入才挡,岸边擦过不挂 */
+      if(Math.hypot(px-(x+.5),py-(y+.5))<.42)return true;
+      continue;
+    }
+    /* 自然物圆形净空:只挡树干/矿体本身,同格边缘可绕行 */
+    const o=objAt(x,y);
+    if(o&&OBJ_CLEAR_R[o]!==undefined){
+      const top=getH(x,y)+OBJ_TOP_H[o];
+      if(top>feet+topStep+(air&&!isFly?.38:0)
+        &&Math.hypot(px-(x+.5),py-(y+.5))<OBJ_CLEAR_R[o]+bodyR)return true;
+    }else{
+      /* 建筑/方块/家具/两界部件:方形障碍,圆-方最近点判定 */
+      const top=zTop(x,y);
+      if(top>-1e8&&top>feet+topStep+(air&&!isFly?.38:0)
+        &&blockedTile(x,y,undefined,'player')){
+        const qx=Math.max(x,Math.min(px,x+1)),qy=Math.max(y,Math.min(py,y+1));
+        if(Math.hypot(px-qx,py-qy)<bodyR)return true;
+      }
+    }
+    /* 地形台阶:高差在 surfStep 内顺滑上,超限才挡;只在身体
+       真压到该格时判定,贴崖边走不被对角高格挂住 */
+    if(zSurf(x,y)>feet+surfStep&&!nearLadder(px,py)){
+      const qx=Math.max(x,Math.min(px,x+1)),qy=Math.max(y,Math.min(py,y+1));
+      if(Math.hypot(px-qx,py-qy)<bodyR*.8)return true;
+    }
+  }
+  return false;
+};
+/* 当前位置是否真嵌入障碍(救援判定):中心深陷才救援,贴边不弹 */
+function playerEmbedded(){
+  if(S.onBoat||(S.pz||0)>0)return false;
+  const cx=Math.floor(S.px),cy=Math.floor(S.py);
+  const b=getB(cx,cy);
+  if(b===13)return true;
+  if(b===0)return Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<.3;
+  const o=objAt(cx,cy);
+  if(o&&OBJ_CLEAR_R[o]!==undefined)
+    return Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<OBJ_CLEAR_R[o]*.72;
+  return playerCollide(S.px,S.py)&&zTop(cx,cy)>playerFeetZ()+.55
+    &&Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<.34;
+}
+
+/* ---- 飞行前瞻抬升:移动前扫描速度方向障碍,平滑升降不撞停 ---- */
+let _flyBase22=null;
+const _updateCap=update;
+update=function(dt){
+  try{
+    const isFly=typeof flying!=='undefined'&&flying&&!S.dead;
+    if(isFly&&!flyLanding){
+      if(_flyBase22===null||flyUpHeld||flyDnHeld)_flyBase22=flyH;
+      const vx=(typeof pvx!=='undefined'?pvx:0),vy=(typeof pvy!=='undefined'?pvy:0);
+      const spd=Math.hypot(vx,vy);
+      const look=1.1+spd*.22;
+      const dx=spd>.3?vx/spd:(S.fx||0),dy=spd>.3?vy/spd:(S.fy||0);
+      const gh0=groundHAt(Math.floor(S.px),Math.floor(S.py));
+      let need=_flyBase22;
+      for(let s=0;s<=3;s++){
+        const cx=S.px+dx*look*s/3,cy=S.py+dy*look*s/3;
+        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+          const tx=Math.floor(cx)+ox,ty=Math.floor(cy)+oy;
+          const t=zTop(tx,ty);
+          if(t>-1e8)need=Math.max(need,t-gh0+.35);
+          need=Math.max(need,zSurf(tx,ty)-gh0+.35);
+        }
+      }
+      need=Math.min(6.5,need);
+      if(need>flyH)flyH=need;
+      else if(flyH>_flyBase22)flyH=Math.max(_flyBase22,flyH-2.0*dt);
+      /* 高度本身帧率无关阻尼,抬升在移动前完成一部分,不瞬移 */
+      const k=1-Math.exp(-9*dt);
+      S.pz+=(flyH-S.pz)*k;
+      if(Math.abs(flyH-S.pz)<.02)S.pz=flyH;
+    }else _flyBase22=null;
+  }catch(e){window.__capErr=String(e&&e.stack||e);}
+  _updateCap(dt);
+};
+window.__wilds.terrain={realmCapStats:()=>_realmCap.stats,
+  realmCapGrid,playerEmbedded,
+  version:TERRAIN_VER[0]};
 
 /* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
    吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
@@ -19372,10 +19632,10 @@ window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick};
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.1.5 · 地 图 与 移 动','2.1.5 · MAP & MOVEMENT'];
+const BUILD_VER=['2.2 · 地 形 大 重 构','2.2 · TERRAIN REFORGED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1')&&!tv.textContent.includes('测试模式'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},1200);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.2')&&!tv.textContent.includes('测试模式'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},1200);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
