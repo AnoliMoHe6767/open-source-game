@@ -4,11 +4,23 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**3.3 · 后续清零**（2026-12-22）
+当前版本：**3.4 · 群系过渡与全结构**（2026-12-22）
+
+3.4 让世界更连贯、更能逛：群系过渡平滑（气候场双频混排、交界楔形色加深、植被渐变，不再硬切贴边）；新增 17 种结构（女巫小屋、掠夺者前哨站、雪屋、海底神殿、沙漠神殿、丛林神庙、林地府邸、废弃营地、埋藏的宝藏、海底废墟、沉船、废弃传送门、堡垒遗迹、冥界要塞、冥界化石、天界城、天界船），地下城五层各有特征（废弃矿井、古迹废墟、要塞、试炼密室、远古城市），全部结构走 spacing/separation/salt 注册表选址互斥、战利品分级；村庄可交易（15 职业 + 流浪商人、守护者与雪傀儡守村，绿宝石货币，交易等级/库存/需求涨价，NPC 昼夜作息）；海洋活起来（海草海带珊瑚、鱼群、溺尸与守卫者、潜水氧气、船尾迹）；23 种新怪物与 23 种被动生物；云本体恢复可见；角色动作更真实、高度临界阻尼平滑、动作放慢；物品（306 种）与结构（29 种）统一 `wilds:<snake_case>` id 注册表，测试模式带 ID 生成面板。
+
+此前 3.3 · 后续清零（2026-12-22）：
 
 3.3 把此前列为后续的项目做掉：路径追踪式光照（光源采样+地面反照率间接光+接触 AO+软阴影近似，非 RTX 真路径追踪，低画质档自动关）、ECS（粒子/掉落/投射物迁入组件表+系统调度，怪物/NPC/宠物混合注册）、Teardown 物理（拆支撑悬空结构倒塌、爆炸按方块硬度档破坏）、新原木/树叶按树种掉落、建筑蓝图捕获/盖章。
 
 3.2 按 Minecraft 结构/群系生成逻辑学习后改动：村庄样式由群系决定（沙漠砂岩村/雪原雪顶村/针叶云杉村/稀树金合欢村/平原橡木村，材料与地基就地取材）、房屋陈设模板池加权抽取、道路终结件、遗迹结构完整性分档与苔藓随群系湿度、石岸过渡、雪线积雪、地物不压结构。3.1 生成重构：新方块是地形格本身的一部分（同高同图层）、海滩只在海岸、新方块不顶替固定结构地貌、云层漂移平滑。
+
+## 版本亮点（3.4）
+- 群系过渡：双频气候场混排 + 交界楔形色加深 + 植被渐变，群系交界自然衔接。
+- 全结构：17 种新结构 + 地下城五层特征（废弃矿井/古迹废墟/要塞/试炼密室/远古城市），spacing/separation/salt 注册表、分级战利品。
+- 村庄交易：15 职业 + 流浪商人 + 守护者/雪傀儡，绿宝石、交易等级/库存/需求涨价、NPC 作息。
+- 海洋：海草/海带/珊瑚、鱼群、溺尸/守卫者、潜水氧气、船尾迹。
+- 生物与动作：23 种新怪物、23 种被动生物；云本体可见修复；动作真实化、高度临界阻尼平滑、动作放慢。
+- ID 注册表：物品 306 种 / 结构 29 种，`wilds:<snake_case>`（如 `wilds:emerald` #284），测试模式 ID 生成面板。
 
 ## 玩法概览
 
@@ -76,7 +88,9 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **3.1 · Worldgen Rebuild** (2026-12-22)
+Current version: **3.4 · Biome Transitions & All Structures** (2026-12-22)
+
+3.4 makes the world flow and rewards exploring it: smooth biome transitions (dual-frequency climate blending, darker wedge tinting at borders, gradual vegetation change — no more hard seams); 17 new structures (witch hut, pillager outpost, igloo, ocean monument, desert temple, jungle temple, woodland mansion, abandoned camp, buried treasure, ocean ruins, shipwreck, ruined portal, bastion remnant, Nether fortress, Nether fossil, Heaven city, Heaven ship) plus a signature feature on each dungeon floor (abandoned mineshaft, trail ruins, stronghold, trial chamber, ancient city), all placed through a spacing/separation/salt registry with tiered loot; village trading (15 professions + wandering trader, guardians and snow golems on watch, emeralds as currency, trade levels, limited stock and demand pricing, NPC day-night schedules); living oceans (seagrass, kelp, coral, fish schools, drowned and guardians, diving oxygen, boat wakes); 23 new monsters and 23 new passive creatures; clouds themselves visible again; more realistic character animation with critically-damped height smoothing and slower motion; and unified `wilds:<snake_case>` ID registries for items (306) and structures (29), with a test-mode ID spawn panel.
 
 ## Overview
 
@@ -95,6 +109,14 @@ Current version: **3.1 · Worldgen Rebuild** (2026-12-22)
 ## Controls
 
 WASD move · Left-click attack/gather · Bottom-menu Place/Break modes then right-click · Space jump (hold to fly) · E inventory · C crafting · F interact · K mount · G boat. Touch controls with a floating joystick on mobile. The HUD stays minimal, there is no tutorial, and undiscovered items are never spoiled — exploration is yours.
+
+## What's new in 3.4
+- Biome transitions: dual-frequency climate blending, wedge-tinted borders and gradual vegetation — biomes meet naturally.
+- All structures: 17 new structures plus five dungeon-floor features (abandoned mineshaft, trail ruins, stronghold, trial chamber, ancient city); spacing/separation/salt registry, tiered loot.
+- Village trading: 15 professions + wandering trader + guardians/snow golems; emeralds, trade levels, stock, demand pricing, NPC schedules.
+- Oceans: seagrass/kelp/coral, fish schools, drowned/guardians, diving oxygen, boat wakes.
+- Creatures & motion: 23 new monsters, 23 new passive creatures; clouds visible again; realistic animation, critically-damped height smoothing, slower motion.
+- ID registries: 306 items / 29 structures under `wilds:<snake_case>` (e.g. `wilds:emerald` #284), test-mode ID spawn panel.
 
 ## What's new in 3.1
 - Worldgen rebuild: new blocks are no longer layered over terrain — during terrain generation some terrain tiles simply become the new block material, same height/layer/lighting/collision as neighbouring terrain. No floating slabs, tile grids or platform thickness.

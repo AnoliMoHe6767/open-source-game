@@ -654,7 +654,7 @@ var charCanSprint=function(){return true;},charTickStamina=function(){},charSpen
    跳 HS(~0.42格)像素,移动顿挫难受。现 camH 以连续地面高度
    (双线性插值,邻格钳制±1.2 防悬崖预跳)为目标临界阻尼跟随,
    所有 isoY 统一 -(h-camH)*HS,地形不再跳变,人物在坡上平滑升降。 */
-let camH=null;
+let camH=null,camHV=0;
 function camHNow(){return camH===null?0:camH;}
 function smoothGroundH(x,y){
   const cx=Math.floor(x),cy=Math.floor(y),ch=groundHAt(cx,cy);
@@ -668,14 +668,13 @@ function smoothGroundH(x,y){
 function updateCamH(dt){
   try{
     const target=smoothGroundH(S.px,S.py);
-    if(camH===null||Math.abs(target-camH)>3.5){camH=target;return;}
-    const still=Math.abs(pvx||0)<.15&&Math.abs(pvy||0)<.15;
-    const k=1-Math.exp(-Math.max(0,dt)*(still?14:9));
-    let step=(target-camH)*k;
-    const maxStep=Math.max(.02,dt*5); /* 竖直速度上限,防顿挫;误差有界自动校正,长距离不漂移 */
-    if(step>maxStep)step=maxStep;else if(step<-maxStep)step=-maxStep;
-    camH+=step;
-    if(Math.abs(target-camH)<.002)camH=target;
+    if(camH===null||Math.abs(target-camH)>3.5){camH=target;camHV=0;return;}
+    /* 3.4 临界阻尼弹簧:台阶上下连续迈步过渡,无吸附跳变/过冲抖动 */
+    const om=5.2,h=Math.min(.05,Math.max(0,dt));
+    camHV=(camHV||0)+((target-camH)*om*om-2*om*(camHV||0))*h;
+    camHV=Math.max(-2.4,Math.min(2.4,camHV));   /* 竖直速度上限 2.4 格/秒 */
+    camH+=camHV*h;
+    if(Math.abs(target-camH)<.002&&Math.abs(camHV)<.02){camH=target;camHV=0;}
   }catch(e){}
 }
 /* ===== 2.3 钩子注册表 + 2.5 补丁链全量迁移 =====
@@ -805,7 +804,7 @@ for(let b=0;b<BASE.length;b++){
     ce.push('rgb('+((c[0]*fe+8*(1-fe))|0)+','+((c[1]*fe+11*(1-fe))|0)+','+((c[2]*fe+16*(1-fe))|0)+')');
   }
   PAL_TOP.push(top);PAL_CS.push(cs);PAL_CE.push(ce);
-  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.12)'); /* 2.6 群系交界楔形减淡,避免交界纹路摩尔纹 */
+  PAL_WEDGE.push('rgba('+c[0]+','+c[1]+','+c[2]+',.34)') /* 3.4 交界楔形加深,群系色渐变 */; /* 2.6 群系交界楔形减淡,避免交界纹路摩尔纹 */
 }
 /* Gaussian-hash terrain: hashed lattice points splat Gaussian bumps;
    a ridged Gaussian layer carves steep mountain spines and valleys. */
@@ -5730,7 +5729,7 @@ function trySpawn(){
   }
 }
 function update(dt){
-  S.time+=dt;S.cd=Math.max(0,S.cd-dt);S.hurt=Math.max(0,S.hurt-dt);S.swing=Math.max(0,S.swing-dt);
+  S.time+=dt;S.cd=Math.max(0,S.cd-dt);S.hurt=Math.max(0,S.hurt-dt);S.swing=Math.max(0,S.swing-dt/1.45); /* 3.4 动作组放慢到真实节奏(判定在挥砍起点,收招与冷却重叠) */
   for(const k in shakes){shakes[k]-=dt;if(shakes[k]<=0)delete shakes[k];}
   for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0){floats[i]=floats[floats.length-1];floats.pop();}}
   S.safeT=Math.max(0,(S.safeT||0)-dt);
@@ -5745,7 +5744,7 @@ if(S.healHotT>0){S.healHotT-=dt;S.hp=Math.min(maxHp(),S.hp+dt*3);if(Math.random(
 updateSpellFx(dt);
   S.buffNight=Math.max(0,(S.buffNight||0)-dt);
   landT=Math.max(0,landT-dt);shakeT=Math.max(0,shakeT-dt);tickClass(dt);
-  if(actAnim.t>0)actAnim.t=Math.max(0,actAnim.t-dt);
+  if(actAnim.t>0)actAnim.t=Math.max(0,actAnim.t-dt/1.5); /* 3.4 交互动作放慢 */
   for(let i=ringsFx.length-1;i>=0;i--){ringsFx[i].t+=dt;if(ringsFx[i].t>=ringsFx[i].dur)ringsFx.splice(i,1);}
   /* 3.3 粒子/掉落更新迁入 ECS 系统调度(31-stage2),此处不再直调 */
   updateHazards(dt);ambientFx(dt);
@@ -7637,10 +7636,18 @@ function drawPlayer(sx,sy,t,shadowY){
   /* 步态相位按实际移动距离累积(旧版sin(t*11)起停瞬间跳相位=抽搐) */
   if(drawPlayer._lx===undefined){drawPlayer._lx=S.px;drawPlayer._ly=S.py;drawPlayer._ph=0;}
   const _md=Math.hypot(S.px-drawPlayer._lx,S.py-drawPlayer._ly);
-  if(_md<2)drawPlayer._ph+=_md*(swimming?5.2:7.6);
+  if(_md<2)drawPlayer._ph+=_md*(swimming?3.4:4.4); /* 3.4 步频≈2步/秒真实步态,原7.6太快鬼畜 */
   drawPlayer._lx=S.px;drawPlayer._ly=S.py;
   const walk=moving||_md>.001?Math.sin(drawPlayer._ph):0;
-  let bob=moving?Math.abs(Math.sin(drawPlayer._ph))*TS*.035:Math.sin(t*2.2)*TS*.012;
+  /* 3.4 动作真实化:实际移速平滑估计(格/帧->步幅/前倾/摆臂),防滑步与跳变 */
+  drawPlayer._spd=(drawPlayer._spd||0)*.82+Math.min(.34,_md)*.18;
+  const spdK=Math.max(0,Math.min(1,drawPlayer._spd/.16));       /* 0 待机 1 疾跑 */
+  const airK=(!S.onBoat&&typeof flying!=='undefined'&&!flying&&(S.pz||0)>.12)?1:0;
+  const fallK=airK&&(S.vz||0)<-3.2?Math.min(1,(-S.vz-3.2)/6):0;
+  const riseK=airK&&(S.vz||0)>1.5?Math.min(1,S.vz/7):0;
+  let bob=moving?Math.abs(Math.sin(drawPlayer._ph))*TS*(.026+.03*spdK)
+    :Math.sin(t*1.9)*TS*.014;                                    /* 待机呼吸 */
+  if(airK)bob+=TS*.02*riseK;
   if(swimming)bob+=Math.sin(t*3.2)*TS*.05;
   if(S.onBoat)bob+=Math.sin(t*2.2)*TS*.03;
   const landSq=landT>0?1-Math.sin(Math.min(1,landT/.28)*Math.PI)*.22:1;
@@ -7654,7 +7661,13 @@ function drawPlayer(sx,sy,t,shadowY){
   }
   shadowAt(sx,(shadowY===undefined?sy:shadowY)+TS*.3,TS*.34*(crouching?1.15:1)*charLook().bw);
   const look=charLook();
-  ctx.save();ctx.translate(sx,sy+TS*.32);ctx.scale(look.bw,look.bh);ctx.translate(-sx,-(sy+TS*.32));
+  /* 3.4 重心:移动前倾/侧倾平滑混合,攻击预备后仰->挥砍前扑,受击后仰 */
+  const _leanT=(moving?S.fx*.10*spdK:Math.sin(t*.9)*.012)
+    +(S.swing>0?Math.sin((1-S.swing/Math.max(.05,swingDur))*Math.PI)*S.fx*.07:0)
+    -(S.hurt>0?S.fx*.06:0)+fallK*S.fx*.05;
+  drawPlayer._lean=(drawPlayer._lean||0)+(_leanT-(drawPlayer._lean||0))*.18;
+  ctx.save();ctx.translate(sx,sy+TS*.32);ctx.rotate(drawPlayer._lean);
+  ctx.scale(look.bw,look.bh*(1+riseK*.05-fallK*.02));ctx.translate(-sx,-(sy+TS*.32));
   const hipY=sy+TS*.1-bob,shY=sy-TS*.3*sq-bob,headY=sy-TS*.52*sq-bob;
   /* 朝向迟滞:南北移动fx≈0时不左右闪烁翻面 */
   if(S.fx>.28)drawPlayer._face=1;else if(S.fx<-.28)drawPlayer._face=-1;
@@ -7665,14 +7678,31 @@ function drawPlayer(sx,sy,t,shadowY){
   const shirtD=hurt?'#b83a30':armorTier?shade(ARMOR_COL[armorTier],.72):shade(look.outfit,.72);
   const pants=look.pants,pantsD=shade(look.pants,.75),boot='#4a3520';
   charDrawHairBack(sx,headY,shY,hipY,look,front);
+  { /* 3.4 次级摆动:衣摆/围巾随速度与步态延迟飘动 */
+    const sway=Math.sin(drawPlayer._ph-1.1)*TS*.05*spdK+Math.sin(t*2.6)*TS*.015
+      -S.fx*TS*.16*spdK+fallK*TS*.1;
+    ctx.strokeStyle=shade(look.outfit,.6);ctx.lineWidth=TS*.07;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(sx-face*TS*.12,shY+TS*.12);
+    ctx.quadraticCurveTo(sx-face*TS*.3+sway*.6,hipY-TS*.05,
+      sx-face*TS*.34+sway,hipY+TS*(.16-fallK*.3-riseK*.12));ctx.stroke();
+  }
   // legs with walk swing + boots
-  const l1=walk*TS*.13,l2=-walk*TS*.13,lift1=Math.max(0,walk)*TS*.05,lift2=Math.max(0,-walk)*TS*.05;
+  const stride=TS*(crouching?.07:.09+.09*spdK);
+  const l1=walk*stride,l2=-walk*stride,
+    lift1=Math.max(0,walk)*TS*(.03+.05*spdK),lift2=Math.max(0,-walk)*TS*(.03+.05*spdK);
   if(swimming){
     seg(sx-TS*.09,hipY,sx-TS*.16+walk*TS*.1,sy+TS*.22,TS*.12,pantsD);
     seg(sx+TS*.09,hipY,sx+TS*.16-walk*TS*.1,sy+TS*.22,TS*.12,pants);
   }else if(S.onBoat){
     seg(sx-TS*.09,hipY,sx-TS*.2,sy+TS*.16,TS*.13,pantsD);
     seg(sx+TS*.09,hipY,sx+TS*.2,sy+TS*.16,TS*.13,pants);
+  }else if(airK){
+    /* 跳跃腾空收腿(前腿屈膝后腿蹬伸),下落双腿下探准备落地 */
+    const tuck=riseK,drop=fallK;
+    seg(sx-TS*.09,hipY,sx-TS*.16+face*TS*.1*tuck,sy+TS*(.3-.17*tuck+.02*drop),TS*.13,pantsD);
+    seg(sx+TS*.09,hipY,sx+TS*.14-face*TS*.08*tuck,sy+TS*(.3-.1*tuck+.03*drop),TS*.13,pants);
+    ell(sx-TS*.16+face*TS*.13*tuck,sy+TS*(.32-.17*tuck+.02*drop),TS*.09,TS*.045,boot);
+    ell(sx+TS*.14-face*TS*.05*tuck,sy+TS*(.32-.1*tuck+.03*drop),TS*.09,TS*.045,boot);
   }else{
     seg(sx-TS*.09,hipY,sx-TS*.1+l1,sy+TS*.3-lift1,TS*.13,pantsD);
     seg(sx+TS*.09,hipY,sx+TS*.1+l2,sy+TS*.3-lift2,TS*.13,pants);
@@ -7690,8 +7720,10 @@ function drawPlayer(sx,sy,t,shadowY){
     seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.42,hipY+row,TS*.11,shirtD);
     circ(sx-face*TS*.44,hipY+row,TS*.06,skinD);
   }else{
-    seg(sx-face*TS*.2,shY+TS*.05,sx-face*TS*.3,hipY+TS*.02-walk*TS*.05,TS*.11,shirtD);
-    circ(sx-face*TS*.3,hipY+TS*.04-walk*TS*.05,TS*.06,skinD);
+    const armSw=walk*TS*(.04+.09*spdK);
+    seg(sx-face*TS*.2,shY+TS*.05,
+      sx-face*TS*(.3+.22*fallK),hipY+TS*.02-armSw-fallK*TS*.52,TS*.11,shirtD);
+    circ(sx-face*TS*(.3+.22*fallK),hipY+TS*.04-armSw-fallK*TS*.52,TS*.06,skinD);
   }
   // torso: tapered shirt with shading, belt, collar
   poly([[sx-TS*.205,shY],[sx,shY-TS*.03],[sx,hipY+TS*.04],[sx-TS*.145,hipY+TS*.04]],shirtD);
@@ -7745,7 +7777,8 @@ seg(sx-TS*.19,headY-TS*.17,sx+TS*.19,headY-TS*.17,TS*.055,'#c9a227');
   const toolKind=['spear','bow','gun','staff','whip','hammer','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison'].includes(S.weapon)?S.weapon:
     S.tools.sword>=Math.max(S.tools.axe,S.tools.pick)&&S.tools.sword>0?'sword':S.tools.axe>=S.tools.pick?'axe':'pick';
   const tier=S.weapon==='melee'?Math.max(S.tools.axe,S.tools.pick,S.tools.sword):S.weapon==='bomb'?3:(S.weapons[S.weapon]||1)+2;
-  let handX=sx+face*TS*.3,handY=hipY-walk*TS*.05;
+  let handX=sx+face*TS*(.3+.2*fallK),
+      handY=hipY-walk*TS*(.04+.08*spdK)-fallK*TS*.5+(!moving?Math.sin(t*1.9)*TS*.02:0);
   const blocking=combatState&&rightAct;
   if(blocking){
     handX=sx+S.fx*TS*.34;handY=shY+TS*.24+S.fy*TS*.12;
@@ -7808,7 +7841,11 @@ seg(sx-TS*.19,headY-TS*.17,sx+TS*.19,headY-TS*.17,TS*.055,'#c9a227');
     }
   }else if(S.swing>0){
     const baseA=Math.atan2(S.fy,S.fx),kind=atkKind||S.weapon;
-    let a=baseA+(swingK-.5)*1.7;
+    /* 3.4 预备(0-.22 后拉蓄力)-挥砍(.22-.7 加速)-收招(.7-1 缓停) */
+    const _sw=swingK<.22?-.85*(swingK/.22)
+      :swingK<.7?-.85+2.15*(1-Math.pow(1-(swingK-.22)/.48,2.2))
+      :1.3+.25*(1-Math.pow(1-(swingK-.7)/.3,2));
+    let a=baseA+_sw;
     if(kind==='hammer'){ // overhead smash
       const lift=Math.sin(Math.min(1,swingK*1.15)*Math.PI);
       a=baseA-.9+swingK*1.5;
@@ -7869,7 +7906,7 @@ seg(sx-TS*.19,headY-TS*.17,sx+TS*.19,headY-TS*.17,TS*.055,'#c9a227');
 }
 function drawNpc(sx,sy,e,t){
   const mage=e.kind==='mage';
-  const walk=e.moving?Math.sin(t*9+e.ph):0,bob=e.moving?Math.abs(Math.sin(t*9+e.ph))*TS*.03:Math.sin(t*2+e.ph)*TS*.012;
+  const walk=e.moving?Math.sin(t*6.2+e.ph):0,bob=e.moving?Math.abs(Math.sin(t*6.2+e.ph))*TS*.026:Math.sin(t*2+e.ph)*TS*.012;
   shadowAt(sx,sy+TS*.3,TS*.36);
   const hipY=sy+TS*.1-bob,shY=sy-TS*.3-bob,headY=sy-TS*.52-bob,face=e.dir>=0?1:-1;
   const skin='#eec39a',skinD='#d29c6d';
@@ -16393,20 +16430,26 @@ window.__wilds.smoothFx={prewarmCombatFx,
   get spawnQueued(){return _spawnQueue.length;},
   get preloadQueued(){return _preloadQueue.length;}};
 /* ================= 上下阶梯平滑(人物/坐骑同步) ================= */
-let _visH=null,_visBob=0;
+let _visH=null,_visHV=0,_visBob=0;
 /* 2.5 补丁链全量迁移:14/updateStair -> Wilds.wrap('update') */
 Wilds.wrap('update',function(next,dt){
   next(dt);
   try{
-    const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
-    _visH=target; /* 相机高度已平滑(camH),人物不再叠加二次偏移 */
-    _visBob+=dt*9;
+    const target=smoothGroundH(S.px,S.py)+(S.pz||0);
+    if(_visH===null||Math.abs(target-_visH)>3.5){_visH=target;_visHV=0;}
+    else{ /* 3.4 临界阻尼:迈步上台阶/下坡连续过渡,不鬼畜 */
+      const om=7,h=Math.min(.05,Math.max(0,dt));
+      _visHV+=((target-_visH)*om*om-2*om*_visHV)*h;
+      _visHV=Math.max(-3.2,Math.min(3.2,_visHV));
+      _visH+=_visHV*h;
+    }
+    _visBob+=dt*5.5;
   }catch(e){}
 },'14/updateStair');
 function stairDeltaY(){
   if(_visH===null)return 0;
   const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
-  return (target-_visH)*TS*.6;
+  return (target-_visH)*TS*.42; /* 与 isoY 的 HS 一致,脚底贴连续地面 */
 }
 const _drawPlayerStair=drawPlayer;
 drawPlayer=function(sx,sy,t,shadowY){
@@ -18286,7 +18329,7 @@ for(const[cr,cg,cb,name]of GEO_BIOMES){
     cs.push('rgb('+((cr*fs+10*(1-fs))|0)+','+((cg*fs+13*(1-fs))|0)+','+((cb*fs+19*(1-fs))|0)+')');
     ce.push('rgb('+((cr*fe+8*(1-fe))|0)+','+((cg*fe+11*(1-fe))|0)+','+((cb*fe+16*(1-fe))|0)+')');}
   PAL_TOP.push(top);PAL_CS.push(cs);PAL_CE.push(ce);
-  PAL_WEDGE.push('rgba('+cr+','+cg+','+cb+',.12)');
+  PAL_WEDGE.push('rgba('+cr+','+cg+','+cb+',.34)');
 }
 const GEO_B_RAIN=29,GEO_B_TUNDRA=30,GEO_B_CANYON=31,GEO_B_ASH=32,GEO_B_KARST=33,GEO_B_MIRROR=34;
 const GEO_B_MANGROVE=35,GEO_B_CORAL=36,GEO_B_SALT=37,GEO_B_DANXIA=38,GEO_B_GLACIER=39,GEO_B_SAVANNA=40,GEO_B_BAMBOO=41,GEO_B_STEPPE=42;
@@ -19191,8 +19234,13 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
     h=hFromE(e);
     /* 群系交界生态过渡带:温湿判定叠低频平滑噪声偏移,边界成
        宽约十余格的交错渐变带而非等值线硬切(返回的温湿仍为真值) */
-    const T=clim.temp+(vnoise(x/26+410,y/26-260,seed+12031)-.5)*3.6; /* 3.1 生态过渡带加宽 */
-    const P=geoClamp(clim.precip+(vnoise(x/22-330,y/22+190,seed+12032)-.5)*.17,0,1.15);
+    /* 3.4 群系过渡平滑:双频温湿偏移,过渡带宽约 20-30 格,带内
+       地表方块按概率混排渐变(雪-漠/草原-沙漠/森林-雪地/海岸-内陆
+       均不生硬直贴);高频小扰动打碎等值线,低频决定带宽走向 */
+    const T=clim.temp+(vnoise(x/34+410,y/34-260,seed+12031)-.5)*5.2
+      +(vnoise(x/9+120,y/9-80,seed+12033)-.5)*1.7;
+    const P=geoClamp(clim.precip+(vnoise(x/30-330,y/30+190,seed+12032)-.5)*.24
+      +(vnoise(x/8-60,y/8+140,seed+12034)-.5)*.07,0,1.15);
     if(e<.10&&slope>.24&&geoNearWater(x,y,2,.015))b=5;   /* 3.2 石岸:山临海陡岸为石质,不生成沙滩 */
     else if(T<-7&&e>.25&&P>=.25)b=GEO_B_GLACIER;              /* 冰川冰盖(干冷高原归苔原,不与沙漠直贴) */
     else if(T<-3&&P>=.30)b=6;                            /* 雪原:需足够降水 */
@@ -23678,23 +23726,23 @@ const CLD28_SP=13;               /* 云团晶格间距(世界格) */
 const CLD28_WX={
   /* col 基础色 / cov 云量(存在排名阈值) / a alpha /
      sp 风速(格/秒) / dir 风向(世界方位角) / sh 云影 alpha */
-  sunny: {col:[255,255,255],cov:.42,a:.13,sp:.34,dir:.55, sh:.10},
-  cloudy:{col:[213,220,227],cov:.60,a:.18,sp:.42,dir:.35, sh:.12},
-  rain:  {col:[103,113,127],cov:.78,a:.12,sp:.58,dir:.15, sh:.07},
-  storm: {col:[50,56,70],   cov:.90,a:.25,sp:.98,dir:-.15,sh:.06},
-  snow:  {col:[237,243,251],cov:.64,a:.16,sp:.40,dir:.45, sh:.06},
-  sand:  {col:[215,177,109],cov:.52,a:.15,sp:1.12,dir:-.35,sh:.05},
-  fog:   {col:[204,215,207],cov:.70,a:.22,sp:.18,dir:.70, sh:.03}
+  sunny: {col:[255,255,255],cov:.42,a:.34,sp:.34,dir:.55, sh:.10},
+  cloudy:{col:[213,220,227],cov:.60,a:.42,sp:.42,dir:.35, sh:.12},
+  rain:  {col:[103,113,127],cov:.78,a:.40,sp:.58,dir:.15, sh:.07},
+  storm: {col:[50,56,70],   cov:.90,a:.52,sp:.98,dir:-.15,sh:.06},
+  snow:  {col:[237,243,251],cov:.64,a:.38,sp:.40,dir:.45, sh:.06},
+  sand:  {col:[215,177,109],cov:.52,a:.32,sp:1.12,dir:-.35,sh:.05},
+  fog:   {col:[204,215,207],cov:.70,a:.42,sp:.18,dir:.70, sh:.03}
 };
 const CLD28_PLANE={
-  heaven:{col:[255,245,220],cov:.52,a:.17,sp:.22,dir:.50,sh:.06,alt:15},
-  nether:{col:[94,58,64],   cov:.66,a:.20,sp:.30,dir:.25,sh:.13,alt:8.5}
+  heaven:{col:[255,245,220],cov:.52,a:.36,sp:.22,dir:.50,sh:.06,alt:10},
+  nether:{col:[94,58,64],   cov:.66,a:.40,sp:.30,dir:.25,sh:.13,alt:7}
 };
 const cld28Clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cld28Lerp=(a,b,k)=>a+(b-a)*k;
 /* 平滑状态:颜色/云量/alpha/云高/风速向量/漂移积分 */
 let cld28Init=false,cld28LastT=null,cld28Count=0;
-let cld28Col=[255,255,255],cld28Cov=.42,cld28Alpha=.13,cld28Alt=10.5;
+let cld28Col=[255,255,255],cld28Cov=.42,cld28Alpha=.34,cld28Alt=7.6;
 let cld28Wind=[.29,.18],cld28Drift=[0,0];
 const cld28Sprites={};
 
@@ -23711,7 +23759,7 @@ function cld28Target(){
     return{plane,kind,bolt,col:[0,0,0],cov:0,a:0,sp:0,dir:0,sh:0,alt:11};
   const base=CLD28_PLANE[plane]||CLD28_WX[kind]||CLD28_WX.sunny;
   return{plane,kind,bolt,col:base.col,cov:base.cov,a:base.a,
-    sp:base.sp,dir:base.dir,sh:base.sh,alt:base.alt||10.5};
+    sp:base.sp,dir:base.dir,sh:base.sh,alt:base.alt||7.6};
 }
 /* 显示色:平滑基础色 + 昼夜沉降 + 晨昏暖染 + 闪电照亮(仅主世界) */
 function cld28DisplayCol(tg){
@@ -23873,11 +23921,11 @@ function cld28Draw(t){
     const cx=c.sx,cy=c.sy+bob;
     /* 云心压住玩家(屏幕中心)时淡一档,不挡操作 */
     const pd=Math.hypot(cx-W/2,cy-H/2);
-    const fade=.32+.68*cld28Clamp(pd/Math.max(1,c.rx),0,1);
+    const fade=.5+.5*cld28Clamp(pd/Math.max(1,c.rx),0,1); /* 3.4 压住玩家也保留一半可见 */
     const a=cld28Clamp(cld28Alpha*c.pres*c.aMul*fade,0,.62);
     if(a<=.015)continue;
     if(spr){
-      ctx.globalAlpha=a*.62;
+      ctx.globalAlpha=a*.75;
       ctx.drawImage(spr,cx-c.rx*1.22,cy-c.ry*1.22,c.rx*2.44,c.ry*2.44);
     }
     /* 块簇布局由格哈希确定:偏移/大小/微高,远->近绘制 */
@@ -23891,7 +23939,7 @@ function cld28Draw(t){
         s:c.r*(.23+h3*.15),lift:h2*.55});
     }
     blocks.sort((p,q)=>(p.dx+p.dy)-(q.dx+q.dy));
-    ctx.globalAlpha=a*.55;
+    ctx.globalAlpha=a*.85; /* 3.4 云本体清晰可见但柔边 */
     /* 3.0.1 无描边:旧版粗描边同色填充像带框玻璃片浮在草地 */
     for(const b of blocks){
       const bx=cx+(b.dx-b.dy)*IW;
@@ -24875,6 +24923,1385 @@ window.__wilds.stage2={
   counts:()=>ECS.counts(),_supported:st=>tdSupported(st),_gh:(x,y)=>getH(x,y)
 };
 
+/* ================= 3.4 群系过渡+全结构+村庄交易+海洋更新 =================
+   借鉴《我的世界》结构生成逻辑(群系白名单选址/锚点网格 spacing+
+   separation+salt/稀有度/分级战利品/守卫),外观与数值自研,不复制
+   素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
+   S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
+   固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
+const VER34=['3.4 · 群系过渡与全结构','3.4 · BIOME BLEND & STRUCTURES'];
+setInterval(()=>{try{const tv=$('titleVer');
+  if(tv&&!tv.textContent.includes('3.4'))tv.textContent=VER34[LANG==='en'?1:0]
+    +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+
+/* ---------- 新物品/方块注册 ---------- */
+const ITEMS34=[
+ ['emerald','绿宝石','Emerald','💚','村庄交易货币,村民收购货物换取'],
+ ['heartSea','海洋之心','Heart of the Sea','🫀','海底神殿核心宝藏'],
+ ['nautilusShell','鹦鹉螺壳','Nautilus Shell','🐚','沉船与海底遗迹的稀有贝壳'],
+ ['smithTemplate','锻造模板','Smithing Template','📜','稀有结构中的锻造模板,可换大量绿宝石'],
+ ['echoShard','回响碎片','Echo Shard','🔊','远古城市的幽匿碎片'],
+ ['trialKey','试炼钥匙','Trial Key','🗝️','试炼密室的奖励钥匙'],
+ ['rawFish','生鱼','Raw Fish','🐟','海洋鱼类,农民收购'],
+ ['cookedFish','熟鱼','Cooked Fish','🍤','烤熟的鱼,回饱食'],
+ ['kelp','海带','Kelp','🌿','海底海带,可食用/交易'],
+ ['prismarineShard','海晶碎片','Prismarine Shard','🔷','守卫者掉落的海晶碎片']];
+for(const[k,name,en,icon,desc]of ITEMS34){
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  try{INV_NAME_MAP[k]=name;INV_DESC[k]=desc;ITEM_CAT[k]='loot';COST_NAMES[k]=name;}catch(e){}
+  try{I18N_DICT[name]=en;}catch(e){}
+}
+const BLOCKS34=[
+ ['prismarine','海晶石','Prismarine',52,'#5fae9e','#407a6e','🔷'],
+ ['darkPrismarine','暗海晶石','Dark Prismarine',56,'#3d7a6a','#2a574c','🟩'],
+ ['purpurBlock','紫珀块','Purpur Block',44,'#b48ac9','#8f66a8','🟪'],
+ ['netherBrick34','冥界砖','Nether Brick',50,'#5a2e34','#3f1f24','🧱'],
+ ['goldBlock34','金块','Block of Gold',40,'#f2d24c','#c9a62e','🟨'],
+ ['sculkBlock','幽匿块','Sculk Block',30,'#1e3a44','#12262e','🖤'],
+ ['tuffBrick','凝灰岩砖','Tuff Brick',46,'#8a8d80','#6a6d60','🧱'],
+ ['copperBlock34','铜块','Block of Copper',42,'#c97a52','#a35c3a','🟧']];
+for(const[k,name,en,hp,top,front,icon]of BLOCKS34){
+  if(!BLOCKS[k])BLOCKS[k]={name,hp,top,front};
+  if(typeof BLOCK_KINDS!=='undefined'&&!BLOCK_KINDS.includes(k))BLOCK_KINDS.push(k);
+  if(!PLACE_DEFS[k]){PLACE_DEFS[k]={name};PLACE_KINDS.push(k);}
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  try{INV_NAME_MAP[k]=name;ITEM_CAT[k]='block';COST_NAMES[k]=name;I18N_DICT[name]=en;}catch(e){}
+}
+function ensure34(){if(!S.s34||typeof S.s34!=='object')S.s34={};
+  const d=S.s34;d.found=d.found||{};d.guardCd=d.guardCd||{};d.done=d.done||{};
+  d.oxygen=d.oxygen===undefined?30:d.oxygen;return d;}
+
+/* ---------- 结构模板构建器 ---------- */
+function mk34(w,d){
+  const P=new Map(),x0=-Math.floor(w/2),y0=-Math.floor(d/2);
+  const api={w,d,pieces:P,
+    set(dx,dy,st){st.s34=true;P.set(dx+','+dy,st);return api;},
+    floor(dx,dy,col){return api.set(dx,dy,{t:'s34floor',col:col||'#a37f57'});},
+    floorRect(ax,ay,bx,by,col){for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++)api.floor(x,y,col);return api;},
+    wall(dx,dy,kind,lv){return api.set(dx,dy,{t:'block',kind,lv:lv||2,hp:(BLOCKS[kind]?BLOCKS[kind].hp:30)*(lv||2)});},
+    wallRect(ax,ay,bx,by,kind,lv){for(let x=ax;x<=bx;x++){api.wall(x,ay,kind,lv);api.wall(x,by,kind,lv);}
+      for(let y=ay;y<=by;y++){api.wall(ax,y,kind,lv);api.wall(bx,y,kind,lv);}return api;},
+    room(ax,ay,bx,by,kind,lv,col,door){
+      api.floorRect(ax,ay,bx,by,col);api.wallRect(ax,ay,bx,by,kind,lv);
+      if(door)api.set(door[0],door[1],{t:'door',open:false,hp:30});
+      return api;},
+    roof(ax,ay,bx,by,stone){for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
+      const cur=P.get(x+','+y);if(!cur)continue;
+      cur.roof=stone?'roofStone':'roofWood';cur.roofRow=y-ay;cur.roofRows=by-ay+1;}return api;},
+    chest(dx,dy,tier,special){return api.set(dx,dy,{t:'treasure',hp:999,loot34:tier,special34:special||null});},
+    lamp(dx,dy){return api.set(dx,dy,{t:'lamp',hp:15});},
+    fence(dx,dy){return api.set(dx,dy,{t:'fence',hp:15});}
+  };
+  api.x0=x0;api.y0=y0;api.x1=x0+w-1;api.y1=y0+d-1;
+  return api;
+}
+/* 模板:每种结构自研布局。坐标相对中心。 */
+const STRUCT34_DEFS={};
+function def34(id,o){o.id=id;STRUCT34_DEFS[id]=o;return o;}
+def34('witchHut',{zh:'女巫小屋',en:'Witch Hut',icon:'🧙',spacing:256,chance:.85,biomes:[9,35],tier:2,
+  guards:[['witch',1,46]],build(){const b=mk34(7,6);
+    b.room(-3,-2,3,2,'logBlock',2,'#8a6a44',[0,2]);b.roof(-3,-2,3,2,false);
+    for(const[dx,dy]of[[-3,3],[3,3],[-3,-3],[3,-3]])b.wall(dx,dy,'logBlock',1);
+    b.floorRect(-1,3,1,3,'#8a6a44');b.set(-2,-1,{t:'table',hp:20});
+    b.chest(2,-1,2);b.lamp(0,-1);b.set(2,1,{t:'shelf',hp:20});return b;}});
+def34('outpost',{zh:'掠夺者前哨站',en:'Pillager Outpost',icon:'🏹',spacing:288,chance:.85,biomes:[3,40,7,42],tier:3,
+  guards:[['pillager',3,34]],build(){const b=mk34(7,7);
+    b.room(-3,-3,3,3,'stoneBrick',3,'#9a8a72',[0,3]);
+    for(const[dx,dy]of[[-3,-3],[3,-3],[-3,3],[3,3]])b.wall(dx,dy,'logBlock',4);
+    b.floorRect(-3,-3,3,-3,'#a87c4c');b.chest(0,-2,3);b.lamp(-2,0);b.lamp(2,0);
+    b.fence(-4,2);b.fence(4,2);b.set(0,4,{t:'sign',hp:999});return b;}});
+def34('igloo',{zh:'雪屋',en:'Igloo',icon:'🧊',spacing:256,chance:.85,biomes:[6,30,39],tier:2,
+  guards:[],build(){const b=mk34(7,6);
+    b.room(-3,-2,3,2,'snowBlock',2,'#e8f2fa',[0,2]);
+    for(let x=-2;x<=2;x++){b.wall(x,-3,'snowBlock',1);b.wall(x,3,'snowBlock',1);}
+    b.set(-2,-1,{t:'bed',hp:20});b.chest(2,-1,2);b.lamp(0,0);
+    b.set(1,1,{t:'s34trap',hp:999});return b;}});
+def34('monument',{zh:'海底神殿',en:'Ocean Monument',icon:'🔱',spacing:384,chance:.9,biomes:[0],tier:4,water:true,
+  guards:[['guardian',3,60]],build(){const b=mk34(13,11);
+    b.room(-6,-5,6,5,'prismarine',3,'#4a8a7c',[0,5]);
+    for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5],[0,-5]])b.wall(dx,dy,'darkPrismarine',4);
+    b.wallRect(-2,-2,2,2,'darkPrismarine',2);b.floor(0,3,'#4a8a7c');
+    b.chest(0,0,4,'heartSea');b.chest(-4,-3,4);b.chest(4,-3,4);
+    b.lamp(-4,3);b.lamp(4,3);return b;}});
+def34('desertTemple',{zh:'沙漠神殿',en:'Desert Temple',icon:'🏜️',spacing:320,chance:.9,biomes:[7,37,38],tier:3,
+  guards:[['zombie',2,20]],build(){const b=mk34(11,11);
+    b.floorRect(-5,-5,5,5,'#e3cf9e');b.wallRect(-5,-5,5,5,'sandstone',2);
+    b.wallRect(-3,-3,3,3,'sandstone',3);b.floor(0,4,'#e3cf9e');b.floor(0,5,'#e3cf9e');
+    for(const[dx,dy]of[[-5,-5],[5,-5],[-5,5],[5,5]])b.wall(dx,dy,'sandstone',4);
+    b.chest(-2,-2,3);b.chest(2,-2,3);b.chest(-2,2,3);b.chest(2,2,3);
+    b.set(0,0,{t:'s34plate',hp:999});b.wall(0,-1,'sandstone',1);return b;}});
+def34('jungleTemple',{zh:'丛林神庙',en:'Jungle Temple',icon:'🌴',spacing:320,chance:.9,biomes:[29],tier:3,
+  guards:[['spider',2,16]],build(){const b=mk34(9,9);
+    b.room(-4,-4,4,4,'mossBrick',3,'#7a8a68',[0,4]);b.roof(-4,-4,4,4,true);
+    b.chest(0,-3,3);b.lamp(-3,0);b.lamp(3,0);
+    b.set(-2,1,{t:'s34lever',hp:999,idx:0});b.set(0,1,{t:'s34lever',hp:999,idx:1});
+    b.set(2,1,{t:'s34lever',hp:999,idx:2});return b;}});
+def34('mansion',{zh:'林地府邸',en:'Woodland Mansion',icon:'🏰',spacing:1280,chance:.95,biomes:[4],tier:5,
+  guards:[['evoker',1,90],['pillager',3,40]],build(){const b=mk34(15,13);
+    b.room(-7,-6,7,6,'logBlock',3,'#8a6a44',[0,6]);b.roof(-7,-6,7,6,false);
+    for(let y=-5;y<=5;y++){if(y!==0)b.wall(-2,y,'plank',2);if(y!==2)b.wall(3,y,'plank',2);}
+    for(let x=-6;x<=6;x++)if(x!==1)b.wall(x,-1,'plank',2);
+    b.chest(-5,-4,5);b.chest(5,-4,5);b.chest(0,4,5);
+    b.set(-5,3,{t:'shelf',hp:20});b.set(5,3,{t:'table',hp:20});
+    b.set(-4,4,{t:'bed',hp:20});b.lamp(0,-4);b.lamp(-5,0);b.lamp(5,0);return b;}});
+def34('camp',{zh:'废弃营地',en:'Abandoned Camp',icon:'⛺',spacing:160,chance:.8,biomes:[3,4,42,40],tier:1,
+  guards:[['zombie',1,14]],build(){const b=mk34(7,7);
+    b.floorRect(-3,-3,3,3,'#9a8a6a');
+    b.wall(-3,-3,'plank',2);b.wall(-2,-3,'plank',2);b.wall(-3,-2,'plank',2);
+    b.wall(3,-3,'plank',2);b.wall(2,-3,'plank',2);b.wall(3,-2,'plank',2);
+    b.set(0,0,{t:'fire',hp:15});b.chest(0,-2,1);b.set(-2,2,{t:'bed',hp:20});
+    b.fence(-3,3);b.fence(3,3);b.lamp(2,2);return b;}});
+def34('buriedTreasure',{zh:'埋藏的宝藏',en:'Buried Treasure',icon:'🗺️',spacing:96,chance:.8,biomes:[2,1],tier:2,
+  guards:[],build(){const b=mk34(3,3);b.floorRect(-1,-1,1,1,'#e4d29c');
+    b.chest(0,0,2);b.fence(1,1);return b;}});
+def34('oceanRuins',{zh:'海底废墟',en:'Ocean Ruins',icon:'🏛️',spacing:192,chance:.85,biomes:[0,1,36],tier:2,water:true,
+  guards:[['drowned',2,30]],build(){const b=mk34(7,6);
+    b.floorRect(-3,-2,3,2,'#7a8a8c');
+    b.wallRect(-3,-2,3,2,'stoneBrick',2);
+    b.floor(-3,0,'#7a8a8c');b.floor(3,-2,'#7a8a8c');b.floor(0,2,'#7a8a8c');
+    b.wall(-1,-1,'stoneBrick',3);b.wall(2,1,'mossBrick',2);
+    b.chest(0,0,2);b.lamp(-2,1);return b;}});
+def34('shipwreck',{zh:'沉船',en:'Shipwreck',icon:'🚢',spacing:224,chance:.85,biomes:[0,1,2],tier:3,water:true,
+  guards:[['drowned',1,30]],build(){const b=mk34(11,5);
+    b.floorRect(-5,-1,5,1,'#8a6a44');
+    for(let x=-5;x<=5;x++){b.wall(x,-2,'logBlock',2);b.wall(x,2,'logBlock',2);}
+    b.wall(-5,0,'logBlock',3);b.wall(5,0,'logBlock',2);b.wall(0,0,'logBlock',4);
+    b.chest(-3,0,2);b.chest(3,0,3);b.lamp(1,1);return b;}});
+def34('ruinedPortal',{zh:'废弃传送门',en:'Ruined Portal',icon:'🌀',spacing:256,chance:.8,
+  biomes:[3,4,7,6,9,40,42,29,30],tier:3,guards:[['zombie',1,18]],build(){const b=mk34(7,5);
+    b.floorRect(-3,-2,3,2,'#6a5a52');
+    b.wall(-2,-1,'obsidian',3);b.wall(-2,1,'obsidian',2);
+    b.wall(2,-1,'obsidian',2);b.wall(2,1,'obsidian',3);
+    b.wall(-1,-2,'obsidian',3);b.wall(0,-2,'obsidian',3);b.wall(1,-2,'obsidian',2);
+    b.wall(0,2,'magmaBlock',1);b.chest(3,0,3);b.lamp(-3,0);return b;}});
+/* 两界固定结构(位面有限,锚点相对位面中心,间距语义见注册表) */
+def34('bastion',{zh:'堡垒遗迹',en:'Bastion Remnant',icon:'🏯',spacing:320,chance:1,realm:'nether',off:[-42,34],tier:5,
+  guards:[['brute34',2,110]],build(){const b=mk34(13,11);
+    b.room(-6,-5,6,5,'blackstone',3,'#3a343e',[0,5]);
+    for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5]])b.wall(dx,dy,'blackstone',5);
+    b.wallRect(-2,-2,2,1,'blackstone',2);b.floor(0,2,'#3a343e');
+    b.wall(0,-1,'goldBlock34',2);b.chest(-4,-3,5);b.chest(4,-3,5);b.chest(0,3,4);
+    b.lamp(-4,3);b.lamp(4,3);return b;}});
+def34('netherFortress',{zh:'冥界要塞',en:'Nether Fortress',icon:'🌉',spacing:320,chance:1,realm:'nether',off:[44,36],tier:4,
+  guards:[['brute34',1,110],['skeleton',2,30]],build(){const b=mk34(15,9);
+    b.room(-7,-4,7,4,'netherBrick34',3,'#4a2c30',[-7,0]);
+    for(let x=-6;x<=6;x+=3)b.wall(x,-4,'netherBrick34',4);
+    b.chest(-4,0,4);b.chest(4,0,4);b.lamp(0,-2);b.lamp(0,2);
+    b.set(6,2,{t:'shelf',hp:20});return b;}});
+def34('netherFossil',{zh:'冥界化石',en:'Nether Fossil',icon:'🦴',spacing:256,chance:1,realm:'nether',off:[-44,-38],tier:0,
+  guards:[],build(){const b=mk34(11,7);
+    for(let i=-4;i<=4;i++){b.wall(i,0,'boneBlock',1);
+      if(i%2===0){b.wall(i,-2,'boneBlock',2);b.wall(i,2,'boneBlock',2);}}
+    b.wall(5,0,'boneBlock',2);b.wall(-5,0,'boneBlock',1);return b;}});
+def34('heavenCity',{zh:'天界城',en:'Heaven City',icon:'☁️',spacing:320,chance:1,realm:'heaven',off:[42,-36],tier:5,
+  guards:[['shulker34',3,70]],build(){const b=mk34(13,11);
+    b.room(-6,-5,6,5,'purpurBlock',3,'#c9a8d9',[0,5]);
+    for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5]])b.wall(dx,dy,'quartzPillar',5);
+    b.wallRect(-2,-2,2,2,'purpurBlock',2);b.floor(0,3,'#c9a8d9');
+    b.chest(0,0,5,'smithTemplate');b.chest(-4,-3,5);b.chest(4,-3,5);
+    b.lamp(-4,3);b.lamp(4,3);return b;}});
+def34('heavenShip',{zh:'天界船',en:'Heaven Ship',icon:'⛵',spacing:320,chance:.45,realm:'heaven',off:[24,-52],tier:5,
+  guards:[['shulker34',1,70]],build(){const b=mk34(11,5);
+    b.floorRect(-5,-1,5,1,'#c9a8d9');
+    for(let x=-5;x<=5;x++){b.wall(x,-2,'purpurBlock',2);b.wall(x,2,'purpurBlock',2);}
+    b.wall(0,0,'quartzPillar',4);b.chest(3,0,5);b.lamp(-3,0);return b;}});
+/* 地下城整合结构(五层各一,见 dgFeature34) */
+const DG_FEATURE34={1:'mineshaft',2:'trailRuins',3:'stronghold',4:'trialChamber',5:'ancientCity'};
+const DG_FEATURE_DEFS34={
+  mineshaft:{zh:'废弃矿井',en:'Abandoned Mineshaft',icon:'⛏️',tier:2,guards:[['caveSpider',2,24]]},
+  trailRuins:{zh:'古迹废墟',en:'Trail Ruins',icon:'🏺',tier:2,guards:[['zombie',2,24]]},
+  stronghold:{zh:'要塞',en:'Stronghold',icon:'🧱',tier:4,guards:[['skeleton',3,30]]},
+  trialChamber:{zh:'试炼密室',en:'Trial Chamber',icon:'⚔️',tier:4,guards:[]},
+  ancientCity:{zh:'远古城市',en:'Ancient City',icon:'🌑',tier:5,guards:[['warden34',1,260]]}};
+/* 结构注册表(spacing/separation/salt,稀有度:埋藏宝藏最密/府邸最稀) */
+const STRUCT34_SETS={};
+{let salt=34000;for(const id in STRUCT34_DEFS){const d=STRUCT34_DEFS[id];
+  STRUCT34_SETS[id]={spacing:d.spacing,separation:Math.min(56,Math.round(d.spacing*.42)),
+    salt:salt+=137,chance:d.chance,realm:d.realm||'main'};}}
+
+/* ---------- 选址引擎:锚点网格+群系白名单+分离+占位优先 ---------- */
+const struct34Cache=new Map();let struct34Seed=null;
+let nearStruct34=[]; /* 玩家附近已验证结构(供 stAt/保留区热路径) */
+function anchor34(def,gx,gy){
+  const sp=def.spacing,salt=STRUCT34_SETS[def.id].salt;
+  if(hash(gx,gy,seed+salt)>def.chance)return null;
+  return{x:gx*sp+Math.floor(hash(gx,gy,seed+salt+1)*sp*.7)+Math.floor(sp*.15),
+         y:gy*sp+Math.floor(hash(gx,gy,seed+salt+2)*sp*.7)+Math.floor(sp*.15),gx,gy};
+}
+function validate34(def,a){
+  const key=def.id+':'+a.gx+','+a.gy;
+  if(struct34Seed!==seed){struct34Cache.clear();struct34Seed=seed;}
+  if(struct34Cache.has(key))return struct34Cache.get(key);
+  let ok=null;
+  try{
+    const b=def.build(),cx=a.x,cy=a.y;
+    const L=layout();
+    if(L){
+      if(Math.hypot(cx-L.sx,cy-L.sy)<38)throw 0;
+      if(Math.hypot(cx-L.village.cx,cy-L.village.cy)<32)throw 0;
+      for(const h of L.homeList)if(Math.hypot(cx-h.x,cy-h.y)<32)throw 0;
+    }
+    if(ruinInfo(Math.floor(cx/64),Math.floor(cy/64))&&
+       Math.hypot(ruinInfo(Math.floor(cx/64),Math.floor(cy/64)).cx-cx,
+                  ruinInfo(Math.floor(cx/64),Math.floor(cy/64)).cy-cy)<20)throw 0;
+    try{for(const lm of geoLandmarks)if(Math.hypot(cx-lm.x,cy-lm.y)<lm.r+10)throw 0;}catch(e){}
+    /* 与其他结构锚点分离(稀有者优先) */
+    for(const id2 in STRUCT34_DEFS){const d2=STRUCT34_DEFS[id2];
+      if(d2.realm||id2===def.id)continue;
+      const gx=Math.floor(cx/d2.spacing),gy=Math.floor(cy/d2.spacing);
+      for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+        const a2=anchor34(d2,gx+i,gy+j);if(!a2)continue;
+        const sep=Math.min(STRUCT34_SETS[def.id].separation,STRUCT34_SETS[id2].separation);
+        if(Math.hypot(a2.x-cx,a2.y-cy)<sep&&d2.spacing>=def.spacing)throw 0;
+      }}
+    /* 群系白名单:中心+四角采样,过半符合 */
+    let hit=0,tot=0,hMin=99,hMax=-99;
+    for(const[dx,dy]of[[0,0],[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1],
+                        [b.x0,0],[b.x1,0],[0,b.y0],[0,b.y1]]){
+      const bb=getB(cx+dx,cy+dy);tot++;if(dx===0&&dy===0&&!def.biomes.includes(bb))throw 0;
+      if(def.biomes.includes(bb))hit++;
+      const hh=getH(cx+dx,cy+dy);hMin=Math.min(hMin,hh);hMax=Math.max(hMax,hh);
+    }
+    if(hit<Math.ceil(tot*.45))throw 0; /* 3.4 交界带结构可跨群系边缘,中心仍须在白名单 */
+    if(!def.water&&hMax-hMin>5)throw 0;
+    ok={def,cx,cy,bbox:{x0:cx+b.x0,y0:cy+b.y0,x1:cx+b.x1,y1:cy+b.y1},
+        key:def.id+'@'+cx+','+cy,build:b};
+  }catch(e){ok=null;}
+  if(struct34Cache.size>3000)struct34Cache.clear();
+  struct34Cache.set(key,ok);return ok;
+}
+function structuresNear34(x,y,r){
+  const out=[];
+  for(const id in STRUCT34_DEFS){const def=STRUCT34_DEFS[id];
+    if(def.realm){
+      const R=REALM[def.realm],cx=R.x+64+def.off[0],cy=R.y+64+def.off[1];
+      if(Math.hypot(cx-x,cy-y)<r+16){
+        if(def.chance<1&&hash(cx,cy,seed+STRUCT34_SETS[id].salt)>def.chance)continue;
+        const b=def.build();
+        out.push({def,cx,cy,bbox:{x0:cx+b.x0,y0:cy+b.y0,x1:cx+b.x1,y1:cy+b.y1},
+          key:id+'@'+cx+','+cy,build:b});}
+      continue;}
+    if(Math.abs(x)>150000||Math.abs(y)>150000)continue;
+    const gx=Math.floor(x/def.spacing),gy=Math.floor(y/def.spacing);
+    const rad=Math.ceil(r/def.spacing)+1;
+    for(let j=gy-rad;j<=gy+rad;j++)for(let i=gx-rad;i<=gx+rad;i++){
+      const a=anchor34(def,i,j);if(!a)continue;
+      if(Math.hypot(a.x-x,a.y-y)>r+16)continue;
+      const s=validate34(def,a);if(s)out.push(s);
+    }}
+  return out;
+}
+function findStructure34(id,fromX,fromY,maxR){
+  /* 探针/验收:螺旋搜索最近一座指定结构 */
+  const def=STRUCT34_DEFS[id];if(!def)return null;
+  if(def.realm){const R=REALM[def.realm];
+    return{cx:R.x+64+def.off[0],cy:R.y+64+def.off[1],def};}
+  const gx=Math.floor(fromX/def.spacing),gy=Math.floor(fromY/def.spacing);
+  let best=null,bd=1e18;
+  const rad=Math.ceil((maxR||4000)/def.spacing)+1;
+  for(let j=gy-rad;j<=gy+rad;j++)for(let i=gx-rad;i<=gx+rad;i++){
+    const a=anchor34(def,i,j);if(!a)continue;
+    const d=Math.hypot(a.x-fromX,a.y-fromY);
+    if(d<bd){const s=validate34(def,a);if(s){best=s;bd=d;}}
+  }
+  return best;
+}
+/* 物化:footprint 内有玩家建筑/墓碑则整座跳过(不覆盖);已物化不重复 */
+function materialize34(s){
+  const d=ensure34();
+  if(d.done[s.key])return true;
+  for(let y=s.bbox.y0-1;y<=s.bbox.y1+1;y++)for(let x=s.bbox.x0-1;x<=s.bbox.x1+1;x++){
+    const st=S.st[x+','+y];
+    if(st&&!st.s34)return false; /* 玩家建筑/遗迹物化件优先 */
+  }
+  for(const[k,piece]of s.build.pieces){
+    const[dx,dy]=k.split(',').map(Number),x=s.cx+dx,y=s.cy+dy;
+    if(S.st[x+','+y])continue;
+    const st=Object.assign({},piece,{x,y,s34:s.def.id,s34key:s.key});
+    if(st.t==='block')st.baseH=getH(x,y);
+    S.st[x+','+y]=st;
+  }
+  d.done[s.key]=1;stIndexDirty=true;
+  return true;
+}
+function spawnGuards34(s){
+  const d=ensure34();
+  if(!s.def.guards||!s.def.guards.length)return;
+  if(d.guardCd[s.key]&&S.time<d.guardCd[s.key])return;
+  d.guardCd[s.key]=S.time+900;
+  for(const[kind,n,hp]of s.def.guards)for(let i=0;i<n;i++){
+    const a=Math.random()*6.283,r=2+Math.random()*3;
+    const x=s.cx+.5+Math.cos(a)*r,y=s.cy+.5+Math.sin(a)*r;
+    const def=MOB34[kind];
+    slimes.push({x,y,hx:s.cx+.5,hy:s.cy+.5,hp:hp||(def?def.hp:20),
+      maxHp:hp||(def?def.hp:20),cd:0,ph:Math.random()*6,kind,aggro:false,
+      weak:def?def.weak:undefined,s34guard:s.key,
+      mythRealm:s.def.realm||undefined,
+      angelTier:s.def.realm==='heaven'?'guard34':undefined,
+      netherTier:s.def.realm==='nether'?'guard34':undefined});
+  }
+}
+/* ---------- 分级战利品 ---------- */
+function loot34(tier,special,st){
+  const loot=[],add=(k,n,label)=>{S.inv[k]=(S.inv[k]||0)+n;
+    loot.push((ITEM_ICONS[k]||'✨')+' '+(label||INV_NAME_MAP[k]||k)+' ×'+n);};
+  const R=Math.random;
+  add('gold',tier+Math.floor(R()*tier*2));
+  if(tier>=2)add('emerald',1+Math.floor(R()*tier));
+  if(tier>=2&&R()<.6)add('iron',2+Math.floor(R()*3));
+  if(tier>=3&&R()<.55)add('diamond',1+Math.floor(R()*(tier-1)));
+  if(tier>=3&&R()<.5){const es=ENCHANTS[Math.floor(R()*ENCHANTS.length)];
+    add(enchBookItem(es.id,tier>=4?2:1),1);}
+  if(tier>=4&&R()<.45)add('magicStone',1);
+  if(tier>=4&&R()<.4)add('smithTemplate',1);
+  if(tier>=5&&R()<.5)add('goldBlock34',1);
+  if(R()<.5)add('arrow',8+Math.floor(R()*8));
+  if(R()<.45)add('bandage',1);
+  if(R()<.4)add('bread',2);
+  if(special)add(special,1);
+  if(st&&st.s34==='shipwreck'&&R()<.6)add('nautilusShell',1);
+  if(st&&st.s34==='oceanRuins'&&R()<.5)add('prismarineShard',2);
+  return loot;
+}
+const _lootTreasure34=lootTreasure;
+lootTreasure=function(st){
+  if(!st.loot34)return _lootTreasure34(st);
+  if(st.opened)return;
+  const loot=loot34(st.loot34,st.special34,st);
+  S.st[st.x+','+st.y]={t:'treasure',x:st.x,y:st.y,opened:true,loot34:st.loot34,
+    s34:st.s34,openAt:Date.now()};
+  stIndexDirty=true;SFX.chest();vibrate(40);playAnim('open',.7);
+  spawnP(st.x+.5,st.y+.5,'star',22);
+  const def=STRUCT34_DEFS[st.s34];
+  bookPanel('🎁 '+L(def?def.zh+'宝箱':'宝箱',def?def.en+' Chest':'Chest'),
+    '<div style="font-size:15px;line-height:1.9;text-align:center">'+loot.join('<br>')+'</div>');
+  updateHud();save();
+};
+
+/* ---------- 新怪物(依据 MC 生物页盘点缺失,自研改编) ----------
+   现有:史莱姆/僵尸/骷髅/蜘蛛/水鬼/水藤/火虫/雪灵/沼泽怪/洞穴系/
+   天使系/冥界系/Boss。以下补齐缺失敌对与中立。 */
+const MOB34={
+ creeper34:{zh:'爆裂怪',en:'Blastling',hp:26,dmg:16,spd:1.9,weak:'frost',col:'#4a9a3c',drops:[['gunpowder',2,.9]]},
+ ender34:{zh:'末影行者',en:'Void Walker',hp:52,dmg:14,spd:2.3,weak:'holy',col:'#2a2438',neutral:true,drops:[['magicCrystal',1,.5],['soulShard',1,.6]]},
+ blaze34:{zh:'烈焰灵',en:'Blaze Spirit',hp:34,dmg:11,spd:1.8,weak:'frost',col:'#f2a03c',drops:[['coal',2,.8],['flameCore',1,.06]]},
+ ghast34:{zh:'冥空恶魂',en:'Nether Ghast',hp:44,dmg:15,spd:1.5,weak:'frost',col:'#e8e2da',drops:[['soulShard',2,.8],['gunpowder',1,.5]]},
+ piglin34:{zh:'冥猪灵',en:'Nether Piglin',hp:38,dmg:12,spd:2.1,weak:'holy',col:'#c98a6a',neutral:true,drops:[['gold',2,.7]]},
+ brute34:{zh:'猪灵蛮兵',en:'Piglin Brute',hp:110,dmg:20,spd:2.2,weak:'holy',col:'#8a5a44',drops:[['goldBlock34',1,.35],['gold',4,.9]]},
+ guardian:{zh:'守卫者',en:'Guardian',hp:60,dmg:13,spd:1.9,weak:'bolt',col:'#5fae9e',drops:[['prismarineShard',2,.9],['rawFish',1,.6]]},
+ drowned:{zh:'溺尸',en:'Drowned',hp:34,dmg:12,spd:1.8,weak:'holy',col:'#4a7a72',drops:[['rawFish',1,.6],['nautilusShell',1,.12]]},
+ husk34:{zh:'尸壳',en:'Husk',hp:30,dmg:13,spd:1.9,weak:'frost',col:'#b89a68',drops:[['sand',2,.7],['gold',1,.3]]},
+ stray34:{zh:'流浪者',en:'Stray',hp:28,dmg:10,spd:1.7,weak:'fire',col:'#a8c4d4',drops:[['arrowFrost',3,.7],['iceBlock',1,.5]]},
+ witch:{zh:'沼泽女巫',en:'Swamp Witch',hp:46,dmg:10,spd:1.7,weak:'holy',col:'#5a4a7a',drops:[['potionHp',1,.6],['mushroom',2,.7]]},
+ pillager:{zh:'掠夺者',en:'Pillager',hp:34,dmg:11,spd:2.0,weak:'nature',col:'#6a6a72',drops:[['arrow',6,.8],['emerald',1,.35]]},
+ vindicator34:{zh:'卫道士',en:'Vindicator',hp:52,dmg:17,spd:2.4,weak:'nature',col:'#5a6a7a',drops:[['emerald',2,.6],['iron',2,.5]]},
+ evoker:{zh:'唤魔者',en:'Evoker',hp:90,dmg:12,spd:1.7,weak:'holy',col:'#4a3a5e',drops:[['emerald',3,.9],['magicStone',1,.5]]},
+ ravager34:{zh:'劫掠兽',en:'Ravager',hp:150,dmg:24,spd:2.0,weak:'earth',col:'#6a5a4e',drops:[['meat',3,.9],['emerald',2,.5]]},
+ shulker34:{zh:'潜影贝',en:'Shulker',hp:70,dmg:12,spd:.7,weak:'shadow',col:'#b48ac9',drops:[['starlight',2,.8],['angelFeather',1,.4]]},
+ phantom34:{zh:'幻翼',en:'Phantom',hp:30,dmg:12,spd:2.9,weak:'holy',col:'#3a4a7a',drops:[['angelFeather',1,.5],['soulShard',1,.5]]},
+ silverfish34:{zh:'蠹虫',en:'Silverfish',hp:12,dmg:6,spd:2.6,weak:'earth',col:'#9aa0a6',drops:[['stone',1,.6]]},
+ magmaCube34:{zh:'岩浆怪',en:'Magma Cube',hp:36,dmg:13,spd:1.7,weak:'frost',col:'#c94a22',drops:[['magmaBlock',1,.7],['coal',1,.6]]},
+ witherSkel34:{zh:'凋灵骷髅',en:'Wither Skeleton',hp:56,dmg:17,spd:2.1,weak:'holy',col:'#2e2a30',drops:[['coal',3,.9],['soulShard',1,.4]]},
+ warden34:{zh:'监守者',en:'Warden',hp:260,dmg:28,spd:1.9,weak:'nature',col:'#1e3a44',drops:[['echoShard',2,.9],['smithTemplate',1,.5]]},
+ breeze34:{zh:'旋风人',en:'Breeze',hp:44,dmg:10,spd:2.4,weak:'earth',col:'#a8d4e8',drops:[['trialKey',1,.4],['arrow',4,.6]]},
+ vex34:{zh:'恼鬼',en:'Vex',hp:20,dmg:10,spd:2.8,weak:'holy',col:'#b8c4d4',drops:[['soulShard',1,.5]]}};
+for(const k in MOB34){try{I18N_DICT[MOB34[k].zh]=MOB34[k].en;}catch(e){}}
+const _isNeutral34=isNeutralMob;
+isNeutralMob=function(e){
+  if(e&&MOB34[e.kind]&&MOB34[e.kind].neutral)return true;
+  if(e&&e.s34guard&&e.mythRealm==='heaven')return heavenNeutral();
+  if(e&&e.s34guard&&e.mythRealm==='nether')return netherNeutral();
+  return _isNeutral34(e);};
+const _kill34=killMonster;
+killMonster=function(e){
+  const def=e&&MOB34[e.kind];
+  if(def&&slimes.includes(e)){
+    for(const[item,n,ch]of def.drops)if(Math.random()<ch){
+      S.inv[item]=(S.inv[item]||0)+n;
+      floatText(e.x,e.y-.8,'+'+n+' '+(INV_NAME_MAP[item]||item),'#ffe3b0');}
+    if(e.kind==='creeper34')spawnP(e.x,e.y,'smoke',16);
+  }
+  return _kill34(e);};
+/* 新怪特殊 AI(在主 update 后推进,寻路/仇恨/脱战沿用主系统) */
+function mobAi34(dt){
+  for(const e of[...slimes]){
+    const def=MOB34[e.kind];if(!def)continue;
+    const dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
+    e.ai34T=Math.max(0,(e.ai34T||0)-dt);
+    if(!e.aggro||S.dead>0)continue;
+    const shoot=(kind,spd,life)=>{if(e.ai34T>0||d>11||losBlocked(e.x,e.y,S.px,S.py))return;
+      e.ai34T=2.4;arrows.push({x:e.x,y:e.y,vx:dx/d*spd,vy:dy/d*spd,t:life||1.6,kind});SFX.swing();};
+    switch(e.kind){
+      case 'creeper34': /* 近身引爆倒计时,拉开距离可取消 */
+        if(d<1.7){e.fuse34=(e.fuse34||0)+dt;spawnP(e.x,e.y,'smoke',2);
+          if(e.fuse34>.95){e.hp=0;explodeBomb(e.x,e.y,26);killMonster(e);}}
+        else e.fuse34=Math.max(0,(e.fuse34||0)-dt*2);
+        break;
+      case 'ender34': /* 受击/近身瞬移 */
+        if(e.ai34T<=0&&(d<2||e.hp<(e.lastHp34||e.hp))){
+          e.ai34T=2.8;spawnP(e.x,e.y,'star',14);
+          const a=Math.random()*6.283;
+          e.x=S.px+Math.cos(a)*(3+Math.random()*2);e.y=S.py+Math.sin(a)*(3+Math.random()*2);
+          e.hx=e.x;e.hy=e.y;spawnP(e.x,e.y,'star',14);}
+        e.lastHp34=e.hp;break;
+      case 'witch':shoot('poison',8,1.6);break;
+      case 'pillager':case 'stray34':shoot(undefined,9.5,1.7);break;
+      case 'blaze34':shoot('bossFire',8.5,1.8);break;
+      case 'ghast34':shoot('bomb',6.5,2.4);break;
+      case 'guardian': /* 光束锁定 */
+        if(e.ai34T<=0&&d<10&&!losBlocked(e.x,e.y,S.px,S.py)){
+          e.ai34T=2.8;hurtPlayer(11);spawnP(S.px,S.py,'splash',14);
+          floatText(S.px,S.py-.9,'🔱 守卫光束','#aef3ff');}
+        break;
+      case 'shulker34': /* 悬浮弹:命中减速 */
+        if(e.ai34T<=0&&d<10){e.ai34T=3;
+          arrows.push({x:e.x,y:e.y,vx:dx/d*5.5,vy:dy/d*5.5,t:2.6,kind:'spellProj',elem:'shadow',homing:true});}
+        break;
+      case 'evoker': /* 召唤恼鬼 */
+        if(e.ai34T<=0&&slimes.filter(q=>q.kind==='vex34').length<3){
+          e.ai34T=7;for(let i=0;i<2;i++)slimes.push({x:e.x+(Math.random()-.5)*2,
+            y:e.y+(Math.random()-.5)*2,hx:e.hx,hy:e.hy,hp:20,maxHp:20,cd:0,
+            ph:Math.random()*6,kind:'vex34',aggro:true,weak:'holy'});
+          spawnP(e.x,e.y,'star',16);}
+        break;
+      case 'breeze34': /* 风弹击退 */
+        if(e.ai34T<=0&&d<9){e.ai34T=2.6;
+          arrows.push({x:e.x,y:e.y,vx:dx/d*10,vy:dy/d*10,t:1.4,kind:'spellProj',elem:'wind'});}
+        break;
+      case 'warden34': /* 声波重击 */
+        if(e.ai34T<=0&&d<7){e.ai34T=4;hurtPlayer(16);shakeT=Math.max(shakeT,.3);
+          addRing(e.x,e.y,3,'90,220,200');floatText(S.px,S.py-.9,'🔊 声波冲击','#aef3d8');}
+        break;
+      case 'phantom34': /* 夜空俯冲:周期加速扑击 */
+        if(e.ai34T<=0){e.ai34T=3.5;e._impX=dx/d*5;e._impY=dy/d*5;}
+        break;
+    }
+    /* 近战伤害按新怪数值补差(主系统默认 9) */
+    if(d<.85&&def.dmg>9&&e.ai34T<=0&&!['creeper34','guardian'].includes(e.kind)){
+      /* 主系统已造成基础伤害,这里只补差额且限频 */
+      if(!e.melee34T||S.time>e.melee34T){e.melee34T=S.time+1.05;
+        hurtPlayer(Math.max(0,def.dmg-9));}
+    }
+  }
+}
+/* 新怪生成表:群系/位面/夜晚绑定,同屏上限 */
+let spawn34T=0;
+function spawnMobs34(dt){
+  spawn34T-=dt;if(spawn34T>0||S.dead>0)return;spawn34T=2.2;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  const dg=dgLoc(Math.floor(S.px),Math.floor(S.py));
+  const mine=slimes.filter(e=>MOB34[e.kind]).length;
+  if(mine>=6)return;
+  const dark=dayInfo().dark;
+  const a=Math.random()*6.283,dist=11+Math.random()*7;
+  const x=Math.floor(S.px+Math.cos(a)*dist),y=Math.floor(S.py+Math.sin(a)*dist);
+  const b=getB(x,y);let kind=null;
+  if(here==='nether')kind=['blaze34','ghast34','piglin34','witherSkel34','magmaCube34'][Math.floor(Math.random()*5)];
+  else if(here==='heaven')kind=Math.random()<.5?'shulker34':'phantom34';
+  else if(dg)kind=['silverfish34','breeze34','creeper34'][Math.floor(Math.random()*3)];
+  else if(b<2)kind=Math.random()<.7?'drowned':'guardian';
+  else if(dark>.4){
+    if(b===7||b===31||b===38)kind='husk34';
+    else if(b===6||b===30||b===39||b===11)kind='stray34';
+    else if(b===9||b===35)kind=Math.random()<.5?'witch':'creeper34';
+    else if(b===29||b===4)kind=Math.random()<.4?'creeper34':Math.random()<.5?'ender34':'phantom34';
+    else kind=['creeper34','ender34','phantom34','pillager'][Math.floor(Math.random()*4)];
+  }
+  if(!kind)return;
+  const waterKind=(kind==='drowned'||kind==='guardian');
+  if(!waterKind&&here===null&&!dg&&b<2)return;
+  if(!here&&!dg&&!spawnTileOk(x,y,{water:waterKind,minPlayer:9,spacing:2.4}))return;
+  if(inSpawnZone(x+.5,y+.5)&&Math.random()>.12)return;
+  const def=MOB34[kind];
+  slimes.push({x:x+.5,y:y+.5,hx:x+.5,hy:y+.5,hp:def.hp,maxHp:def.hp,cd:0,
+    ph:Math.random()*6,kind,aggro:false,weak:def.weak,
+    mythRealm:here||undefined,
+    angelTier:here==='heaven'?'guard34':undefined,
+    netherTier:here==='nether'?'guard34':undefined});
+}
+/* 新怪绘制(自研简笔造型,按种类配色/特征) */
+const _drawSlime34=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  const def=MOB34[e.kind];if(!def)return _drawSlime34(sx,sy,e,t);
+  const bob=Math.sin(t*6+e.ph)*TS*.04,u=TS/34;
+  const fly=['phantom34','ghast34','blaze34','vex34','breeze34','shulker34'].includes(e.kind);
+  const gy=sy-(fly?TS*.55+bob:0);
+  ell(sx,sy+TS*.1,TS*.34,TS*.12,'rgba(10,16,24,.28)');
+  const body=def.col;
+  if(e.kind==='guardian'||e.kind==='drowned'&&false){}
+  if(['guardian'].includes(e.kind)){
+    ell(sx,gy-TS*.28,TS*.42,TS*.3,body);
+    for(let i=-1;i<=1;i++)seg(sx+i*TS*.24,gy-TS*.5,sx+i*TS*.3,gy-TS*.78,3,'#e87a4a');
+    circ(sx,gy-TS*.3,TS*.11,'#fff');circ(sx,gy-TS*.3,TS*.055,'#c93a2e');
+  }else if(['phantom34','vex34'].includes(e.kind)){
+    const flap=Math.sin(t*14+e.ph)*TS*.22;
+    poly([[sx,gy-TS*.3],[sx-TS*.62,gy-TS*.42-flap],[sx-TS*.2,gy-TS*.1]],body);
+    poly([[sx,gy-TS*.3],[sx+TS*.62,gy-TS*.42-flap],[sx+TS*.2,gy-TS*.1]],body);
+    ell(sx,gy-TS*.28,TS*.2,TS*.26,body);
+    circ(sx-TS*.07,gy-TS*.36,TS*.04,'#aef3ff');circ(sx+TS*.07,gy-TS*.36,TS*.04,'#aef3ff');
+  }else if(e.kind==='creeper34'||e.kind==='magmaCube34'||e.kind==='silverfish34'){
+    const s=e.kind==='silverfish34'?.55:1;
+    poly([[sx-TS*.26*s,gy],[sx+TS*.26*s,gy],[sx+TS*.26*s,gy-TS*.72*s],[sx-TS*.26*s,gy-TS*.72*s]],body);
+    circ(sx-TS*.1*s,gy-TS*.52*s,TS*.05,'#14240f');circ(sx+TS*.1*s,gy-TS*.52*s,TS*.05,'#14240f');
+    if(e.fuse34>0&&Math.sin(t*30)>0){ctx.globalAlpha=.5;
+      poly([[sx-TS*.26,gy],[sx+TS*.26,gy],[sx+TS*.26,gy-TS*.72],[sx-TS*.26,gy-TS*.72]],'#ffffff');
+      ctx.globalAlpha=1;}
+  }else if(e.kind==='ravager34'||e.kind==='warden34'){
+    ell(sx,gy-TS*.34,TS*.5,TS*.36,body);
+    ell(sx,gy-TS*.72,TS*.3,TS*.26,body);
+    seg(sx-TS*.3,gy-TS*.9,sx-TS*.48,gy-TS*1.08,4,'#e8e2da');
+    seg(sx+TS*.3,gy-TS*.9,sx+TS*.48,gy-TS*1.08,4,'#e8e2da');
+    circ(sx-TS*.1,gy-TS*.74,TS*.045,'#aef3d8');circ(sx+TS*.1,gy-TS*.74,TS*.045,'#aef3d8');
+  }else{ /* 人形系:躯干+头+特征帽/角 */
+    const tall=e.kind==='ender34'?1.35:1;
+    poly([[sx-TS*.2,gy],[sx+TS*.2,gy],[sx+TS*.16,gy-TS*.62*tall],[sx-TS*.16,gy-TS*.62*tall]],body);
+    circ(sx,gy-TS*.78*tall,TS*.19,body);
+    circ(sx-TS*.07,gy-TS*.8*tall,TS*.035,e.kind==='ender34'?'#c792ff':'#1c1c22');
+    circ(sx+TS*.07,gy-TS*.8*tall,TS*.035,e.kind==='ender34'?'#c792ff':'#1c1c22');
+    if(e.kind==='witch')poly([[sx-TS*.3,gy-TS*.92],[sx+TS*.3,gy-TS*.92],[sx,gy-TS*1.34]],'#3a2e52');
+    if(e.kind==='blaze34'||e.kind==='breeze34')
+      for(let i=0;i<5;i++){const a2=t*3+i/5*6.283;
+        circ(sx+Math.cos(a2)*TS*.36,gy-TS*.4+Math.sin(a2)*TS*.14,TS*.055,
+          e.kind==='blaze34'?'#ffb060':'#dff6ff');}
+    if(e.kind==='ghast34'){ell(sx,gy-TS*.5,TS*.44,TS*.4,'#f2ede6');
+      circ(sx-TS*.14,gy-TS*.56,TS*.05,'#3a3438');circ(sx+TS*.14,gy-TS*.56,TS*.05,'#3a3438');
+      ell(sx,gy-TS*.34,TS*.09,TS*.12,'#8a7a72');}
+    if(e.kind==='shulker34'){poly([[sx-TS*.34,gy],[sx+TS*.34,gy],
+      [sx+TS*.26,gy-TS*.5],[sx-TS*.26,gy-TS*.5]],body);
+      circ(sx,gy-TS*.26,TS*.1,'#f2e2f8');}
+  }
+  if(e.hp<e.maxHp){ /* 血条 */
+    ctx.fillStyle='rgba(10,10,14,.6)';ctx.fillRect(sx-TS*.34,gy-TS*1.16,TS*.68,4);
+    ctx.fillStyle='#e84a4a';ctx.fillRect(sx-TS*.34,gy-TS*1.16,TS*.68*Math.max(0,e.hp/e.maxHp),4);}
+};
+
+/* ---------- 被动/中立生物 ---------- */
+for(const[k,name,en,icon]of[['egg34','鸡蛋','Egg','🥚'],['milk34','牛奶','Milk','🥛'],
+  ['honey34','蜂蜜','Honey','🍯'],['feather34','羽毛','Feather','🪶']]){
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);ITEM_ICONS[k]=icon;
+  try{INV_NAME_MAP[k]=name;I18N_DICT[name]=en;}catch(e){}}
+const CRITTER34={
+ pig34:{zh:'猪',en:'Pig',biomes:[3,4,42],col:'#e8a8b8',prod:['meat',1]},
+ cow34:{zh:'牛',en:'Cow',biomes:[3,42,40],col:'#8a6a52',prod:['milk34',1]},
+ sheep34:{zh:'绵羊',en:'Sheep',biomes:[3,42,30],col:'#f0ece2',prod:['wool',2]},
+ chicken34:{zh:'鸡',en:'Chicken',biomes:[3,4,42],col:'#ffffff',prod:['egg34',1]},
+ rabbit34:{zh:'兔子',en:'Rabbit',biomes:[3,7,42],col:'#c9b8a4',prod:['berry',1]},
+ fox34:{zh:'狐狸',en:'Fox',biomes:[4,30,41],col:'#e07b39',prod:['berry',2],tame:true},
+ cat34:{zh:'猫',en:'Cat',biomes:[3],col:'#d4a05a',prod:['rawFish',1],tame:true,village:true},
+ wolf34:{zh:'狼',en:'Wolf',biomes:[4,30,41],col:'#9aa0a6',prod:['meat',1],tame:true},
+ parrot34:{zh:'鹦鹉',en:'Parrot',biomes:[29,35],col:'#3fbf6a',prod:['feather34',1],tame:true},
+ bee34:{zh:'蜜蜂',en:'Bee',biomes:[3,4,41,10],col:'#f2c94c',prod:['honey34',1],fly:true},
+ goat34:{zh:'山羊',en:'Goat',biomes:[5,30],col:'#e8e2da',prod:['milk34',1]},
+ panda34:{zh:'熊猫',en:'Panda',biomes:[41],col:'#f4f4f4',prod:['kelp',2]},
+ polar34:{zh:'北极熊',en:'Polar Bear',biomes:[6,39,11],col:'#ffffff',prod:['rawFish',2]},
+ turtle34:{zh:'海龟',en:'Turtle',biomes:[2,36],col:'#4a8a5c',prod:['kelp',1],water:true},
+ dolphin34:{zh:'海豚',en:'Dolphin',biomes:[0,1],col:'#7ab4d4',prod:['rawFish',1],water:true},
+ squid34:{zh:'发光鱿鱼',en:'Glow Squid',biomes:[0,1],col:'#5ad6c9',prod:['prismarineShard',1],water:true},
+ axolotl34:{zh:'美西螈',en:'Axolotl',biomes:[1,9],col:'#f2b8d4',prod:['rawFish',1],water:true},
+ frog34:{zh:'青蛙',en:'Frog',biomes:[9,35],col:'#6ac94c',prod:['kelp',1]},
+ donkey34:{zh:'驴',en:'Donkey',biomes:[3,40,42],col:'#8a8578',prod:['apple',1],mount:true},
+ mule34:{zh:'骡',en:'Mule',biomes:[3,40],col:'#7a6a58',prod:['apple',1],mount:true},
+ llama34:{zh:'羊驼',en:'Llama',biomes:[40,5,42],col:'#e8dcc4',prod:['wool',2],mount:true},
+ strider34:{zh:'炽足兽',en:'Strider',realm:'nether',col:'#c94a4a',prod:['soulShard',1],mount:true},
+ spiritBird34:{zh:'天界灵鸟',en:'Spirit Bird',realm:'heaven',col:'#ffe9f4',prod:['angelFeather',1],fly:true,tame:true}};
+for(const k in CRITTER34){try{I18N_DICT[CRITTER34[k].zh]=CRITTER34[k].en;}catch(e){}}
+let critters34=[],critter34T=0;
+function critterTick34(dt){
+  critter34T-=dt;
+  const here=realmAt(Math.floor(S.px),Math.floor(S.py));
+  if(critter34T<=0){critter34T=2.6;
+    if(critters34.length<8&&S.dead<=0&&!dgLoc(Math.floor(S.px),Math.floor(S.py))){
+      const a=Math.random()*6.283,dist=9+Math.random()*8;
+      const x=Math.floor(S.px+Math.cos(a)*dist),y=Math.floor(S.py+Math.sin(a)*dist);
+      const b=getB(x,y);
+      const cands=Object.keys(CRITTER34).filter(k=>{const c=CRITTER34[k];
+        if(c.realm)return c.realm===here;
+        if(here)return false;
+        return c.biomes&&c.biomes.includes(b);});
+      if(cands.length){
+        const kind=cands[Math.floor(Math.random()*cands.length)];
+        critters34.push({kind,x:x+.5,y:y+.5,hx:x+.5,hy:y+.5,ph:Math.random()*6,
+          tx:x+.5,ty:y+.5,wt:0,prodCd:0,follow:false});}}
+  }
+  for(let i=critters34.length-1;i>=0;i--){const e=critters34[i];
+    const d=Math.hypot(e.x-S.px,e.y-S.py);
+    if(d>42&&!e.follow){critters34.splice(i,1);continue;}
+    e.prodCd=Math.max(0,e.prodCd-dt);e.wt-=dt;
+    let tx,ty,spd=.85;
+    if(e.follow&&d>2.2){tx=S.px;ty=S.py;spd=2.6;}
+    else if(d<2.4&&!e.follow){tx=e.x+(e.x-S.px);ty=e.y+(e.y-S.py);spd=1.9;}
+    else{if(e.wt<=0){e.wt=3+Math.random()*4;
+        const a=Math.random()*6.283;e.tx=e.hx+Math.cos(a)*4;e.ty=e.hy+Math.sin(a)*4;}
+      tx=e.tx;ty=e.ty;}
+    const dx=tx-e.x,dy=ty-e.y,dd=Math.hypot(dx,dy);
+    if(dd>.3){const nx=e.x+dx/dd*spd*dt,ny=e.y+dy/dd*spd*dt;
+      const c=CRITTER34[e.kind];
+      const okB=bb=>c.water?bb<2||bb===2:bb>=2;
+      if(okB(getB(Math.floor(nx),Math.floor(e.y))))e.x=nx;
+      if(okB(getB(Math.floor(e.x),Math.floor(ny))))e.y=ny;}
+  }
+}
+function drawCritters34(t){
+  for(const e of critters34){
+    if(Math.abs(e.x-S.px)>30||Math.abs(e.y-S.py)>30)continue;
+    const c=CRITTER34[e.kind];if(!c)continue; /* 未知生物种类不崩画面 */
+    const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
+    const bob=Math.sin(t*7+e.ph)*TS*.03,fly=c.fly?TS*.5:0;
+    ell(gx,gy+TS*.08,TS*.3,TS*.1,'rgba(10,16,24,.25)');
+    ell(gx,gy-TS*.24-fly+bob,TS*.34,TS*.24,c.col);
+    circ(gx+TS*.3,gy-TS*.4-fly+bob,TS*.16,c.col);
+    circ(gx+TS*.36,gy-TS*.42-fly+bob,TS*.035,'#1c1c22');
+    if(e.kind==='sheep34'||e.kind==='llama34')
+      for(let i=0;i<4;i++)circ(gx-TS*.18+i*TS*.12,gy-TS*.42-fly,TS*.11,'#ffffff');
+    if(e.kind==='panda34'){circ(gx+TS*.24,gy-TS*.54,TS*.07,'#222');
+      circ(gx+TS*.4,gy-TS*.42,TS*.05,'#222');}
+    if(c.fly){const flap=Math.sin(t*16+e.ph)*TS*.16;
+      poly([[gx,gy-TS*.34-fly],[gx-TS*.5,gy-TS*.5-fly-flap],[gx-TS*.12,gy-TS*.14-fly]],c.col);
+      poly([[gx,gy-TS*.34-fly],[gx+TS*.5,gy-TS*.5-fly-flap],[gx+TS*.12,gy-TS*.14-fly]],c.col);}
+    if(e.follow){ctx.font=Math.round(TS*.3)+'px sans-serif';ctx.textAlign='center';
+      ctx.fillText('💗',gx,gy-TS*.72-fly);}
+  }
+}
+/* ---------- NPC 职业全套+作息+流浪商人+守卫 ---------- */
+const NPC34_PROFS={
+ librarian:{zh:'图书管理员',en:'Librarian',icon:'📚',station:'书架',spot:[5,1]},
+ cleric:{zh:'牧师',en:'Cleric',icon:'⛪',station:'酿造台',spot:[-1,2]},
+ cartographer:{zh:'制图师',en:'Cartographer',icon:'🗺️',station:'制图台',spot:[2,1]},
+ fisherman:{zh:'渔夫',en:'Fisherman',icon:'🎣',station:'木桶',spot:[8,1]},
+ shepherd:{zh:'牧羊人',en:'Shepherd',icon:'🐑',station:'织布机',spot:[6,7]},
+ leatherworker:{zh:'皮匠',en:'Leatherworker',icon:'🧥',station:'炼药锅',spot:[-8,-1]},
+ mason:{zh:'石匠',en:'Mason',icon:'🧱',station:'切石机',spot:[-9,2]},
+ toolsmith:{zh:'工具匠',en:'Toolsmith',icon:'🔨',station:'锻造台',spot:[-4,-2]},
+ weaponsmith:{zh:'武器匠',en:'Weaponsmith',icon:'⚔️',station:'砂轮',spot:[-8,1]},
+ armorer:{zh:'盔甲匠',en:'Armorer',icon:'🛡️',station:'高炉',spot:[-5,-7]},
+ butcher:{zh:'屠夫',en:'Butcher',icon:'🥩',station:'烟熏炉',spot:[8,-1]},
+ fletcher:{zh:'箭矢匠',en:'Fletcher',icon:'🏹',station:'制箭台',spot:[-3,7]}};
+for(const k in NPC34_PROFS){const p=NPC34_PROFS[k];
+  if(!NPC_DEFS[k])NPC_DEFS[k]={name:p.zh,icon:p.icon,
+    greet:'「我是村里的'+p.zh+',在'+p.station+'旁工作。用绿宝石交易,常来有折扣。」'};
+  try{I18N_DICT[p.zh]=p.en;}catch(e){}}
+NPC_DEFS.wanderingTrader={name:'流浪商人',icon:'🧳',greet:'「远道而来,稀有货物,只收绿宝石。」'};
+NPC_DEFS.golem34={name:'村庄守护者',icon:'🗿',greet:'「……」'};
+NPC_DEFS.snowGolem34={name:'雪傀儡',icon:'⛄',greet:'「❄️」'};
+NPC_DEFS.trappedVillager={name:'被困村民',icon:'🆘',greet:'「谢谢你救我!这些绿宝石请收下。」'};
+function spawnNpc34(kind,x,y,opts){
+  opts=opts||{};
+  if(npcs.some(n=>n.kind===kind&&opts.unique))return null;
+  const npc={kind,village:!!opts.village,x,y,hx:x,hy:y,tx:x,ty:y,
+    houseKey:opts.village?'village':'wild34',
+    tiles:opts.tiles||null,tileSet:opts.tileSet||null,
+    stay:opts.stay||1e9,ph:Math.random()*6,dir:1,wt:1+Math.random()*2,
+    moving:false,name:(NPC_DEFS[kind]||{}).name||kind,prof34:opts.prof||kind};
+  npcs.push(npc);return npc;
+}
+let npc34T=0;
+function npcTick34(dt){
+  npc34T-=dt;if(npc34T>0)return;npc34T=1.4;
+  const L=layout();if(!L||S.dead>0)return;
+  const v=L.village,dV=Math.hypot(S.px-v.cx,S.py-v.cy);
+  const night=dayInfo().dark>.5;
+  if(dV<55){
+    for(const k in NPC34_PROFS){
+      if(npcs.some(n=>n.kind===k))continue;
+      const[dx,dy]=NPC34_PROFS[k].spot;
+      spawnNpc34(k,v.cx+dx+.5,v.cy+dy+.5,{village:true,unique:true,
+        tiles:v.walk,tileSet:v.walkSet});
+    }
+    if(!npcs.some(n=>n.kind==='golem34'))
+      spawnNpc34('golem34',v.cx+.5,v.cy+2.5,{village:true,unique:true,tiles:v.walk,tileSet:v.walkSet});
+    if(v.style==='snowy'&&!npcs.some(n=>n.kind==='snowGolem34'))
+      spawnNpc34('snowGolem34',v.cx+2.5,v.cy+2.5,{village:true,unique:true,tiles:v.walk,tileSet:v.walkSet});
+    /* 村庄猫 */
+    if(!critters34.some(e=>e.kind==='cat34'))
+      critters34.push({kind:'cat34',x:v.cx+1.5,y:v.cy+1.5,hx:v.cx+1.5,hy:v.cy+1.5,
+        ph:1,tx:v.cx+1.5,ty:v.cy+1.5,wt:0,prodCd:0,follow:false});
+  }
+  /* 作息:夜晚回家(各自住所点)睡觉,白天回工作站 */
+  for(const n of npcs){
+    if(!n.village)continue;
+    const home=NPC34_PROFS[n.kind]?[v.cx+NPC34_PROFS[n.kind].spot[0]+.5,
+      v.cy+NPC34_PROFS[n.kind].spot[1]+.5]:[n.hx,n.hy];
+    n.sleep34=night;
+    if(night){n.tx=home[0];n.ty=home[1];}
+  }
+  /* 守护者打怪(雪傀儡扔雪球减速) */
+  for(const n of npcs){
+    if(n.kind!=='golem34'&&n.kind!=='snowGolem34')continue;
+    let best=null,bd=9;
+    for(const e of slimes){if(isBoss(e))continue;
+      const d=Math.hypot(e.x-n.x,e.y-n.y);if(d<bd){bd=d;best=e;}}
+    if(best){
+      n.tx=best.x;n.ty=best.y;
+      if(bd<2.2&&(!n.atk34T||S.time>n.atk34T)){n.atk34T=S.time+1.2;
+        damageMonster(best,n.kind==='golem34'?14:2);
+        if(n.kind==='snowGolem34')best.slowT=Math.max(best.slowT||0,2);
+        spawnP(best.x,best.y,'spark',8);}
+    }
+  }
+  /* 流浪商人:白天随机出现在玩家附近 */
+  if(!night&&!npcs.some(n=>n.kind==='wanderingTrader')&&Math.random()<.012&&
+     !realmAt(Math.floor(S.px),Math.floor(S.py))){
+    const a=Math.random()*6.283,x=S.px+Math.cos(a)*14,y=S.py+Math.sin(a)*14;
+    if(getB(Math.floor(x),Math.floor(y))>=2){
+      spawnNpc34('wanderingTrader',x,y,{stay:S.time+420});
+      toast(L('🧳 流浪商人来到了附近','🧳 A wandering trader is nearby'));}}
+  for(let i=npcs.length-1;i>=0;i--)
+    if(npcs[i].kind==='wanderingTrader'&&S.time>npcs[i].stay&&openTradeNpc!==npcs[i])
+      npcs.splice(i,1);
+}
+
+/* ---------- 村庄交易更新:绿宝石/等级/库存/需求涨价 ---------- */
+function tradeState34(kind){
+  if(!S.trade34||typeof S.trade34!=='object')S.trade34={};
+  if(!S.trade34[kind])S.trade34[kind]={xp:0,stock:{},demand:{},restock:0};
+  return S.trade34[kind];
+}
+function tradeLevel34(kind){const xp=tradeState34(kind).xp;
+  return xp>=70?5:xp>=40?4:xp>=22?3:xp>=8?2:1;}
+const TRADE34_GOODS={
+ librarian:[{item:'bookshelf',n:1,price:3,lv:1},{sell:'paper34',n:4,price:1,lv:1},
+   {item:'enchSharp',n:1,price:6,lv:2},{item:'magicStone',n:1,price:8,lv:3}],
+ cleric:[{item:'potionHp',n:1,price:2,lv:1},{sell:'gold',n:2,price:1,lv:1},
+   {item:'potionMana',n:2,price:3,lv:2},{item:'totemFlame',n:1,price:14,lv:4}],
+ cartographer:[{item:'huntMap',n:1,price:5,lv:1},{sell:'paper34',n:6,price:1,lv:1},
+   {item:'smithTemplate',n:1,price:16,lv:4}],
+ fisherman:[{sell:'rawFish',n:3,price:1,lv:1},{item:'cookedFish',n:2,price:1,lv:1},
+   {item:'kelp',n:4,price:1,lv:2}],
+ shepherd:[{sell:'wool',n:4,price:1,lv:1},{item:'carpetRed',n:3,price:1,lv:1},
+   {item:'bed',n:1,price:3,lv:2}],
+ leatherworker:[{sell:'meat',n:4,price:1,lv:1},{item:'bandage',n:2,price:2,lv:2}],
+ mason:[{sell:'stone',n:12,price:1,lv:1},{item:'stoneBrick',n:8,price:1,lv:1},
+   {item:'tuffBrick',n:4,price:2,lv:3}],
+ toolsmith:[{sell:'coal',n:8,price:1,lv:1},{item:'iron',n:2,price:2,lv:2},
+   {item:'steel',n:1,price:5,lv:3}],
+ weaponsmith:[{sell:'iron',n:3,price:1,lv:1},{item:'arrow',n:16,price:1,lv:1},
+   {item:'bullet',n:12,price:2,lv:2}],
+ armorer:[{sell:'coal',n:10,price:1,lv:1},{item:'iron',n:3,price:3,lv:2},
+   {item:'diamond',n:1,price:10,lv:4}],
+ butcher:[{sell:'meat',n:3,price:1,lv:1},{item:'cookedFish',n:3,price:1,lv:2},
+   {item:'bread',n:4,price:1,lv:1}],
+ fletcher:[{sell:'stick',n:12,price:1,lv:1},{item:'arrow',n:16,price:1,lv:1},
+   {item:'arrowFire',n:4,price:3,lv:3}],
+ wanderingTrader:[{item:'nautilusShell',n:1,price:6,lv:1},{item:'kelp',n:6,price:1,lv:1},
+   {item:'smithTemplate',n:1,price:18,lv:1},{item:'heartSea',n:1,price:32,lv:1}],
+ blacksmith:[{sell:'coal',n:8,price:1,lv:1},{item:'emerald',n:1,price:6,lv:2,cur:'gold'}],
+ farmer:[{sell:'wheat',n:6,price:1,lv:1},{sell:'egg34',n:4,price:1,lv:1},
+   {sell:'milk34',n:2,price:1,lv:2}],
+ hunter:[{sell:'meat',n:4,price:1,lv:1},{item:'arrow',n:16,price:1,lv:1}]};
+if(!INV_NAMES.some(e=>e[0]==='paper34')){INV_NAMES.push(['paper34','纸']);
+  ITEM_ICONS.paper34='📄';try{INV_NAME_MAP.paper34='纸';I18N_DICT['纸']='Paper';}catch(e){}}
+const _goodsFor34=goodsFor;
+goodsFor=function(npc){
+  const base=(NPC34_PROFS[npc.kind]||npc.kind==='wanderingTrader')?[]:_goodsFor34(npc);
+  const extra=(TRADE34_GOODS[npc.kind]||[]).map((g,i)=>Object.assign({},g,{
+    cur:g.cur||'emerald',emeraldTrade:true,tradeIdx:i,
+    name:g.name||(g.sell?'💚 出售'+(INV_NAME_MAP[g.sell]||g.sell)+' ×'+g.n:
+      (ITEM_ICONS[g.item]||'')+' '+(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:'')),
+    desc:(g.desc||'')+' · 需交易Lv'+g.lv}));
+  return base.concat(extra);
+};
+const _goodCurIcon34=goodCurIcon,_goodCurName34=goodCurName;
+goodCurIcon=function(g){return goodCur(g)==='emerald'?'💚':_goodCurIcon34(g);};
+goodCurName=function(g){return goodCur(g)==='emerald'?'绿宝石':_goodCurName34(g);};
+function tradePrice34(npc,g){
+  const st=tradeState34(npc.kind);
+  const dem=st.demand[g.tradeIdx]||0;
+  return Math.max(1,Math.round(g.price*(1+dem*.18)));
+}
+const _buyGood34=buyGood;
+buyGood=function(g){
+  const npc=openTradeNpc;
+  if(!g||!g.emeraldTrade||!npc)return _buyGood34(g);
+  const st=tradeState34(npc.kind),lv=tradeLevel34(npc.kind);
+  if(lv<g.lv){toast('🔒 需要交易等级 Lv'+g.lv+'(现 Lv'+lv+'),多交易涨经验');return;}
+  const day=Math.floor(S.time/DAY);
+  if(st.restock!==day){st.restock=day;st.stock={};st.demand={};}
+  const stockKey=g.tradeIdx,used=st.stock[stockKey]||0;
+  if(used>=6){toast('📦 今日库存售罄,明天刷新');return;}
+  const price=tradePrice34(npc,g);
+  if(g.sell){
+    if((S.inv[g.sell]||0)<g.n){toast((INV_NAME_MAP[g.sell]||g.sell)+'不够');return;}
+    S.inv[g.sell]-=g.n;S.inv.emerald=(S.inv.emerald||0)+g.price;
+    floatText(S.px,S.py-.9,'+💚'+g.price,'#8fe8a8');
+  }else{
+    const cur=g.cur||'emerald';
+    if((S.inv[cur]||0)<price){toast(goodCurName(g)+'不够,需要 '+price);return;}
+    S.inv[cur]-=price;S.inv[g.item]=(S.inv[g.item]||0)+(g.n||1);
+    if(g.item==='huntMap')S.huntMap=true;
+    floatText(S.px,S.py-.9,'买到 '+(INV_NAME_MAP[g.item]||g.item),'#8fe8a8');
+  }
+  st.stock[stockKey]=used+1;st.demand[stockKey]=(st.demand[stockKey]||0)+1;
+  const before=lv;st.xp+=g.lv*2+1;
+  if(tradeLevel34(npc.kind)>before)
+    toast('⬆️ '+(NPC_DEFS[npc.kind]||{}).name+'交易等级升到 Lv'+tradeLevel34(npc.kind)+'!');
+  SFX.chest();vibrate(15);updateHud();save();renderTrade();
+};
+const _renderTrade34=renderTrade;
+renderTrade=function(){
+  _renderTrade34();
+  try{const npc=openTradeNpc,panel=document.getElementById('chestPanel');
+    if(!npc||!panel)return;
+    const lv=tradeLevel34(npc.kind),prof=NPC34_PROFS[npc.kind];
+    const head=document.createElement('div');
+    head.style.cssText='text-align:center;font-size:13px;margin:4px 0;color:#2e6a3e;font-weight:700';
+    head.textContent='💚 绿宝石 ×'+(S.inv.emerald||0)+' · 交易 Lv'+lv+
+      (prof?' · 工作站:'+prof.station:'')+(npc.sleep34?' · 🌙 夜晚休息中':'');
+    panel.insertBefore(head,panel.children[1]||null);
+  }catch(e){}
+};
+/* ---------- 海洋更新 ---------- */
+const _objAt34=objAt;
+objAt=function(x,y){
+  const o=_objAt34(x,y);if(o)return o;
+  if(realmAt(x,y)||dgLoc(x,y))return 0;
+  const b=getB(x,y);
+  if(b>=2)return 0;
+  if(S.st&&S.st[x+','+y])return 0;
+  const r=hash(x,y,seed+34001);
+  if(b===36&&r<.3)return 4;            /* 珊瑚礁(花绘制改珊瑚) */
+  if(b===1&&r<.16)return 8;            /* 海草 */
+  if(b===0&&r<.1)return 8;             /* 海带 */
+  if(b===1&&r>=.16&&r<.2)return 4;     /* 浅水珊瑚点缀 */
+  return 0;
+};
+const _drawReed34=drawReed,_drawFlower34=drawFlower;
+drawReed=function(sx,sy,x,y,t){
+  const b=getB(x,y);
+  if(b>=2)return _drawReed34(sx,sy,x,y,t);
+  const cx=sx+TS*.5,baseY=sy+TS*.72,kelp=b===0;
+  const hgt=TS*(kelp?1.15:.62);
+  for(let i=0;i<4;i++){
+    const ox=(hash(x,y,seed+34100+i)-.5)*TS*.5;
+    const sway=Math.sin(t*1.8+x+i)*TS*.09;
+    seg(cx+ox,baseY,cx+ox+sway,baseY-hgt*(0.7+hash(x,y,seed+34110+i)*.5),
+      kelp?4:3,kelp?'rgba(46,140,80,.85)':'rgba(70,180,110,.8)');
+    if(kelp)ell(cx+ox+sway,baseY-hgt*.8,TS*.07,TS*.12,'rgba(90,200,120,.8)');
+  }
+};
+drawFlower=function(sx,sy,x,y){
+  const b=getB(x,y);
+  if(b>=2)return _drawFlower34(sx,sy,x,y);
+  const cx=sx+TS*.5,baseY=sy+TS*.72;
+  const cols=['#fb7185','#fb923c','#f472b6','#a78bfa'];
+  for(let i=0;i<5;i++){
+    const ox=(hash(x,y,seed+34200+i)-.5)*TS*.6;
+    seg(cx+ox,baseY,cx+ox+(i-2)*3,baseY-TS*(.3+hash(x,y,seed+34210+i)*.3),3.4,cols[i%4]);
+    circ(cx+ox+(i-2)*3,baseY-TS*(.32+hash(x,y,seed+34210+i)*.3),TS*.05,cols[(i+1)%4]);
+  }
+};
+let fish34=[],fish34T=0;
+function oceanTick34(dt){
+  const d=ensure34();
+  const b=getB(Math.floor(S.px),Math.floor(S.py));
+  const inWater=b<2&&!S.onBoat&&!realmAt(Math.floor(S.px),Math.floor(S.py));
+  /* 潜水:水中按 Ctrl/蹲伏下潜,氧气 30 秒 */
+  const diving=inWater&&(crouching||touchCrouch);
+  d.diving=diving;
+  if(diving){d.oxygen=Math.max(0,d.oxygen-dt);
+    if(d.oxygen<=0&&S.dead<=0){S.hp-=dt*4;
+      if(Math.random()<dt*2)toast('🫧 氧气耗尽!快浮出水面');
+      if(S.hp<=0)die();}
+    if(Math.random()<dt*8)spawnP(S.px,S.py,'bubble',2);
+  }else d.oxygen=Math.min(30,d.oxygen+dt*10);
+  /* 船只尾迹+顺水加速 */
+  if(S.onBoat&&S.boat){
+    if(Math.random()<dt*14)spawnP(S.px,S.py,'splash',2);
+    const ahead=getB(Math.floor(S.px+S.fx*1.4),Math.floor(S.py+S.fy*1.4));
+    if(ahead<2){S.px+=S.fx*dt*.55;S.py+=S.fy*dt*.55;}
+  }
+  /* 鱼群 */
+  fish34T-=dt;
+  if(fish34T<=0){fish34T=2;
+    if(fish34.length<14&&b<2){
+      for(let i=0;i<5;i++){const a=Math.random()*6.283,r=4+Math.random()*7;
+        const x=S.px+Math.cos(a)*r,y=S.py+Math.sin(a)*r;
+        if(getB(Math.floor(x),Math.floor(y))<2)
+          fish34.push({x,y,ph:Math.random()*6,dir:Math.random()*6.283,
+            col:['#f2a03c','#59b6e8','#e87ab8','#8fe36a'][Math.floor(Math.random()*4)]});}}
+  }
+  for(let i=fish34.length-1;i>=0;i--){const f=fish34[i];
+    if(Math.hypot(f.x-S.px,f.y-S.py)>36){fish34.splice(i,1);continue;}
+    f.dir+=Math.sin(S.time*.7+f.ph)*dt*.8;
+    const nx=f.x+Math.cos(f.dir)*dt*1.6,ny=f.y+Math.sin(f.dir)*dt*1.6;
+    if(getB(Math.floor(nx),Math.floor(ny))<2){f.x=nx;f.y=ny;}
+    else f.dir+=2.4;
+    /* 潜水靠近可抓鱼 */
+    if(diving&&Math.hypot(f.x-S.px,f.y-S.py)<1.1){
+      fish34.splice(i,1);S.inv.rawFish=(S.inv.rawFish||0)+1;
+      floatText(S.px,S.py-.8,'🐟 +1 生鱼','#aef3ff');SFX.berry();updateHud();}
+  }
+}
+function drawFish34(t){
+  for(const f of fish34){
+    if(Math.abs(f.x-S.px)>28||Math.abs(f.y-S.py)>28)continue;
+    const gx=isoX(f.x,f.y),gy=isoY(f.x,f.y,getH(Math.floor(f.x),Math.floor(f.y)));
+    const wag=Math.sin(t*10+f.ph)*TS*.05;
+    ell(gx,gy+TS*.16,TS*.2,TS*.09,f.col);
+    poly([[gx-TS*.18,gy+TS*.16],[gx-TS*.34,gy+TS*.06+wag],[gx-TS*.34,gy+TS*.26+wag]],f.col);
+    circ(gx+TS*.1,gy+TS*.13,TS*.028,'#14202c');
+  }
+  const d=S.s34;
+  if(d&&d.diving){ctx.fillStyle='rgba(20,80,140,.22)';ctx.fillRect(0,0,W,H);}
+}
+/* ---------- 地下城整合结构 ---------- */
+function dgFeature34(){
+  const floor=dgFloorNow();if(!floor)return;
+  const kind=DG_FEATURE34[floor],def=DG_FEATURE_DEFS34[kind];
+  const d=ensure34(),key='dg:'+kind;
+  if(d.done[key])return;
+  const g=dgGen(floor),o=dgOrigin(floor);
+  /* 选离入口最远的房间作特征房 */
+  let room=null,bd=-1;
+  for(const r of g.rooms){const dd=Math.hypot(r.cx-g.entry.cx,r.cy-g.entry.cy);
+    if(dd>bd){bd=dd;room=r;}}
+  if(!room)return;
+  const cx=o.x+room.cx,cy=o.y+room.cy;
+  const put=(dx,dy,st)=>{const x=cx+dx,y=cy+dy;
+    if(S.st[x+','+y])return;
+    const tile=dgTile(x,y);if(!tile||tile.c!=='.')return;
+    S.st[x+','+y]=Object.assign({},st,{x,y,s34:kind,s34key:key});};
+  if(kind==='mineshaft'){
+    for(let i=-4;i<=4;i++){put(i,0,{t:'dgRail',hp:999});
+      if(i%2===0){put(i,-1,{t:'block',kind:'logBlock',lv:2,hp:48});put(i,1,{t:'fence',hp:15});}}
+    put(4,1,{t:'treasure',hp:999,loot34:2});
+  }else if(kind==='trailRuins'){
+    put(-2,-1,{t:'block',kind:'mossBrick',lv:2,hp:84});put(2,-1,{t:'block',kind:'terracotta',lv:1,hp:28});
+    put(0,1,{t:'treasure',hp:999,loot34:2});put(-2,1,{t:'lamp',hp:15});
+  }else if(kind==='stronghold'){
+    put(-2,0,{t:'shelf',hp:20});put(2,0,{t:'shelf',hp:20});
+    put(0,-2,{t:'ench',hp:20});put(0,2,{t:'treasure',hp:999,loot34:4});
+    put(-3,-2,{t:'block',kind:'stoneBrick',lv:3,hp:120});put(3,-2,{t:'block',kind:'stoneBrick',lv:3,hp:120});
+  }else if(kind==='trialChamber'){
+    put(0,0,{t:'trialSpawner',hp:999});
+    put(-3,-2,{t:'block',kind:'tuffBrick',lv:2,hp:92});put(3,-2,{t:'block',kind:'copperBlock34',lv:2,hp:84});
+    put(-3,2,{t:'lamp',hp:15});put(3,2,{t:'lamp',hp:15});
+  }else if(kind==='ancientCity'){
+    put(-3,0,{t:'block',kind:'sculkBlock',lv:2,hp:60});put(3,0,{t:'block',kind:'sculkBlock',lv:2,hp:60});
+    put(0,-2,{t:'block',kind:'boneBlock',lv:2,hp:60});
+    put(0,2,{t:'treasure',hp:999,loot34:5,special34:'echoShard'});
+    put(-2,2,{t:'lamp',hp:15});put(2,2,{t:'lamp',hp:15});
+  }
+  d.done[key]=1;stIndexDirty=true;
+  /* 守卫在特征房附近生成(靠近才刷) */
+  d.dgGuard=d.dgGuard||{};
+  if(!d.dgGuard[key]&&Math.hypot(S.px-cx,S.py-cy)<30){
+    d.dgGuard[key]=1;
+    for(const[mk,n,hp]of def.guards)for(let i=0;i<n;i++)
+      slimes.push({x:cx+(Math.random()-.5)*4,y:cy+(Math.random()-.5)*4,
+        hx:cx,hy:cy,hp,maxHp:hp,cd:0,ph:Math.random()*6,kind:mk,aggro:false,
+        weak:MOB34[mk]?MOB34[mk].weak:undefined,dg:floor});
+  }
+}
+
+/* ---------- 接线:stAt/碰撞/绘制/交互 ---------- */
+const _stAt34=stAt;
+stAt=function(x,y){
+  const st=_stAt34(x,y);if(st)return st;
+  if(S.st&&S.st[x+','+y])return null; /* 墓碑/玩家件优先 */
+  for(const s of nearStruct34){
+    if(x<s.bbox.x0||x>s.bbox.x1||y<s.bbox.y0||y>s.bbox.y1)continue;
+    const p=s.build.pieces.get((x-s.cx)+','+(y-s.cy));
+    if(p)return Object.assign({},p,{x,y,s34:s.def.id,s34key:s.key});
+  }
+  return null;
+};
+const _blocked34=blockedTile;
+blockedTile=function(x,y,ignoreWalls,who){
+  const st=stAt(x,y);
+  if(st&&(st.t==='s34floor'||st.t==='s34plate'||st.t==='s34trap'||st.t==='trialSpawner'))
+    return false;
+  if(st&&st.s34&&getB(x,y)<2&&st.t!=='block')return false; /* 水下结构地板可游 */
+  return _blocked34(x,y,ignoreWalls,who);
+};
+const _naturalReserved34=natural26Reserved;
+natural26Reserved=function(x,y){
+  for(const s of nearStruct34)
+    if(x>=s.bbox.x0-1&&x<=s.bbox.x1+1&&y>=s.bbox.y0-1&&y<=s.bbox.y1+1)return true;
+  return _naturalReserved34(x,y);
+};
+const _drawStation34=drawStation;
+drawStation=function(sx,sy,st,t,HS){
+  const cx=sx+TS*.5,baseY=sy+TS*.72,iw=TS*.82,ih=TS*.41;
+  if(st.t==='s34floor'||st.t==='s34plate'||st.t==='s34trap'){
+    poly([[cx,baseY-ih],[cx+iw,baseY],[cx,baseY+ih],[cx-iw,baseY]],
+      st.t==='s34plate'?'#8a8d94':st.t==='s34trap'?'#7a5a34':(st.col||'#a37f57'));
+    if(st.t==='s34plate'){circ(cx,baseY,TS*.1,'#c93a2e');
+      seg(cx-iw*.5,baseY,cx+iw*.5,baseY,2,'rgba(40,40,48,.6)');}
+    if(st.t==='s34trap'){seg(cx-iw*.6,baseY-ih*.4,cx+iw*.6,baseY+ih*.4,2.4,'rgba(60,40,20,.7)');
+      seg(cx+iw*.6,baseY-ih*.4,cx-iw*.6,baseY+ih*.4,2.4,'rgba(60,40,20,.7)');}
+    return;
+  }
+  if(st.t==='s34lever'){
+    seg(cx,baseY,cx+TS*.12,baseY-TS*.52,TS*.07,'#6e4725');
+    circ(cx+TS*.13,baseY-TS*.56,TS*.09,'#c93a2e');
+    poly([[cx-iw*.4,baseY],[cx+iw*.4,baseY],[cx+iw*.3,baseY-TS*.16],[cx-iw*.3,baseY-TS*.16]],'#8a8d94');
+    return;
+  }
+  if(st.t==='trialSpawner'){
+    isoCube(cx,baseY,HS*1.1,'#8a8d80','#5e6258','#74776a',function(c2,ty,h,iw2,ih2){
+      for(const side of[-1,1])faceQuad(c2,ty,h,iw2,ih2,side,.2,.8,.25,.75,'rgba(240,140,60,.75)');});
+    const fl=.6+.4*Math.sin(t*5);
+    circ(cx,baseY-HS*1.35,TS*.13,'rgba(255,170,80,'+fl+')');
+    ctx.font=Math.round(TS*.34)+'px sans-serif';ctx.textAlign='center';
+    ctx.fillText('⚔️',cx,baseY-HS*1.62);
+    return;
+  }
+  if(st.t==='dgRail'){ /* 矿井轨道(物化件) */
+    seg(cx-iw*.7,baseY-ih*.3,cx+iw*.7,baseY+ih*.3,2.4,'#9aa0a6');
+    seg(cx-iw*.7,baseY+ih*.3,cx+iw*.7,baseY-ih*.3,2.4,'#9aa0a6');
+    for(let i=-1;i<=1;i++)seg(cx+i*TS*.22-TS*.1,baseY+i*TS*.11+TS*.06,
+      cx+i*TS*.22+TS*.1,baseY+i*TS*.11-TS*.06,3,'#7a5a34');
+    return;
+  }
+  return _drawStation34(sx,sy,st,t,HS);
+};
+for(const tt of['s34lever','s34trap','trialSpawner'])
+  if(!INTERACT_TYPES.includes(tt))INTERACT_TYPES.push(tt);
+const _interact34=interactTile;
+interactTile=function(tx,ty){
+  const st=stAt(tx,ty);
+  if(st&&st.t==='s34trap'){ /* 雪屋地下室:被困村民+隐藏宝藏 */
+    const d=ensure34(),key='iglooTrap@'+tx+','+ty;
+    if(d.done[key]){toast(L('地下室已经搜过了','Basement already searched'));return true;}
+    d.done[key]=1;
+    S.inv.emerald=(S.inv.emerald||0)+5;S.inv.bread=(S.inv.bread||0)+3;
+    spawnNpc34('trappedVillager',tx+1.5,ty+.5,{stay:S.time+600});
+    toast(L('🆘 地下室里有被困村民!获救后送你 💚绿宝石×5 + 面包×3',
+            '🆘 A trapped villager! Rescued: 💚Emerald×5 + Bread×3'));
+    SFX.chest();updateHud();save();return true;
+  }
+  if(st&&st.t==='s34lever'){ /* 丛林神庙拉杆谜题:顺序由坐标哈希定 */
+    const d=ensure34(),key='jungle@'+st.s34key;
+    const seq=[0,1,2].sort((a,b)=>hash(a,7,seed+34300+tx)-hash(b,7,seed+34300+tx));
+    d.leverSeq=d.leverSeq||{};const cur=d.leverSeq[key]||[];
+    SFX.door();playAnim('open',.4);
+    if(seq[cur.length]===st.idx){cur.push(st.idx);d.leverSeq[key]=cur;
+      toast(L('🕹️ 拉杆咔哒一声…('+cur.length+'/3)','🕹️ Lever clicks… ('+cur.length+'/3)'));
+      if(cur.length>=3&&!d.done[key]){d.done[key]=1;
+        const loot=loot34(4,'smithTemplate',st);
+        bookPanel('🌴 '+L('丛林神庙暗格','Jungle Temple Cache'),
+          '<div style="font-size:15px;line-height:1.9;text-align:center">'+loot.join('<br>')+'</div>');
+        SFX.chest();updateHud();}
+    }else{d.leverSeq[key]=[];
+      toast(L('🏹 机关触发!箭雨袭来,拉杆复位','🏹 Trap! Arrow volley, levers reset'));
+      hurtPlayer(8);spawnP(S.px,S.py,'spark',16);shakeT=Math.max(shakeT,.25);}
+    save();return true;
+  }
+  if(st&&st.t==='trialSpawner'){ /* 试炼密室:三波刷怪,清完得钥匙+宝箱 */
+    const d=ensure34(),key='trial@'+tx+','+ty;
+    if(d.done[key]){toast(L('试炼已经完成','Trial already completed'));return true;}
+    if(d.trialActive){toast(L('试炼进行中…','Trial in progress…'));return true;}
+    d.trialActive={x:tx,y:ty,wave:0,key};
+    toast(L('⚔️ 试炼开始!共三波','⚔️ Trial begins! Three waves'));
+    SFX.slimeNear(1);save();return true;
+  }
+  return _interact34(tx,ty);
+};
+const _interactNearest34=interactNearest;
+interactNearest=function(){
+  /* 被动生物互动:产出/驯服跟随 */
+  let best=null,bd=2.4;
+  for(const e of critters34){const d=Math.hypot(e.x-S.px,e.y-S.py);
+    if(d<bd){bd=d;best=e;}}
+  if(best&&best.prodCd<=0){
+    const c=CRITTER34[best.kind];
+    best.prodCd=180;
+    if(c.tame&&!best.follow){best.follow=true;
+      toast('💗 '+L(c.zh+'愿意跟随你了',c.en+' now follows you'));}
+    else if(c.mount&&!best.follow){best.follow=true;
+      toast('🐴 '+L(c.zh+'跟随你(驮运伙伴)',c.en+' follows you (pack companion)'));}
+    else{const[item,n]=c.prod;S.inv[item]=(S.inv[item]||0)+n;
+      floatText(best.x,best.y-.8,'+'+n+' '+(INV_NAME_MAP[item]||item),'#ffe3b0');
+      toast(L(c.zh+'产出 ',c.en+' gave ')+(INV_NAME_MAP[item]||item)+' ×'+n);}
+    SFX.berry();playAnim('open',.4);updateHud();save();return true;
+  }
+  return _interactNearest34();
+};
+/* ---------- 主循环钩子 ---------- */
+let struct34T=0;
+Wilds.wrap('update',function(next,dt){
+  next(dt);
+  try{
+    if(!running||S.dead>0)return;
+    struct34T-=dt;
+    if(struct34T<=0){struct34T=.5;
+      nearStruct34=structuresNear34(S.px,S.py,86);
+      const d=ensure34();
+      for(const s of nearStruct34){
+        const dist=Math.hypot(s.cx-S.px,s.cy-S.py);
+        if(dist<58)materialize34(s);
+        if(dist<30)spawnGuards34(s);
+        if(dist<17&&!d.found[s.key]){
+          d.found[s.key]=1;
+          toast(s.def.icon+' '+L('发现'+s.def.zh,'Discovered: '+s.def.en));
+          if(s.def.id==='mansion'&&!npcs.some(n=>n.kind==='trappedVillager'))
+            spawnNpc34('trappedVillager',s.cx+.5,s.cy+3.5,{stay:S.time+900});
+          save();
+        }
+        /* 沙漠神殿压力板陷阱 */
+        if(s.def.id==='desertTemple'&&!d.done['plate@'+s.key]&&
+           Math.floor(S.px)===s.cx&&Math.floor(S.py)===s.cy){
+          d.done['plate@'+s.key]=1;
+          toast(L('💥 压力板陷阱!','💥 Pressure plate trap!'));
+          explodeBomb(s.cx+.5,s.cy+.5,30);shakeT=Math.max(shakeT,.4);save();
+        }
+      }
+      dgFeature34();
+    }
+    mobAi34(dt);spawnMobs34(dt);critterTick34(dt);npcTick34(dt);oceanTick34(dt);
+    /* 试炼波次推进 */
+    const d=ensure34();
+    if(d.trialActive){
+      const alive=slimes.some(e=>e.trial34);
+      if(!alive){
+        d.trialActive.wave++;
+        if(d.trialActive.wave>3){
+          const loot=loot34(4,'trialKey',null);
+          bookPanel('⚔️ '+L('试炼完成','Trial Complete'),
+            '<div style="font-size:15px;line-height:1.9;text-align:center">'+loot.join('<br>')+'</div>');
+          d.done[d.trialActive.key]=1;d.trialActive=null;SFX.chest();updateHud();save();
+        }else{
+          toast(L('⚔️ 第'+d.trialActive.wave+'波!','⚔️ Wave '+d.trialActive.wave+'!'));
+          const kinds=['breeze34','skeleton','spider','zombie'];
+          for(let i=0;i<2+d.trialActive.wave;i++){
+            const kind=kinds[Math.floor(Math.random()*kinds.length)];
+            const def=MOB34[kind];
+            slimes.push({x:d.trialActive.x+(Math.random()-.5)*6,
+              y:d.trialActive.y+(Math.random()-.5)*6,hx:d.trialActive.x,hy:d.trialActive.y,
+              hp:def?def.hp:16,maxHp:def?def.hp:16,cd:0,ph:Math.random()*6,
+              kind,aggro:true,trial34:true,weak:def?def.weak:undefined});}
+        }
+      }
+    }
+  }catch(e){window.__s34Err=String(e&&e.stack||e);}
+},'32/structures34');
+Wilds.wrap('render',function(next,t){
+  next(t);
+  try{if(!running)return;drawCritters34(t);drawFish34(t);}catch(e){}
+},'32/render34');
+Wilds.wrap('drawBigMap',function(next){
+  next();
+  try{
+    if(!mapOpen)return;
+    const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!wrap)return;
+    const c=cv2.getContext('2d'),w=wrap.clientWidth,h=wrap.clientHeight;
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    c.setTransform(dpr,0,0,dpr,0,0);
+    const d=ensure34();
+    for(const s of structuresNear34(mapCx,mapCy,Math.max(w,h)/mapScale)){
+      if(mapFog&&!d.found[s.key]&&!isExplored(s.cx,s.cy))continue;
+      const px=w/2+(s.cx-mapCx)*mapScale,py=h/2+(s.cy-mapCy)*mapScale;
+      if(px<-30||px>w+30||py<-30||py>h+30)continue;
+      c.font='16px sans-serif';c.textAlign='center';
+      c.fillText(s.def.icon,px,py);
+      if(mapScale>=1.15){c.fillStyle='#ffe9b8';c.font='700 11px sans-serif';
+        c.fillText(L(s.def.zh,s.def.en),px,py+16);}
+    }
+  }catch(e){}
+},'32/bigmap34');
+/* 氧气 HUD */
+Wilds.wrap('updateHud',function(next){
+  next();
+  try{
+    let el=document.getElementById('oxygen34');
+    const d=S.s34;
+    const show=d&&(d.diving||d.oxygen<29);
+    if(!show){if(el)el.style.display='none';return;}
+    if(!el){el=document.createElement('div');el.id='oxygen34';
+      el.style.cssText='position:absolute;left:50%;bottom:96px;transform:translateX(-50%);'+
+        'z-index:30;background:rgba(10,40,70,.72);color:#cfeeff;border-radius:999px;'+
+        'padding:4px 14px;font-size:13px;font-weight:700;pointer-events:none';
+      document.getElementById('app').appendChild(el);}
+    el.style.display='block';
+    el.textContent='🫧 '+Math.ceil(d.oxygen)+'s';
+  }catch(e){}
+},'32/hud34');
+/* 探针 */
+window.__wilds.structures34={defs:STRUCT34_DEFS,sets:STRUCT34_SETS,mobs:MOB34,
+  critters:CRITTER34,find:findStructure34,near:()=>nearStruct34,
+  materialize:materialize34,loot:loot34,tradeLevel:tradeLevel34,
+  dgFeature:DG_FEATURE34,profs:NPC34_PROFS,
+  /* 验收探针(只读定位/传送,截图仍为真实渲染) */
+  get S(){return S;},get slimes(){return slimes;},get npcs(){return npcs;},
+  get critterList(){return critters34;},get fish(){return fish34;},
+  biome:(x,y)=>getB(Math.floor(x),Math.floor(y)),
+  height:(x,y)=>getH(Math.floor(x),Math.floor(y)),
+  tp:(x,y)=>{S.px=x;S.py=y;S.pz=0;S.vz=0;prevGroundH=null;},
+  village:()=>{try{const L=layout();return L&&L.village?{x:L.village.cx,y:L.village.cy}:null;}catch(e){return null;}},
+  spawnMob:(kind,dx,dy)=>{const d=MOB34[kind]||{};const m={x:S.px+(dx||3),y:S.py+(dy||0),hx:S.px,hy:S.py,hp:d.hp||30,maxHp:d.hp||30,cd:0,ph:Math.random()*6,kind,aggro:false,weak:d.weak};slimes.push(m);return m;},
+  spawnCritter:(kind,dx,dy)=>{const c={kind,x:S.px+(dx||2),y:S.py+(dy||1),ph:Math.random()*6.28,
+    tx:S.px+(dx||2),ty:S.py+(dy||1),t:2,follow:false,cd:0,realm:planeAt()};
+    critters34.push(c);return c;},
+  openTrade:npc=>openTrade(npc),
+  setTime:t=>{S.time=t;},
+  clouds:()=>{try{return window.__wilds.clouds.state();}catch(e){return null;}}};
+/* 3.4 植被过渡:群系交界带内树木/岩石密度渐变,花草点缀增多 */
+const _objFor34=objFor;
+objFor=function(b,x,y){
+  const o=_objFor34(b,x,y);
+  if(!o||b<2||Math.abs(x)>150000||Math.abs(y)>150000)return o;
+  try{
+    let diff=0;
+    for(const[dx,dy]of[[2,0],[-2,0],[0,2],[0,-2]])
+      if(biomeAt(x+dx,y+dy)!==b)diff++;
+    if(diff>=2&&(o===1||o===2||o===10)&&hash(x,y,seed+34400)<diff*.16)return 4;
+  }catch(e){}
+  return o;
+};
+
+/* ================= 3.4 物品 id / 结构 id 注册表 =================
+   数字 id 冻结只增不改:物品按 INV_NAMES 注册序编号(新物品只能
+   在注册链末尾追加,不得插队/改名),结构按下表固定序编号。
+   字符串 id: wilds:<snake_case>。旧存档仍按名称键存物品,读入
+   时名称即 id 的 key 段,天然兼容;give/spawn 支持数字 id、
+   字符串 id、key、中文名模糊搜索。 */
+const snake33=s=>String(s).replace(/([a-z0-9])([A-Z])/g,'$1_$2')
+  .replace(/([A-Z]+)([A-Z][a-z])/g,'$1_$2').toLowerCase();
+const ITEM_REG33=[];const ITEM_BY33={};
+(function(){
+  const seen=new Set();
+  for(const [k,name] of INV_NAMES){
+    if(seen.has(k))continue;seen.add(k);
+    let cat='misc';try{cat=itemCat(k)||cat;}catch(e){}
+    const rare=/无尽|王冠|之心|核心|模板|海洋之心|回响|试炼钥匙/.test(name)?'legendary'
+      :/钻石|附魔书|法术书|图腾|魂晶|星辉|绿宝石/.test(name)?'rare'
+      :/金|钢|魔法|水晶|鹦鹉螺/.test(name)?'uncommon':'common';
+    const e={id:ITEM_REG33.length+1,key:k,sid:'wilds:'+snake33(k),
+      name,nameEn:(typeof I18N_DICT!=='undefined'&&I18N_DICT[name])||name,
+      cat,rare,stack:64,icon:(typeof ITEM_ICONS!=='undefined'&&ITEM_ICONS[k])||''};
+    ITEM_REG33.push(e);
+    ITEM_BY33[e.id]=e;ITEM_BY33[e.sid]=e;ITEM_BY33[k]=e;ITEM_BY33[name]=e;
+  }
+})();
+const STRUCT_REG33=[];const STRUCT_BY33={};
+(function(){
+  const extra=[
+    ['village','村庄','Village','main',null,512,64,1101,'village'],
+    ['ruin','遗迹','Ruins','main',null,256,40,1102,'ruin'],
+    ['landmark','地标','Landmark','main',null,640,80,1103,'landmark'],
+    ['bossArena','Boss 场地','Boss Arena','main',null,900,90,1104,'boss'],
+    ['dungeon','地下城','Dungeon','dungeon',null,0,0,1105,'dungeon'],
+    ['mineshaft','废弃矿井','Abandoned Mineshaft','dungeon',null,0,0,1106,'loot2'],
+    ['trailRuins','古迹废墟','Trail Ruins','dungeon',null,0,0,1107,'loot2'],
+    ['stronghold','要塞','Stronghold','dungeon',null,0,0,1108,'loot4'],
+    ['trialChamber','试炼密室','Trial Chamber','dungeon',null,0,0,1109,'loot4'],
+    ['ancientCity','远古城市','Ancient City','dungeon',null,0,0,1110,'loot5'],
+    ['heavenCourt','天界庭','Heavenly Court','heaven',null,0,0,1111,'heaven'],
+    ['netherPalace','冥界宫殿','Nether Palace','nether',null,0,0,1112,'nether']];
+  const push=(key,name,nameEn,realm,biomes,spacing,separation,salt,loot,bbox)=>{
+    const e={id:STRUCT_REG33.length+1,key,sid:'wilds:'+snake33(key),
+      name,nameEn,realm:realm||'main',biomes:biomes||[],
+      spacing:spacing||0,separation:separation||0,salt:salt||0,
+      lootTable:'wilds:loot/'+(loot||'loot1'),bbox:bbox||null};
+    STRUCT_REG33.push(e);
+    STRUCT_BY33[e.id]=e;STRUCT_BY33[e.sid]=e;STRUCT_BY33[key]=e;STRUCT_BY33[name]=e;
+  };
+  for(const x of extra)push(...x);
+  for(const id in STRUCT34_DEFS){
+    const d=STRUCT34_DEFS[id],set=STRUCT34_SETS[id]||{};
+    let bbox=null;try{const b=d.build();bbox={x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1};}catch(e){}
+    push(id,d.zh||d.name,d.en||d.nameEn,d.realm||'main',d.biomes||[],
+      d.spacing,set.separation,set.salt,'loot'+(d.tier||2),bbox);
+  }
+})();
+function resolveItem33(q){
+  if(q==null)return null;
+  if(ITEM_BY33[q])return ITEM_BY33[q];
+  const s=String(q).trim().toLowerCase();
+  return ITEM_REG33.find(e=>e.sid===s||e.key.toLowerCase()===s||
+    e.name.includes(q)||e.nameEn.toLowerCase().includes(s))||null;
+}
+function resolveStruct33(q){
+  if(q==null)return null;
+  if(STRUCT_BY33[q])return STRUCT_BY33[q];
+  const s=String(q).trim().toLowerCase();
+  return STRUCT_REG33.find(e=>e.sid===s||e.key.toLowerCase()===s||
+    e.name.includes(q)||e.nameEn.toLowerCase().includes(s))||null;
+}
+function giveById33(q,n){
+  const e=resolveItem33(q);if(!e)return null;
+  n=Math.max(1,Math.min(999,n||1));
+  S.inv[e.key]=(S.inv[e.key]||0)+n;
+  try{updateHud();save();}catch(err){}
+  try{toast((e.icon||'🎁')+' '+L(e.name,e.nameEn)+' ×'+n+
+    '  (#'+e.id+' '+e.sid+')');}catch(err){}
+  return e;
+}
+function spawnStructById33(q,dx,dy){
+  const e=resolveStruct33(q);if(!e)return null;
+  const def=STRUCT34_DEFS[e.key];
+  if(!def){try{toast(L('该结构为固定生成,无法手动放置:','Fixed structure, cannot place: ')+e.name);}catch(err){}return e;}
+  const cx=Math.floor(S.px)+(dx==null?9:dx),cy=Math.floor(S.py)+(dy==null?0:dy);
+  const b=def.build();
+  const s={def,cx,cy,bbox:{x0:cx+b.x0,y0:cy+b.y0,x1:cx+b.x1,y1:cy+b.y1},
+    key:def.id+'@manual'+cx+','+cy,build:b};
+  const ok=materialize34(s);
+  try{toast(ok?L('已生成 ','Spawned ')+L(e.name,e.nameEn)+' (#'+e.id+' '+e.sid+')'
+    :L('生成失败:位置有玩家建筑','Blocked by player build'));}catch(err){}
+  return ok?s:null;
+}
+function searchIds33(q){
+  const s=String(q||'').trim().toLowerCase();
+  const hit=e=>!s||e.sid.includes(s)||e.key.toLowerCase().includes(s)||
+    e.name.includes(q)||e.nameEn.toLowerCase().includes(s)||String(e.id)===s;
+  return{items:ITEM_REG33.filter(hit).slice(0,30),
+         structures:STRUCT_REG33.filter(hit).slice(0,30)};
+}
+/* 测试模式 id 生成面板:输入数字/字符串 id 或名称,模糊补全 */
+function openIdPanel33(){
+  let p=document.getElementById('idPanel33');
+  if(p){p.hidden=!p.hidden;return p;}
+  p=document.createElement('div');p.id='idPanel33';
+  p.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:999;'+
+    'background:rgba(18,24,20,.96);color:#e8f0e4;border:1px solid #c9a227;border-radius:14px;'+
+    'padding:14px;width:min(480px,92vw);font:14px sans-serif;box-shadow:0 12px 40px #000a';
+  p.innerHTML='<b>🧪 ID 生成 / ID Spawner</b> '+
+    '<span style="opacity:.7">物品 '+ITEM_REG33.length+' · 结构 '+STRUCT_REG33.length+'</span>'+
+    '<div style="display:flex;gap:6px;margin:10px 0">'+
+    '<input id="idQ33" list="idList33" placeholder="wilds:emerald / 12 / 绿宝石 / 沙漠神殿" '+
+    'style="flex:1;padding:8px;border-radius:8px;border:1px solid #567;background:#0e140f;color:#fff">'+
+    '<input id="idN33" type="number" value="1" min="1" max="999" style="width:64px;padding:8px;border-radius:8px;border:1px solid #567;background:#0e140f;color:#fff">'+
+    '</div><datalist id="idList33"></datalist>'+
+    '<div style="display:flex;gap:6px">'+
+    '<button id="idGive33" style="flex:1;padding:9px;border-radius:8px">🎁 生成物品</button>'+
+    '<button id="idSpawn33" style="flex:1;padding:9px;border-radius:8px">🏛️ 生成结构(身前)</button>'+
+    '<button id="idClose33" style="padding:9px;border-radius:8px">✕</button></div>'+
+    '<div id="idRes33" style="margin-top:10px;max-height:180px;overflow:auto;font-size:12.5px;line-height:1.7"></div>';
+  document.body.appendChild(p);
+  const q=p.querySelector('#idQ33'),res=p.querySelector('#idRes33'),
+        list=p.querySelector('#idList33');
+  const refresh=()=>{
+    const r=searchIds33(q.value);
+    list.innerHTML=r.items.concat(r.structures)
+      .map(e=>'<option value="'+e.sid+'">#'+e.id+' '+e.name+'</option>').join('');
+    res.innerHTML=r.items.map(e=>'🎁 #'+e.id+' '+e.sid+' · '+e.name+' / '+e.nameEn+
+        ' · '+e.cat+' · '+e.rare).join('<br>')+
+      (r.structures.length?'<br>'+r.structures.map(e=>'🏛️ #'+e.id+' '+e.sid+' · '+
+        e.name+' / '+e.nameEn+' · '+e.realm+' · spacing '+e.spacing).join('<br>'):'');
+  };
+  q.addEventListener('input',refresh);refresh();
+  p.querySelector('#idGive33').onclick=()=>{
+    const e=giveById33(q.value,+p.querySelector('#idN33').value||1);
+    if(!e)res.textContent='未找到物品 id';};
+  p.querySelector('#idSpawn33').onclick=()=>{
+    const s=spawnStructById33(q.value);
+    if(!s)res.textContent='未找到可生成结构 id';};
+  p.querySelector('#idClose33').onclick=()=>{p.hidden=true;};
+  return p;
+}
+if(typeof TEST_MODE!=='undefined'&&TEST_MODE){
+  const btn=document.createElement('button');btn.id='idBtn33';btn.textContent='🧪 ID';
+  btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:998;padding:8px 12px;'+
+    'border-radius:999px;border:1px solid #c9a227;background:rgba(18,24,20,.9);color:#ffe9a8';
+  btn.onclick=openIdPanel33;
+  (document.body||document.documentElement).appendChild(btn);
+}
+window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
+  item:resolveItem33,structure:resolveStruct33,give:giveById33,
+  spawnStructure:spawnStructById33,search:searchIds33,openPanel:openIdPanel33};
+
 /* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
    吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
    最合理落点(贴已有建筑对齐墙线/地板/同高层优先,距瞄准点近优先);
@@ -24883,10 +26310,10 @@ window.__wilds.stage2={
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.3 · 后 续 清 零','3.3 · FOLLOW-UPS DONE'];
+const BUILD_VER=['3.4 · 群 系 过 渡 与 全 结 构','3.4 · BIOME BLEND & STRUCTURES'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
