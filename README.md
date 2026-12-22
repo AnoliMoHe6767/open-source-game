@@ -4,7 +4,7 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**2.6 · 无限世界与日月**（2026-12-22）
+当前版本：**3.0 · 方块注册与方块树**（2026-12-22）
 
 ## 玩法概览
 
@@ -36,6 +36,13 @@
 
 底部菜单只有四个：放置、破坏、制作、背包。界面极简，不挡视野；游戏不给攻略，未获得的物品不剧透——探索的乐趣留给玩家。
 
+## 版本亮点（3.0）
+
+- 统一方块注册表：100 种方块数字/字符串 id（`wilds:` 前缀），双语名/硬度档/材质槽/自发光，存档与联机走 id，旧存档兼容。
+- 方块树：原木方块叠树干、树叶方块拼冠（半透明随风摆动），六树种形态区分；新增 9 种原木/树叶方块。
+- 自然方块与地形同一图层同 z 齐平；噪声区域构建（domain warp+峰谷值）绑定地理特性。
+- 学习 Elytra 博客地形/体素/物理/渲染/设计知识后重构数据层，完全保留既有全部内容。
+
 ## 版本亮点（2.6）
 
 - 去摩尔纹：地面与地图取消格子黑纹，画面干净平滑
@@ -60,7 +67,7 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **2.6 · Infinite World & Celestial** (2026-12-22)
+Current version: **3.0 · Block Registry & Block Trees** (2026-12-22)
 
 ## Overview
 
@@ -79,6 +86,12 @@ Current version: **2.6 · Infinite World & Celestial** (2026-12-22)
 ## Controls
 
 WASD move · Left-click attack/gather · Bottom-menu Place/Break modes then right-click · Space jump (hold to fly) · E inventory · C crafting · F interact · K mount · G boat. Touch controls with a floating joystick on mobile. The HUD stays minimal, there is no tutorial, and undiscovered items are never spoiled — exploration is yours.
+
+## What's new in 3.0
+
+- Unified block registry: 100 blocks with numeric + `wilds:` string ids, bilingual names, hardness tiers, material slots, emissive flags; saves/multiplayer use ids, legacy saves migrate.
+- Block-built trees: log blocks stacked as trunks, translucent swaying leaf blocks as canopies, six species; 9 new log/leaf blocks.
+- Natural blocks flush with terrain on the same z layer; noise-region placement (domain warp + peaks/valleys) tied to geography.
 
 ## What's new in 2.6
 

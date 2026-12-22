@@ -1918,6 +1918,7 @@ if(dgb===0)return true;
   if(st.t==='rfloor'||st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone'||st.t==='fire'||st.t==='torch'||st.t==='ladder'||st.t==='road'||st.t==='vfloor'||st.t==='crop'||st.t==='dgDown'||st.t==='dgUp'||st.t==='dgTrap'||st.t==='dgRail'||st.t==='dgLever'||st.t==='cave')return false;
  if(st.t==='dgGate')return!ensureDg().gates[st.floor];
   if(st.t==='block'&&st.kind==='carpetRed')return false;
+  if(st.t==='block'&&st.natural26&&(st.lv||1)<=1)return false; /* 3.0 同 z 齐平涂层:怪/NPC/寻路与玩家一致可踏 */
   if(st.t==='door')return !(st.open&&(who==='player'||who==='npc'||who==='pet'||who==='friendly'));
   if(ignoreWalls==='jump'&&(st.t==='block'||st.t==='fence'))return false;
   if(ignoreWalls==='block'&&st.t==='block')return false;
@@ -7155,7 +7156,18 @@ function drawBlock(sx,sy,st,HS){
      下沉一层绘制,顶面与旧地形齐平融合,不悬浮不下沉;
      玩家自建方块(natural26 无标记)仍在地形上起一层。 */
   const baseY=sy+TS*.72+(st.natural26?HS:0);
-  if(st.kind!=='carpetRed'){groundShadow(cx,baseY);
+  if(st.natural26&&(st.lv||1)<=1){
+    /* 3.0 硬性同高:自然方块只画与地形顶面完全重合的菱形顶面,
+       无侧面裙边、无接地阴影,与旧地形同一 z 同一图层融合 */
+    const iw=TS*.82,ih=TS*.41,ty=sy+TS*.72;
+    const def2=BLOCKS[st.kind];
+    poly([[cx,ty-ih],[cx+iw,ty],[cx,ty+ih],[cx-iw,ty]],def2.top);
+    ctx.strokeStyle='rgba(30,34,40,.10)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(cx,ty-ih);ctx.lineTo(cx+iw,ty);
+    ctx.lineTo(cx,ty+ih);ctx.lineTo(cx-iw,ty);ctx.closePath();ctx.stroke();
+    return;
+  }
+  if(st.kind!=='carpetRed'&&!st.natural26){groundShadow(cx,baseY);
     /* 接地阴影椭圆:方块不再像悬浮贴图(夜里由 26 号光照罩统一压暗) */
     ell(cx,baseY+TS*.17,TS*.6,TS*.2,'rgba(14,20,28,.22)');
     ell(cx,baseY+TS*.17,TS*.42,TS*.14,'rgba(14,20,28,.16)');}
@@ -8167,8 +8179,8 @@ function drawSprite(key,sx,sy,drawFn,big){
   if(!sp){
     if(spriteCache.size>240){let n=0;for(const k of spriteCache.keys()){spriteCache.delete(k);if(++n>=80)break;}}
     /* 2.7 方块树树冠高:big 精灵画布加高加宽,树冠不被裁平 */
-    const w=Math.ceil(TS*(big?2.9:1.7)),h=Math.ceil(TS*(big?3.6:2.0));
-    const ox=big?TS*.95:TS*.35,oy=big?TS*2.3:TS*.8;
+    const w=Math.ceil(TS*(big?3.6:1.7)),h=Math.ceil(TS*(big?4.4:2.0));
+    const ox=big?TS*1.3:TS*.35,oy=big?TS*2.9:TS*.8;
     const c=document.createElement('canvas');
     c.width=Math.ceil(w*DPR);c.height=Math.ceil(h*DPR);
     const mainCtx=ctx;
@@ -8708,7 +8720,7 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.k==='wall')drawWall(sx,sy);
       else if(e.k==='stoneWall')drawStoneWall(sx,sy);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
-      else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS));
+      else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26); /* 自然方块下沉绘制需 big 画布防裁底 */
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
       else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&playerUnderRoof()){
         ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
@@ -22530,6 +22542,21 @@ function naturalBlockAt(x,y){
   /* 簇内相关密度 + 邻居支撑:簇心成片、簇缘过渡,孤立单块近零;
      干草块近村庄田野更密 */
   let bar=natural26DensityBar(kind,cf);
+  /* 3.0 地理构建:新方块参与世界模型——高程/坡度/近水决定密度,
+     岩类露头在陡坡高处、湿地类在低洼近水、珊瑚只在浅水低处,
+     不是事后贴的装饰层 */
+  try{
+    const _h=getH(x,y);
+    const _slope=Math.max(Math.abs(getH(x+1,y)-_h),Math.abs(getH(x-1,y)-_h),
+      Math.abs(getH(x,y+1)-_h),Math.abs(getH(x,y-1)-_h));
+    if(NATURAL26_ROCKY.has(kind))bar+=(_slope>=1||_h>=3)?-.07:.10;
+    if(kind==='mud'||kind==='mossBlock'||kind==='mycelium'||kind==='mangroveRoots')
+      bar+=_h<=1?-.05:.06;
+    if(kind==='coralPink'||kind==='coralBlue')bar+=_h<=1?-.05:.12;
+    if(kind==='blueIce'||kind==='packedIce')bar+=_slope===0?-.04:.05;
+    if(kind==='terracotta'||kind==='terracottaWhite'||kind==='terracottaCyan')
+      bar+=_slope>=1?-.05:.02; /* 恶地地层在坡面出露 */
+  }catch(e){}
   if(NATURAL26_ROCKY.has(kind))bar-=Math.max(0,natural26PV(x,y))*.06;
   if(kind==='hayBlock'){
     try{const L=(typeof layout==='function')?layout():null;
@@ -22788,10 +22815,9 @@ try{
             const cx=sx+TS*.5,baseY=sy+TS*.72+HS,ty=baseY-HS;
             const pd=Math.hypot(st.x+.5-S.px,st.y+.5-S.py);
             const glowK=.45+.55*Math.min(1,pd/4.5); /* 玩家光晕内减弱 */
-            ctx.beginPath();
+            ctx.beginPath(); /* 3.0 同高:暗罩只罩顶面菱形,不罩侧面 */
             ctx.moveTo(cx,ty-IH);ctx.lineTo(cx+IW,ty);
-            ctx.lineTo(cx+IW,baseY);ctx.lineTo(cx,baseY+IH);
-            ctx.lineTo(cx-IW,baseY);ctx.lineTo(cx-IW,ty);
+            ctx.lineTo(cx,ty+IH);ctx.lineTo(cx-IW,ty);
             ctx.closePath();
             if(darkA>.02){ctx.fillStyle='rgba(4,6,18,'+(darkA*glowK).toFixed(3)+')';ctx.fill();}
             if(wxA>.02){ctx.fillStyle='rgba('+wxCol+','+wxA+')';ctx.fill();}
@@ -24338,9 +24364,12 @@ function block30GenRule(kind){
   if(/bloodSoul|soul|bone/.test(kind))return 'realm:nether';
   return 'crafted/placed';
 }
+/* 冻结 id 表(3.0 定版):id=下标+1,只增不改;新方块追加到表尾,禁止插入 */
+const BLOCK_ID_FROZEN30=["grassBlock", "dirt", "sand", "plank", "stoneBrick", "glass", "redBrick", "mossBrick", "logBlock", "stoneSlab", "sandstone", "snowBlock", "iceBlock", "obsidian", "clayBrick", "woolRed", "woolBlue", "carpetRed", "magmaBlock", "mushroomBlock", "cloudBlock", "starStone", "holyBrick", "soulStone", "boneRock", "lilyBlock", "quartzBlock", "quartzPillar", "quartzStairs", "quartzBrick", "bloodSoulBlock", "bloodSoulPillar", "bloodSoulBrick", "bloodSoulStairs", "redSandstone", "terracotta", "terracottaWhite", "terracottaCyan", "podzol", "mycelium", "soulSand", "soulSoil", "basalt", "blackstone", "tuff", "calcite", "dripstoneBlock", "mossBlock", "mud", "mangroveRoots", "cherryLog", "bambooBlock", "coralPink", "coralBlue", "blueIce", "packedIce", "honeyBlock", "slimeBlock", "boneBlock", "hayBlock", "amethystBlock", "copperOre", "deepslateCopperOre", "deepslateIronOre", "deepslateDiamondOre", "glowLichenBlock", "weepingVineBlock", "glowstone", "glowMoss", "spruceLog", "birchLog", "jungleLog", "oakLeaves", "spruceLeaves", "birchLeaves", "cherryLeaves", "mangroveLeaves", "jungleLeaves", "fire", "wall", "stoneWall", "tnt", "craftTable", "furnace", "bed", "blastFurnace", "enchantTable", "bookshelf", "torch", "chest", "door", "roofWood", "roofStone", "window", "lamp", "fence", "ladder", "infTable", "infFurnace", "infBlast"];
 function registerBlock30(kind,def){
   if(BLOCK_REGISTRY.byKind[kind])return BLOCK_REGISTRY.byKind[kind];
-  const id=BLOCK_REGISTRY.list.length+1; /* 0=air 保留,只增不改 */
+  const _fi=BLOCK_ID_FROZEN30.indexOf(kind);
+  const id=_fi>=0?_fi+1:Math.max(BLOCK_ID_FROZEN30.length,...BLOCK_REGISTRY.list.map(e=>e.id))+1; /* 0=air 保留 */
   const sid='wilds:'+block30Snake(kind);
   const en=(typeof I18N_DICT!=='undefined'&&def&&I18N_DICT[def.name])||kind;
   const entry={id,sid,kind,name:def?def.name:kind,nameEn:en,
@@ -24388,7 +24417,7 @@ try{Wilds.on('update',dt=>{
   for(const k in S.st){const st=S.st[k];
     if(!st||st.t!=='block')continue;
     if(!st.kind&&st.bid)st.kind=blockKindOfId(st.bid);
-    else if(st.kind&&st.bid!==blockIdOf(st.kind))st.bid=blockIdOf(st.kind);
+    else if(st.kind&&blockIdOf(st.kind)>0&&st.bid!==blockIdOf(st.kind))st.bid=blockIdOf(st.kind); /* 未知 kind 保留原 bid 不抹除 */
   }
 },30);}catch(e){}
 /* 放置即盖 bid(存档/联机同步走 id) */
@@ -24569,10 +24598,10 @@ window.__wilds.renderGraph=()=>RENDER_PASSES30.map(p=>({...p}));
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.7 · 方 块 注 册 与 方 块 树','2.7 · BLOCK REGISTRY & BLOCK TREES'];
+const BUILD_VER=['3.0 · 方 块 注 册 与 方 块 树','3.0 · BLOCK REGISTRY & BLOCK TREES'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.7'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.7'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.0'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.0'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
