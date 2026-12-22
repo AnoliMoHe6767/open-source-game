@@ -1,9 +1,89 @@
-# 开源游戏：《无尽荒野》
+# 《无尽荒野》Endless Wilds
 
-一个在浏览器里玩的开放世界生存小游戏。地图由随机种子程序生成，可以无限向外探索，有海洋、沙滩、草原、森林、沙漠、山地和雪山。白天采集木材、石头、浆果，猎鹿；夜晚点营火抵挡史莱姆。
+一款在浏览器里直接游玩的开放世界生存游戏：等轴 3D 视角、无限大陆与海洋、昼夜天气、四季般的群系、建造与制作、职业与法术、四大 Boss、天界与冥界、五层地下城，还能与朋友联机。无需安装，打开网页即可开始探索。
 
-俯视角像素风，支持键盘和手机触屏，自动保存进度。
+**▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-## 在线游玩
+当前版本：**2.6 · 无限世界与日月**（2026-12-22）
 
-启用 GitHub Pages 后，打开仓库的 Pages 地址即可游玩。游戏入口是 `index.html`。
+## 玩法概览
+
+- **无限世界**：种子决定一切的世界生成——多块大陆与海洋交错、岛弧群岛、海峡与半岛、河流从高山流向大海、湖泊与瀑布；沙滩只在海岸、雪山在高纬高海拔、沼泽在低洼近水，地形按真实地理逻辑生成，并可无限向外探索。每局出生点与地形都不同。
+- **生存**：采集木材、石头、矿石与浆果，猎鹿、钓鱼、种田；夜晚点起营火抵挡怪物。天气（晴/雨/雷雨/雪/沙尘/雾）真实影响战斗与移动，昼夜有太阳与月亮的光影变化。
+- **建造**：智能吸附放置/破坏、拖动连续作业、撤销；房屋、门窗、屋顶、栅栏、箱子、营火与灯，村庄与遗迹散布世界。数十种方块（含红砂岩、陶瓦、玄武岩、紫水晶等自然方块）可在对应群系自然生成并采集。
+- **制作与装备**：六级工具与铠甲、弓箭长矛枪械法杖等武器、附魔、药水、图腾；制作台→熔炉→高炉的完整阶梯，未解锁配方不剧透。
+- **职业**：战士 / 射手 / 法师开局三选一，各有技能与专属武器线；法师可学习数十种法术。还有隐藏的进阶之路，留待探索。
+- **Boss**：四大 Boss 各守一方地形（熔火虫母、泰坦蛮王、极寒巫妖、厄兆法皇），接讨伐任务后挑战；地下城深处与世界尽头还有更强的存在。
+- **天界与冥界**：两个独立位面——天界永远白天，太阳悬于炽天使神殿之上，琼浆池回复加速；冥界永远夜晚，月亮照着忘川桥，冥血有毒。两界各有建筑群、守卫与 Boss 阶梯。
+- **地下城**：五层独立地下城，矿洞、暗河、熔岩、遗迹、竞技场分区，岩浆河与机关（压力板、箭塔、落石、毒雾、移动墙、拉杆门）遍布，最深处是深渊之主的专属场地。
+- **伙伴与坐骑**：驯服宠物、骑马、乘船（木船与钢铁船）；怪物、Boss、NPC 都有寻路 AI。
+- **联机**：WebRTC 手动配对，邀请码/回应码即可与朋友同世界游玩。
+- **双语**：全游戏中英双语，可在设置中切换。
+
+## 操作
+
+| 操作 | 键盘 | 手机 |
+|---|---|---|
+| 移动 | WASD | 浮动摇杆 |
+| 攻击 / 采集 | 左键 | 点按 |
+| 放置 / 破坏 | 先点底部「放置」「破坏」进入模式，再右键 | 点底部按钮后点按 |
+| 格挡 | 战斗中右键 | 弧形按钮 |
+| 跳跃 / 飞行 | 空格（长按起飞，空中按空格降落） | 跳跃键 |
+| 背包 / 制作 | E / C | 底部菜单 |
+| 大地图 | M 或点小地图 | 点小地图 |
+| 互动 | F | 点按 |
+| 上下马 / 船 | K / G | 弧形按钮 |
+
+底部菜单只有四个：放置、破坏、制作、背包。界面极简，不挡视野；游戏不给攻略，未获得的物品不剧透——探索的乐趣留给玩家。
+
+## 版本亮点（2.6）
+
+- 去摩尔纹：地面与地图取消格子黑纹，画面干净平滑
+- 无限世界：大陆海洋交错分布，可无限探索；出生点随机地形，安全区不再只是草原
+- 噪声多取样（fBm / ridged / domain warp / Voronoi）组合，地形更陡峭复杂、过渡更平滑
+- 自然装饰细节遍布各群系：野花野草、枯枝落叶、贝壳、冰晶、蘑菇……
+- 主世界太阳月亮提供昼夜光影；天界太阳（靠近灼烧）与冥界月亮（靠近中毒）
+- 炽天使改在炽天使神殿刷新（击杀两位护法之后）
+- 地下城岩浆与更多机关；深渊之主与神之内魇专属场地与生态
+- 独特地点可交互：地标不再只是看，可采集、开启、献祭、机关与增益
+- 补齐大量自然方块并在对应群系/地下城自然生成
+
+## 本地运行
+
+直接用浏览器打开 `index.html` 即可（自包含单文件）。源码在开发仓库的分类文件包中构建打包。
+
+---
+
+# Endless Wilds
+
+An open-world survival game that runs entirely in your browser: isometric 3D, infinite continents and oceans, day/night and weather, dozens of biomes, building and crafting, classes and spells, four great bosses, Heaven and the Nether, a five-floor dungeon, and co-op multiplayer. No install — just open the page.
+
+**▶ Play online: https://anolimohe6767.github.io/open-source-game/**
+
+Current version: **2.6 · Infinite World & Celestial** (2026-12-22)
+
+## Overview
+
+- **Infinite world** — seed-driven generation: interlaced continents and oceans, island arcs, straits, rivers flowing from mountains to the sea, lakes and waterfalls. Beaches only on coasts, snow on high latitudes and peaks, swamps in low wet lands — terrain follows real geography, and you can explore forever. Every run spawns somewhere different.
+- **Survival** — gather wood, stone, ore and berries; hunt, fish and farm; light campfires against the night. Weather (sun, rain, storms, snow, sand, fog) affects combat and movement; sun and moon drive the day/night lighting.
+- **Building** — smart-snap placing/breaking with drag-building and undo; houses, doors, roofs, fences, chests and lamps; villages and ruins scattered across the world. Dozens of blocks (red sandstone, terracotta, basalt, amethyst and more) generate naturally in their biomes.
+- **Crafting & gear** — six tiers of tools and armor, bows, spears, guns and staves, enchanting, potions and totems; a full crafting ladder from workbench to blast furnace. Locked recipes stay unspoiled.
+- **Classes** — Warrior / Archer / Mage, each with skills and a signature weapon line; mages learn dozens of spells. A hidden path awaits discovery.
+- **Bosses** — four great bosses guard their terrains (Molten Broodmother, Titan Barbarian King, Eternal Frost Lich, Plague Sovereign). Stronger beings wait in the dungeon depths and at the world's edge.
+- **Heaven & the Nether** — two separate planes. Heaven is eternal day, its sun above the Seraph Temple, with nectar pools that heal and hasten. The Nether is eternal night, its moon over the Bridge of Forgetfulness, with toxic blood pools. Each realm has its own architecture, guards and boss ladder.
+- **Dungeon** — five floors of mines, dark rivers, lava, ruins and an arena, full of lava flows and traps (pressure plates, arrow towers, falling rocks, poison fog, moving walls, lever gates), ending at the Abyss Lord's own arena.
+- **Companions & mounts** — tame pets, ride horses, sail wooden and steel boats. Monsters, bosses and NPCs all pathfind.
+- **Multiplayer** — WebRTC manual pairing via invite/response codes.
+- **Bilingual** — full Chinese/English, switchable in settings.
+
+## Controls
+
+WASD move · Left-click attack/gather · Bottom-menu Place/Break modes then right-click · Space jump (hold to fly) · E inventory · C crafting · F interact · K mount · G boat. Touch controls with a floating joystick on mobile. The HUD stays minimal, there is no tutorial, and undiscovered items are never spoiled — exploration is yours.
+
+## What's new in 2.6
+
+No more moiré grid lines; an infinite interlaced-continent world with random spawn terrain; multi-sampling noise (fBm / ridged / domain warp / Voronoi) for steeper terrain with smooth transitions; natural decoration in every biome; sun/moon lighting in the overworld, a burning sun in Heaven and a poisonous moon in the Nether; the Seraph now spawns at the Seraph Temple after both guardians fall; dungeon lava and traps; bespoke arenas and ecologies for the Abyss Lord and the Nightmare; interactive landmarks; and a full set of natural blocks generating in their biomes.
+
+## Run locally
+
+Open `index.html` in any modern browser — it is a single self-contained file.
