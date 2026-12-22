@@ -350,8 +350,8 @@ background:rgba(8,16,12,.62);border:1px solid rgba(255,255,255,.18)}
 @media (pointer:coarse){
 #app:not(.land) #bottomBar{bottom:calc(8px + var(--safe-bottom));gap:6px}
 #app:not(.land) #bottomBar button{padding:9px 13px;font-size:13px}
-#app:not(.land) #skillBar{left:8px;bottom:calc(66px + var(--safe-bottom));gap:4px}
-#app:not(.land) #skillBar button{width:44px;height:44px;font-size:15px;border-radius:11px;opacity:.92}
+#app:not(.land) #skillBar{left:8px;bottom:calc(66px + var(--safe-bottom));gap:3px;max-width:calc(100vw - 176px)}
+#app:not(.land) #skillBar button{width:40px;height:44px;font-size:15px;border-radius:11px;opacity:.92}
 #app:not(.land) #skillBar button.grp{width:36px}
 #app:not(.land) #quickBar{left:8px;right:auto;bottom:calc(112px + var(--safe-bottom));gap:6px;max-width:calc(100vw - 208px)}
 #app:not(.land) #qbCur{width:50px;height:50px;font-size:25px;border-radius:14px}
@@ -9430,15 +9430,15 @@ function frame(now){
   /* tile memo persists 4 frames (mutations flush it via save/rebuildFires);
      size-capped so walking far cannot grow it without bound */
   if(PERF.frame%4===0||FC.b.size>7000)fcClear();
-  if(running&&rawDt>0&&rawDt<.25){
-    PERF.ema=PERF.ema*.95+rawDt*1000*.05;
+  if(running&&rawDt>0&&rawDt<2){ /* 3.5 极慢帧也参与降档,画质自救不失效 */
+    PERF.ema=PERF.ema*.95+Math.min(rawDt*1000,250)*.05;
     /* 画质档位迟滞:旧版慢 90 帧(~1.5s)就降档(resize 改 DPR 上限,
        2 档还关 GPU 层)=移动中画质突然变糊/尺寸感跳变。现降档须
        持续 ~4s(ema>38 严重卡顿 ~2s),升档持续 ~10s,且档位
        切换后冷却 ~6s 内不再切换,避免来回横跳。 */
     PERF._cool=Math.max(0,(PERF._cool||0)-1);
     if(PERF.ema>30&&PERF.level<2){
-      if(++PERF.slow>(PERF.ema>38?120:240)&&PERF._cool<=0){
+      PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>(PERF.ema>38?120:240)&&PERF._cool<=0){
         PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=360;resize();}
     }else{PERF.slow=Math.max(0,PERF.slow-2);
       if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&PERF.ema<13.5){
@@ -10012,7 +10012,7 @@ newBtn.addEventListener('click',()=>{
   newWorld();S.freshWorld=true;resetArm();start();
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{const _mp=$('mpOverlay');if(_mp&&!_mp.hidden){if(e.code==='Escape')_mp.hidden=true;return;}if(running&&e.code==='Escape'){if(mapOpen)closeBigMap();else if(openTradeNpc){openTradeNpc=null;closeChestPanel();}else if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
+window.addEventListener('keydown',e=>{const _mp=$('mpOverlay');if(_mp&&!_mp.hidden){if(e.code==='Escape')_mp.hidden=true;return;}if(running&&e.code==='Escape'){const _idp=document.getElementById('idPanel33');if(_idp&&!_idp.hidden){_idp.hidden=true;e.stopImmediatePropagation();return;}if(mapOpen)closeBigMap();else if(openTradeNpc){openTradeNpc=null;closeChestPanel();}else if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
@@ -18049,10 +18049,12 @@ function drawWorldFx(t){
         ctx.moveTo(cx,cy-IH*.72);ctx.lineTo(cx+IW*.72,cy);ctx.lineTo(cx,cy+IH*.72);ctx.lineTo(cx-IW*.72,cy);
         ctx.closePath();ctx.stroke();
         if(hh<.3)circ(cx,cy,1.8,b===28?'rgba(232,185,60,.7)':'rgba(255,120,150,.6)');
-      }else if(b===17){ /* 金纹圣道中心线 */
-        ctx.strokeStyle='rgba(212,160,40,.75)';ctx.lineWidth=2.4;
-        ctx.beginPath();ctx.moveTo(cx,cy-IH*.9);ctx.lineTo(cx,cy+IH*.9);ctx.stroke();
-        if(hh<.4)circ(cx,cy,2.2,'rgba(255,240,180,.9)');
+      }else if(b===17){ /* 金纹圣道:稀疏菱形嵌饰,不再满地细金竖线 */
+        if(hh<.34){ctx.strokeStyle='rgba(212,160,40,.38)';ctx.lineWidth=1.3;
+          ctx.beginPath();ctx.moveTo(cx,cy-IH*.34);ctx.lineTo(cx+IW*.34,cy);
+          ctx.lineTo(cx,cy+IH*.34);ctx.lineTo(cx-IW*.34,cy);
+          ctx.closePath();ctx.stroke();
+          circ(cx,cy,1.6,'rgba(255,240,180,.55)');}
       }else if(b===20||b===26){ /* 花甸/花海花瓣点 */
         const cols=b===20?['#ffb7d5','#ffffff','#ffe9a8']:['#ff4d6d','#ff7a90','#e63950'];
         for(let i=0;i<3;i++){
@@ -19265,8 +19267,8 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
     else if(karstLm||(erosion<.34&&e>.3&&e<.8&&P>.32&&P<.72))b=GEO_B_KARST;
     else if(P<.13&&T>16&&e<.3&&slope<.08)b=GEO_B_SALT;   /* 内陆盐滩 */
     else if(P<.20&&T>14)b=(hash(x,y,seed+11601)<.10&&geoNearWater(x,y,8,.02))?10:7; /* 绿洲须近水,内陆无绿洲海滩感 */
-    else if(P<.32&&T>15&&e>.16&&fbm(x/46+300,y/46-200,seed+11602)>.52)b=GEO_B_DANXIA; /* 丹霞 */
-    else if(P<.30&&T>16&&e>.18)b=GEO_B_CANYON;           /* 干旱峡谷岩 */
+    else if(P<.32&&T>15&&e>.16&&e<.82&&fbm(x/46+300,y/46-200,seed+11602)>.52)b=GEO_B_DANXIA; /* 丹霞 */
+    else if(P<.30&&T>16&&e>.18&&e<.88)b=GEO_B_CANYON;           /* 干旱峡谷岩 */
     else if(e<.11&&P>.58&&slope<.14&&T>0)b=9;            /* 沼泽:低洼平坦近水,高山/陡坡不出 */
     else if(T>20&&P>.60&&e<.78)b=GEO_B_RAIN;             /* 雨林:低纬湿润低海拔 */
     else if(T>17&&P>.30&&P<=.52)b=GEO_B_SAVANNA;         /* 稀树草原 */
@@ -23778,13 +23780,13 @@ function cld28DisplayCol(tg){
   if(tg.plane==='main'){
     let dark=0,phase=.5;
     try{const di=dayInfo();dark=di.dark||0;phase=di.phase;}catch(e){}
-    const nk=dark*.8,night=[36,44,64];
+    const nk=dark*.52,night=[52,62,88];
     c=c.map((v,i)=>cld28Lerp(v,night[i],nk));
     const warm=cld28Clamp(
       Math.exp(-Math.pow((phase-.25)/.045,2))+
       Math.exp(-Math.pow((phase-.75)/.045,2)),0,1)*(1-dark*.6);
     if(warm>.01){const wc=[255,178,128];
-      c=c.map((v,i)=>cld28Lerp(v,wc[i],warm*.16));}
+      c=c.map((v,i)=>cld28Lerp(v,wc[i],warm*.30));}
     if(tg.bolt>0){const fk=cld28Clamp(tg.bolt*2.2,0,1)*.55;
       const fc=[205,218,255];c=c.map((v,i)=>cld28Lerp(v,fc[i],fk));}
   }
@@ -23933,7 +23935,7 @@ function cld28Draw(t){
     /* 云心压住玩家(屏幕中心)时淡一档,不挡操作 */
     const pd=Math.hypot(cx-W/2,cy-H/2);
     const fade=.5+.5*cld28Clamp(pd/Math.max(1,c.rx),0,1); /* 3.4 压住玩家也保留一半可见 */
-    const a=cld28Clamp(cld28Alpha*c.pres*c.aMul*fade,0,.62);
+    const a=cld28Clamp(Math.max(cld28Alpha,.30)*c.pres*c.aMul*fade,0,.66);
     if(a<=.015)continue;
     if(spr){
       ctx.globalAlpha=a*.75;
@@ -23950,18 +23952,20 @@ function cld28Draw(t){
         s:c.r*(.23+h3*.15),lift:h2*.55});
     }
     blocks.sort((p,q)=>(p.dx+p.dy)-(q.dx+q.dy));
-    ctx.globalAlpha=a*.85; /* 3.4 云本体清晰可见但柔边 */
-    /* 3.0.1 无描边:旧版粗描边同色填充像带框玻璃片浮在草地 */
+    /* 3.5 柔边云团:每团多层径向渐变椭圆叠加,无硬边菱形/瓷砖感;
+       底部一层略暗蓝灰给雪地/黎明留轮廓,任何时段天气可见 */
+    const puffSpr=cld28Sprite(col),shadeSpr=cld28Sprite(
+      col.map(v=>Math.round(v*.72+28)));
     for(const b of blocks){
       const bx=cx+(b.dx-b.dy)*IW;
       const by=cy+(b.dx+b.dy)*IH-b.lift*HS;
-      const hw=b.s*IW,hh=b.s*IH,th=TS*.09;   /* 3.0.1 块更小更薄,不像玻璃板 */
-      /* 3.1 只画顶面柔片,无侧面厚度,不像玻璃板浮在地面 */
-      ctx.fillStyle=topC;
-      ctx.beginPath();
-      ctx.moveTo(bx,by-hh);ctx.lineTo(bx+hw,by);
-      ctx.lineTo(bx,by+hh);ctx.lineTo(bx-hw,by);
-      ctx.closePath();ctx.fill();
+      const hw=b.s*IW*1.55,hh=b.s*IH*1.9;
+      ctx.globalAlpha=a*.55;
+      ctx.drawImage(shadeSpr,bx-hw,by-hh*.72+HS*.22,hw*2,hh*1.45);
+      ctx.globalAlpha=a*.8;
+      ctx.drawImage(puffSpr,bx-hw,by-hh,hw*2,hh*2);
+      ctx.globalAlpha=a*.55;
+      ctx.drawImage(puffSpr,bx-hw*.55,by-hh*1.18,hw*1.1,hh*1.1);
     }
   }
   ctx.globalAlpha=1;
@@ -26514,8 +26518,8 @@ let debugStruct35=false;
 const MARGIN35=2,SHIFT35=[[0,0],[7,0],[-7,0],[0,7],[0,-7],[11,11],[-11,-11],[13,-7],[-13,7]];
 const WATER35={monument:-2,oceanRuins:-1,shipwreck:-1};
 const RULE35={ /* 严格选址:群系命中率/水陆/高差 */
-  witchHut:{hit:.8,land:1},outpost:{hit:.8,land:1},igloo:{hit:.85,land:1},
-  monument:{hit:1,water:'deep'},desertTemple:{hit:.85,land:1},
+  witchHut:{hit:.86,land:1},outpost:{hit:.8,land:1},igloo:{hit:.93,land:1},
+  monument:{hit:1,water:'deep'},desertTemple:{hit:.9,land:1},
   jungleTemple:{hit:.75,land:1},mansion:{hit:.8,land:1},camp:{hit:.8,land:1},
   buriedTreasure:{hit:.7,beach:1},oceanRuins:{hit:1,water:'any'},
   shipwreck:{hit:.7,water:'shore'},ruinedPortal:{hit:.6,land:1}};
@@ -27176,11 +27180,13 @@ function openIdPanel33(){
     const s=spawnStructById33(q.value);
     if(!s)res.textContent='未找到可生成结构 id';};
   p.querySelector('#idClose33').onclick=()=>{p.hidden=true;};
+  p.addEventListener('keydown',e=>{if(e.code==='Escape'){
+    p.hidden=true;e.stopPropagation();e.preventDefault();}});
   return p;
 }
 if(typeof TEST_MODE!=='undefined'&&TEST_MODE){
   const btn=document.createElement('button');btn.id='idBtn33';btn.textContent='🧪 ID';
-  btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:998;padding:8px 12px;'+
+  btn.style.cssText='position:fixed;right:10px;bottom:238px;z-index:998;padding:8px 12px;'+
     'border-radius:999px;border:1px solid #c9a227;background:rgba(18,24,20,.9);color:#ffe9a8';
   btn.onclick=openIdPanel33;
   (document.body||document.documentElement).appendChild(btn);
