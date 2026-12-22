@@ -8674,7 +8674,14 @@ function frame(now){
     window.__frameErr=0; /* a good frame clears the error streak */
   }catch(e){/* one bad frame must never freeze the game */
     window.__frameErr=(window.__frameErr||0)+1;window.__lastErr=String(e&&e.stack||e);
-    /* render errors recover silently: never move the player, never toast */
+    /* 渲染连环抛错时 GPU 不透明层会盖住画面(黑屏/定格且看似全锁死):
+       连错>=5 帧自动停用 GPU 层并关加载遮罩,2D 画面与输入立即恢复 */
+    if(window.__frameErr===5){
+      window.__gpuFxKill=true;
+      try{const g=document.getElementById('gpuFx');if(g)g.style.display='none';}catch(_){}
+      try{const l=document.getElementById('loadOverlay');if(l)l.style.display='none';}catch(_){}
+      try{toast('画面已自动恢复,可继续游玩');}catch(_){}
+    }
     if(window.__frameErr>90)window.__frameErr=0;
   }
   if(!isFinite(S.px)||!isFinite(S.py)){S.px=S.sx||0;S.py=S.sy||0;S.pz=0;}
@@ -12192,6 +12199,9 @@ const _renderMyth=render;
 render=function(t){
   _renderMyth(t);
   if(!running)return;
+  /* overlay FX must never black the screen: an exception here used to
+     skip the GPU composite, leaving an opaque black frame in realms */
+  try{
   const IW=TS*.82,IH=TS*.41,HS=TS*.42;
   const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
   const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
@@ -12225,7 +12235,7 @@ render=function(t){
     ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=4;
     ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.62,TS*1.05,0,0,6.283);ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.44,TS*.82,t*.8,t*.8+4.2);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(cx,cy-TS*1.05,TS*.44,TS*.82,0,t*.8,t*.8+4.2);ctx.stroke();
     for(let i=0;i<6;i++){const a=t*2.2+i*1.047;
       ctx.fillStyle='rgba('+col+',.9)';
       ctx.beginPath();ctx.arc(cx+Math.cos(a)*TS*.62,cy-TS*1.05+Math.sin(a)*TS*1.05,3,0,6.283);ctx.fill();}
@@ -12285,7 +12295,7 @@ render=function(t){
     ctx.strokeStyle='rgba('+A.c+',.85)';ctx.lineWidth=3.5;
     ctx.beginPath();ctx.ellipse(cx,cy,15*IW*1.414,15*IH*1.414,0,0,6.283);ctx.stroke();
     ctx.strokeStyle='rgba('+A.c+',.35)';ctx.lineWidth=9;
-    ctx.beginPath();ctx.ellipse(cx,cy,15*IW*1.414,15*IH*1.414,t*.15,t*.15+5.4);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(cx,cy,15*IW*1.414,15*IH*1.414,0,t*.15,t*.15+5.4);ctx.stroke();
     for(let i=0;i<8;i++){const a=i/8*6.283+t*.05;
       const px=ix(boss.hx+Math.cos(a)*15,boss.hy+Math.sin(a)*15);
       const py=iy(boss.hx+Math.cos(a)*15,boss.hy+Math.sin(a)*15,getH(Math.floor(boss.hx+Math.cos(a)*15),Math.floor(boss.hy+Math.sin(a)*15)));
@@ -12307,6 +12317,7 @@ render=function(t){
     ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
     /* 阳光改世界坐标光束,无屏幕光晕 */}
   ctx.restore();
+  }catch(e){window.__mythRenderErr=String(e&&e.stack||e);try{ctx.restore();}catch(_){}}
 };
 function nearPortal(){
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
@@ -15208,7 +15219,7 @@ function ensureLoadEl(){
   st.textContent='@keyframes wildsSpin{to{transform:rotate(360deg)}}'
     +'@keyframes wildsPulse{0%,100%{opacity:.55}50%{opacity:1}}'
     +'#loadOverlay{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;'
-    +'align-items:center;justify-content:center;gap:16px;pointer-events:auto;'
+    +'align-items:center;justify-content:center;gap:16px;pointer-events:none;'
     +'background:radial-gradient(ellipse at 50% 38%,#2a2148 0%,#14102a 55%,#0a0818 100%);'
     +'color:#f3e9cf;font-family:serif;transition:opacity .35s}'
     +'#loadOverlay .ring{width:74px;height:74px;border-radius:50%;'
@@ -15265,11 +15276,18 @@ function hideLoad(timeout){
       heldMs:Math.round(performance.now()-loadShownAt)};
   }catch(e){if(loadEl)loadEl.style.display='none';}
 }
-document.addEventListener('keydown',e=>{
-  if(loadEl&&loadEl.style.display!=='none'&&loadEl.style.opacity!=='0'){
-    e.stopPropagation();e.preventDefault();
-  }
-},true);
+/* 加载遮罩只做视觉提示,永不拦截键盘/点击:旧版 keydown 捕获拦截+
+   pointer-events:auto,一旦淡出失败整个游戏输入锁死(真机反馈) */
+/* 自愈看门狗:遮罩异常残留>4s 强制关闭并恢复操作 */
+setInterval(()=>{
+  try{
+    if(loadEl&&loadEl.style.display!=='none'&&performance.now()-loadShownAt>4000){
+      hideLoad(true);
+      if(typeof running!=='undefined'&&!running&&$('titleScreen')&&$('titleScreen').hidden
+        &&$('cutscene')&&$('cutscene').hidden)running=true;
+    }
+  }catch(e){}
+},1000);
 const _startLoad=start;
 start=function(){showLoad(L('正在进入荒野…','Entering the Wilds…'));return _startLoad();};
 const _realmTeleportLoad=realmTeleport;
@@ -15277,13 +15295,31 @@ realmTeleport=function(kind){
   showLoad(kind==='heaven'?L('正在前往天界…','Ascending to Heaven…')
     :kind==='nether'?L('正在前往冥界…','Descending to the Nether…')
     :L('正在回到荒野…','Returning to the Wilds…'));
-  try{return _realmTeleportLoad(kind);}
-  catch(e){hideLoad(true);throw e;}
+  try{
+    const ok=_realmTeleportLoad(kind);
+    if(ok===false){ /* 守卫拦截(死亡等):立即关遮罩恢复操作,不装死 */
+      hideLoad(true);
+      try{toast(L('传送未生效,已恢复操作,可重试','Teleport did not take effect; controls restored, retry'));}catch(e){}
+    }
+    return ok;
+  }catch(e){
+    /* 传送任何一步失败都自愈:关遮罩、恢复 running、提示重试,
+       绝不允许点一次全游戏锁死 */
+    window.__teleportErr=String(e&&e.stack||e);
+    hideLoad(true);
+    try{running=true;last=performance.now();}catch(_){}
+    try{toast(L('传送失败,已恢复操作,请重试','Teleport failed; controls restored, please retry'));}catch(_){}
+    return false;
+  }
 };
 const _dgEnterLoad=dgEnter;
-dgEnter=function(f,x,y){showLoad(L('正在深入地下…','Descending underground…'));return _dgEnterLoad(f,x,y);};
+dgEnter=function(f,x,y){showLoad(L('正在深入地下…','Descending underground…'));
+  try{return _dgEnterLoad(f,x,y);}catch(e){hideLoad(true);try{running=true;}catch(_){}
+    try{toast(L('传送失败,已恢复操作,请重试','Teleport failed; controls restored, please retry'));}catch(_){}return false;}};
 const _dgExitLoad=dgExit;
-dgExit=function(){showLoad(L('正在回到地面…','Returning to the surface…'));return _dgExitLoad();};
+dgExit=function(){showLoad(L('正在回到地面…','Returning to the surface…'));
+  try{return _dgExitLoad();}catch(e){hideLoad(true);try{running=true;}catch(_){}
+    try{toast(L('传送失败,已恢复操作,请重试','Teleport failed; controls restored, please retry'));}catch(_){}return false;}};
 const _respawnLoad=respawn;
 respawn=function(a,b){const r=_respawnLoad(a,b);showLoad(L('正在重生…','Reborn…'));return r;};
 window.__wilds.loadFx={showLoad,hideLoad,godReady,palaceFx};
@@ -17280,7 +17316,7 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
    梯度溯源入海入湖(支流溪流/瀑布/三角洲/泉眼)、纬度+海拔+距海+
    洋流+雨影气候场决定生物群系与天气概率。旧存档建筑/地形修改保留,
    玩家位置安全迁移。特效仍为世界坐标。 */
-const GEO_VER=['2.1.3 · 画 面 与 操 作 修 复','2.1.3 · VISUAL & CONTROLS FIX'];
+const GEO_VER=['2.1.4 · 两 界 传 送 修 复','2.1.4 · REALM TELEPORT FIX'];
 try{const tv=$('titleVer');if(tv)tv.textContent=GEO_VER[LANG==='en'?1:0];}catch(e){}
 const GEO_BIOMES=[
  [52,140,74,'🌴雨林'],[168,180,168,'🍂苔原'],[176,128,88,'🏜️峡谷岩'],
@@ -18637,7 +18673,7 @@ const GPUFX={ok:false,scale:.95,frames:0,enabled:true,
 })();
 function drawGpuFx(t){
   /* 不绘制时必须隐藏画布:不透明黑层盖屏=黑屏(极速档/上下文丢失/未开局) */
-  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=2){
+  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=2||window.__gpuFxKill){
     if(GPUFX.cv&&GPUFX.cv.style.display!=='none')GPUFX.cv.style.display='none';
     return;
   }
@@ -18833,7 +18869,7 @@ window.__wilds.materials={atlas:MAT_ATLAS,types:MAT_TYPES,forColor:matForColor,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.1.3 · 画 面 与 操 作 修 复','2.1.3 · VISUAL & CONTROLS FIX'];
+const BUILD_VER=['2.1.4 · 两 界 传 送 修 复','2.1.4 · REALM TELEPORT FIX'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
 setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
 setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1')&&!tv.textContent.includes('测试模式'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},1200);
