@@ -351,8 +351,8 @@ background:rgba(8,16,12,.62);border:1px solid rgba(255,255,255,.18)}
 #app:not(.land) #bottomBar{bottom:calc(8px + var(--safe-bottom));gap:6px}
 #app:not(.land) #bottomBar button{padding:9px 13px;font-size:13px}
 #app:not(.land) #skillBar{left:8px;bottom:calc(66px + var(--safe-bottom));gap:4px}
-#app:not(.land) #skillBar button{width:38px;height:38px;font-size:15px;border-radius:11px;opacity:.92}
-#app:not(.land) #skillBar button.grp{width:30px}
+#app:not(.land) #skillBar button{width:44px;height:44px;font-size:15px;border-radius:11px;opacity:.92}
+#app:not(.land) #skillBar button.grp{width:36px}
 #app:not(.land) #quickBar{left:8px;right:auto;bottom:calc(112px + var(--safe-bottom));gap:6px;max-width:calc(100vw - 208px)}
 #app:not(.land) #qbCur{width:50px;height:50px;font-size:25px;border-radius:14px}
 #app:not(.land) .qbItem{width:44px;height:44px;font-size:21px;border-radius:12px}
@@ -382,7 +382,7 @@ border:1px solid rgba(255,255,255,.10)}
 #app.land #eatBtn{width:48px;height:48px;right:calc(86px + var(--safe-right));bottom:calc(186px + var(--safe-bottom));opacity:.92}
 #app.land #spellBtn{width:50px;height:50px;right:calc(144px + var(--safe-right));bottom:calc(186px + var(--safe-bottom));opacity:.92}
 #app.land #skillBar{left:10px;bottom:calc(64px + var(--safe-bottom));gap:4px}
-#app.land #skillBar button{width:40px;height:40px;font-size:16px;opacity:.92}
+#app.land #skillBar button{width:44px;height:44px;font-size:16px;opacity:.92}
 #app.land #quickBar{left:10px;right:auto;bottom:calc(112px + var(--safe-bottom));max-width:calc(100% - 300px)}
 #app.land #bottomBar{bottom:calc(8px + var(--safe-bottom))}
 #app.land #bottomBar button{padding:9px 16px;font-size:13.5px}
@@ -529,7 +529,7 @@ border:1px solid rgba(255,255,255,.10)}
         <dt>攻击按钮</dt><dd>砍树、凿石、摘浆果、攻击/射击(装备弓枪法杖时远程);在背包里看铠甲武器,制作面板做装备;绿色按钮跳跃,右上角 🎒 打开背包</dd>
         <dt>底部四个按钮</dt><dd>放置、破坏、制作、背包;在背包里选要放的方块、点食物吃东西;点按 NPC 交易,紫色法术按钮释放法术(长按切换)</dd>
       </dl>
-      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。出生点周围半径12格是安全区:草地平坦、刷怪大幅减少、没被你打过的怪物不会追进安全区;死亡后有床优先床边,没有床就在出生区附近随机重生,不再全图乱跳。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!【角度感应】手机版设置里可开启「📱 角度感应」:检测手机角度自动旋转屏幕,系统锁竖屏时横持手机也能横屏游玩,摇杆与点按方向自动适配。左上角只保留紧凑状态细条和一行天数/时间/坐标,不挡视野;手机按键重新分区排布,互不重叠。【高度连锁】统一Z坐标:飞行高度足够可直接飞越树木房屋墙体,低空自动抬升避障;跳跃/骑马按真实高度越障落屋顶,左上角坐标显示z。【两界神殿】天界冥界每个地点都有实体建筑:传送广场、彩虹桥与守望台、天界神殿、天界庭宫殿、石英阶梯、神圣王座殿、圣光花园、光泉、星辉矿脉、神殿遗迹、圣光瀑布、观星台;冥界传送庭院、审判高台、判官审判庭、十殿阎王逐殿殿宇、冥王殿、十八层地狱入口、冥河奈何桥、忘川渡口、彼岸花海、魂晶矿洞,柱廊穹顶牌坊巨像可绕行可飞越落屋顶。两界地板分区材质与生态成群,多级台地中轴大道远景浮岛。天气环境特效全部同步在地图世界坐标中:雨雪沙雾云影彩虹闪电圣光束冥灯星尘流星都有真实位置高度与视差,被建筑遮挡,不再投影在摄像机上。【2.0 · 真实世界与两界重构】荒野大陆按真实地理重构:大陆与海洋、海岸半岛海湾近海岛屿、等高线高程、平原盆地丘陵高原高山峡谷悬崖沙丘雪峰火山喀斯特峡湾天坑;河流从高山源头沿地势蜿蜒入海入湖,支流溪流瀑布湖泊沼泽三角洲泉眼冰湖,乘船可沿河入海;纬度海拔距海洋流雨影决定温度湿度降水与雨林森林草原沙漠雪原苔原沼泽绿洲,天气按当地气候。史诗地貌:通天巨树、悬空浮岛群、星陨环形山、千柱石林、镜湖、彩虹瀑布群、冰封王座山、熔火裂谷、世界树根峡谷、天坑之眼,大地图有标记与等高线。旧存档建筑保留,位置安全迁移。</p>
+      <p class="tip">夜里史莱姆、僵尸(近战高伤)、骷髅(远程射箭)和跑得飞快的蜘蛛会从黑暗中出现,蜘蛛掉蛛丝可做绷带(按 Q 回血),四大Boss在固定领地被动守候(见下),营火的光圈能把它们挡在外面,还能慢慢回血;木棍+煤炭可做便宜的火把,插在地上照明驱怪(光圈比营火小,不回血)。史莱姆会啃木墙和石墙,TNT 能炸开一片,但别站太近。山里和雪地有铁矿(需石镐),还藏着极稀有的钻石矿(需铁镐)。高炉用大量铁和煤炭炼钢,钻石+钢+金在高炉合成无尽锭。树木和石头采完后会重新长出来。进度每几秒自动保存在这个浏览器里。荒野里藏着稀有的房屋遗迹:残墙破屋顶里有书架、附魔台(只能在遗迹找到,不能制作,可以拆走)和宝箱——靠近宝箱会刷出守卫小怪,开箱大概率出钻石级武器装备。箱子、木门、屋顶、窗户、灯和栅栏都可以在制作面板里做,搭自己的房子:门关上挡怪、打开自己能过(怪还是过不来),灯比火把照得更远更能驱怪。模块化房子:用木墙/石墙/窗户围合封闭、装木门、屋顶覆盖屋内一半以上就是木屋(石墙占六成以上升级石屋),左上角会提示还差什么。白天游行商人会来木屋卖食物材料弹药;石屋里再放附魔台,魔导士会来卖法杖、法术书和附魔书,都用金交易,靠近按 F 交谈。房子拆了或天黑,NPC 就离开。【全面优化版】背包与制作面板顶部有分类标签(全部/武器/食物/装备/方块/材料,记住上次选择);生成分布、刷怪安全距离、脱战回巢防卡墙、掉落物拾取动画和吃东西/放置/破坏/开箱/开门/睡觉/附魔/划船动作全面打磨。四大Boss与新地形:沼泽(泥沼减速、芦苇蘑菇、毒雾萤火虫)、沙漠绿洲(棕榈、回血)、雪地冰湖(滑行)、高山云雾瀑布。新方块15种:红砖/苔石砖/原木/石台阶/沙岩/雪块/冰块/黑曜石/粘土砖/红蓝羊毛/红地毯/梯子/岩浆块/蘑菇块,在背包分类里选、制作面板里做。新武器:鞭子横扫、战锤震地砸方块、回旋镖、炸弹和生命/速度/夜视药水。四大Boss固定领地(接讨伐任务后攻击开战,图腾引导传送):沙漠烈焰虫母(钻地喷火召唤火虫)、高山孤高蛮王(跳劈投石狂暴)、雪地极寒巫妖(冰锥冰冻召唤骷髅瞬移)、沼泽厄兆法皇(毒雾诅咒召唤法阵),各有专属血条/战斗音乐/技能,掉烈焰/蛮王/极寒/厄兆核心做顶级装备,击败有成就提示。四属性对称:虫母掉火书/火焰附魔书/烈焰核心,蛮王(最难奖励最好)掉魔法石×2/土书/土附魔书/大地核心+大地之心,巫妖掉冰书/冰附魔书/极寒核心,法皇掉毒书/毒附魔书/毒核心;核心+木棍+魔法石做火/土/冰/毒法杖,属性箭在背包点选后用弓射,法术Y释放U切换。按N或点小地图开大地图。39个法术:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高级;17种附魔各初·中·高级书。施法涨法师经验与属性熟练度,升级解锁中级(Lv3)/高级(Lv7)法术、降消耗、增伤害与魔法上限;魔法值自动回复,魔法药水回60。法袍(学徒→奥术→大法师→星界)减消耗加法伤,可与铠甲叠穿(重甲减半法袍物理减伤,总减伤封顶85%);元素法杖可升2/3级。魔导士改用魔法石交易法术/附魔书与法袍。手机紫色法术按钮点按释放、长按切换,底部仍四按钮。死亡后有床优先床边,没有床就在出生地附近重生。出生区不远处(约24–32格)有一座种子生成的村庄:房屋、道路、农田、水井和灯,铁匠卖/升级武器铠甲并修理回血,农民卖食物麦种并收购小麦浆果蘑菇(麦种在背包点开种在面前草地,成熟按F收获),猎人发布四大Boss讨伐任务并卖讨伐地图(8金,商人不再卖);村里刷怪很少,NPC无敌,靠近按F或点按交易。四大Boss各有固定领地(距出生约60–140格、四个不同方向):沙漠烈焰虫母、高山孤高蛮王、雪地极寒巫妖、沼泽厄兆法皇,随机地形不合时会在该方向强制生成对应地形区块保证领地存在;Boss平时被动不主动攻击,未接讨伐任务打它无效,接任务后主动攻击才开战(血条/音乐/战斗状态),脱战回领地回满血;首次靠近或接任务后靠近有专属出场动画(可跳过)。图腾改为引导:没接任务时提示方向距离,接了任务点开传送到领地边缘。地形体系:草原(浆果花草鹿)、森林(树木蘑菇苹果蜘蛛)、沙漠(仙人掌火虫绿洲回血)、雪地(冰晶雪灵金)、高山(铁矿钻石煤炭)、沼泽(芦苇蘑菇粘土毒雾沼泽怪)、湖泊海洋(水鬼水藤精,船)、沙滩(芦苇粘土),边界有过渡带,大地图颜色区分地形。【三职业·三位一体版】开局选战士/射手/法师并锁定(老玩家首次选职业物资不丢),各有等级/熟练度/5技能与专属武器线(荒野剑刃→无尽剑刃、荒野长弓→无尽弓矢、荒野法杖→无尽法杖);转职必须清档重开并二次确认。三职业在任意存档都练到满级Lv20(跨存档记录)解锁隐藏职业「荒野三相者」:全武器全技能+伤害+15%,可新开局直接选或在当前存档升格。法术补全39个:火/土/冰/毒/奥术/治疗/迅捷/护盾/雷电/自然/暗影/神圣/风各初·中·高,每系特效独立(藤蔓缠绕/暗影瞬移/圣光审判/风暴击退等)。三相者去村庄猎人处接最终讨伐:先击败四大Boss,再挑战固定领地的最终Boss「神之内魇」(被动守候,接任务后攻击开战,天象变暗、三阶段、专属音乐),掉落荒野王冠;无尽剑刃+无尽弓矢+无尽法杖+荒野王冠在高炉合成专属武器「无尽·三相终焉」,剑/弓/杖三形态切换(L键或点技能组)。底部仍四按钮。山地有矿洞入口(出生区附近必有一座),靠近按F/点按进入5层地下城:越深越暗、矿石越好(煤铁→金→魔法水晶→钻石→无尽碎片),洞穴蜘蛛/骷髅矿工/石像鬼/熔岩史莱姆/蝙蝠各有属性弱点;房间走廊、尖刺陷阱、机关门(拉杆或矿洞钥匙)、地下湖熔岩池、矿车轨道,洞壁可挖;最深层被动Boss深渊矿主,攻击开战,掉矿主之心做矿主铠甲/无尽镐,10分钟后可再挑战。带火把和灯下去!【角度感应】手机版设置里可开启「📱 角度感应」:检测手机角度自动旋转屏幕,系统锁竖屏时横持手机也能横屏游玩,摇杆与点按方向自动适配。左上角只保留紧凑状态细条和一行天数/时间/坐标,不挡视野;手机按键重新分区排布,互不重叠。【高度连锁】统一Z坐标:飞行高度足够可直接飞越树木房屋墙体,低空自动抬升避障;跳跃/骑马按真实高度越障落屋顶,左上角坐标显示z。【两界神殿】天界冥界每个地点都有实体建筑:传送广场、彩虹桥与守望台、天界神殿、天界庭宫殿、石英阶梯、神圣王座殿、圣光花园、光泉、星辉矿脉、神殿遗迹、圣光瀑布、观星台;冥界传送庭院、审判高台、判官审判庭、十殿阎王逐殿殿宇、冥王殿、十八层地狱入口、冥河奈何桥、忘川渡口、彼岸花海、魂晶矿洞,柱廊穹顶牌坊巨像可绕行可飞越落屋顶。两界地板分区材质与生态成群,多级台地中轴大道远景浮岛。天气环境特效全部同步在地图世界坐标中:雨雪沙雾云影彩虹闪电圣光束冥灯星尘流星都有真实位置高度与视差,被建筑遮挡,不再投影在摄像机上。【2.0 · 真实世界与两界重构】荒野大陆按真实地理重构:大陆与海洋、海岸半岛海湾近海岛屿、等高线高程、平原盆地丘陵高原高山峡谷悬崖沙丘雪峰火山喀斯特峡湾天坑;河流从高山源头沿地势蜿蜒入海入湖,支流溪流瀑布湖泊沼泽三角洲泉眼冰湖,乘船可沿河入海;纬度海拔距海洋流雨影决定温度湿度降水与雨林森林草原沙漠雪原苔原沼泽绿洲,天气按当地气候。史诗地貌:通天巨树、悬空浮岛群、星陨环形山、千柱石林、镜湖、彩虹瀑布群、冰封王座山、熔火裂谷、世界树根峡谷、天坑之眼,大地图有标记与等高线。旧存档建筑保留,位置安全迁移。【2.1 · 智能建造与地球世界】建造/破坏自动吸附:预览磁吸整格并贴墙线地板对齐,放完一块自动吸附延续位置(续排/补角/蛇形铺地/叠层),破坏完自动吸附相邻同类;方块上有花草灯火等装饰也能直接拆(先拆装饰返还再拆方块);按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z或↩️按钮撤销误放。世界放大到原来的四倍多:多块大陆与多片海洋、群岛岛弧、海峡内海、板块边界造山带与火山弧裂谷、纬度气候带与洋流环流,每张地图由种子决定各不相同(新建世界可输入种子,大地图显示当前种子),地貌18类以上。旧存档建筑与位置安全迁移。</p>
       <div class="setRow" id="setRow">
         <button id="sLangZh" type="button">中文</button><button id="sLangEn" type="button">English</button>
         <button id="sCut" type="button"></button><button id="sVib" type="button"></button>
@@ -1759,7 +1759,7 @@ function findSpawn(){
   return {x:.5,y:.5};
 }
 function newWorld(){
-  seed=(Math.random()*1e9)|0;
+  seed=(window.__pendingSeed!=null?window.__pendingSeed:(Math.random()*1e9)|0);window.__pendingSeed=null;
   chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
   for(const k in S)delete S[k];
   S.terr={};
@@ -1839,7 +1839,12 @@ function flushSave(){
   saveDirty=false;
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    localStorage.setItem(SAVE_KEY,JSON.stringify({seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null}));
+    const _saveObj={seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:S.explored||{},invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null};
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}
+    catch(e2){ /* 超限:裁剪探索/枯竭记录后重试,保核心存档 */
+      _saveObj.explored={};_saveObj.dep={};
+      try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}catch(e3){}
+    }
   }catch(e){}
 }
 
@@ -2313,11 +2318,12 @@ if(Math.random()<.18){S.inv.coal+=1;floatText(tx+.5,ty-.6,'+1 煤炭','#cfcfcf')
 SFX.rockBreak();spawnP(tx+.5,ty+.5,'dust',10);updateHud();save();return;
 }
 if(st&&(st.t==='dgChest'||st.t==='dgGate'||st.t==='dgDown'||st.t==='dgUp'||st.t==='cave')){toast('这个不能拆,靠近按 F / 点按互动');return;}
-if(!st){const o0=objAt(tx,ty);if(o0>=1)return;}
+var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))return;if(isDecorObj(o0))_decorCleared=clearDecor(tx,ty);}
   if(st){
     if(st.t==='crop'){harvestCrop(st);return;}
     if(st.village){toast('🏘️ 村庄建筑不能破坏(农田按 F 收获,门按 F 开关)');return;}
     if(st.t==='treasure'){toast(st.opened?'宝箱已经开过了,空空如也':'宝箱不能拆,靠近按 F / 点按开箱(小心守卫!)');return;}
+    if(st.roof&&(st.roof==='roofWood'||st.roof==='roofStone')){const rf=st.roof;delete st.roof;delete st.roofRow;delete st.roofRows;S.inv[rf]=(S.inv[rf]||0)+1;floatText(tx+.5,ty-.6,'先拆屋顶 +1 '+(rf==='roofWood'?'木屋顶':'石屋顶'),'#c8f0b8');spawnDrop(tx+.5,ty+.5,rf,1);st.hp=Math.min(st.hp===undefined?999:st.hp,1);}
     const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='blast'?60:st.t==='rwall'?60:st.t==='door'||st.t==='chest'?30:st.t==='window'||st.t==='rroof'?20:st.t==='fence'||st.t==='lamp'?15:st.t==='rfloor'?10:st.t==='table'||st.t==='bed'||st.t==='ench'||st.t==='shelf'?20:10;
     st.hp=(st.hp===undefined?maxHp:st.hp)-(10+bestTool*10);
     shakes[k]=.22;SFX.wall();
@@ -2360,14 +2366,14 @@ if(!st){const o0=objAt(tx,ty);if(o0>=1)return;}
   if(b===8){toast('这里已经是空地了');return;}
   const gk='g:'+k;
   const gmax=(b===5||b===6||b===11)?3:1;
-  const gdmg=(b===5||b===6||b===11)?1+S.tools.pick+(S.weapon==='hammer'?2:0):1;
+  const gdmg=((b===5||b===6||b===11)?1+S.tools.pick+(S.weapon==='hammer'?2:0):1)+(_decorCleared?99:0);
   const gleft=(hits[gk]===undefined?gmax:hits[gk])-gdmg;
   hits[gk]=gleft;shakes[k]=.22;
   if(gleft>0){SFX.rock();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
   delete hits[gk];
   S.terr[k]=8;
   SFX.rockBreak();
-  const gdrop={2:['sand','沙子'],3:['grassBlock','草方块'],4:['dirt','泥土'],5:['stone','石头'],6:['snowBlock','雪块'],7:['sand','沙子'],9:['clay','粘土'],10:['grassBlock','草方块'],11:['iceBlock','冰块']}[b];
+  const gdrop={2:['sand','沙子'],3:['grassBlock','草方块'],4:['dirt','泥土'],5:['stone','石头'],6:['snowBlock','雪块'],7:['sand','沙子'],9:['clay','粘土'],10:['grassBlock','草方块'],11:['iceBlock','冰块'],35:['dirt','泥土'],36:['sand','沙子'],37:['sand','盐沙'],38:['stone','丹霞石'],39:['iceBlock','冰块'],40:['grassBlock','草方块'],41:['grassBlock','竹林土'],42:['grassBlock','草原土']}[b];
   if(gdrop){S.inv[gdrop[0]]=(S.inv[gdrop[0]]||0)+1;floatText(tx+.5,ty,'破坏了 +1 '+gdrop[1],'#ffd9a0');}
   if((b===5||b===6)&&Math.random()<.3){S.inv.coal+=1;floatText(tx+.5,ty-.6,'+1 煤炭','#cfcfcf');}
   if(b===6&&Math.random()<.12){S.inv.gold+=1;floatText(tx+.5,ty-.9,'+1 金','#ffe27a');}
@@ -2973,7 +2979,7 @@ function cellFreeForPlace(tx,ty,allowStack){
   const st=stAt(tx,ty);
   if(st&&st.village)return '村庄里不能乱建,去村外找空地';
   if(st&&st.t!=='rfloor'&&!(allowStack&&st.t==='block'))return '这个格子已经有东西了';
-  if(!allowStack&&objAt(tx,ty))return '这个格子有树/石头/草丛,先清掉再放';
+  if(!allowStack){const _o=objAt(tx,ty);if(_o&&!isDecorObj(_o))return '这个格子有树/石头,先清掉再放';}
   const curH=groundHAt(Math.floor(S.px),Math.floor(S.py));
   if(Math.abs(groundHAt(tx,ty)-curH)>2)return '高低差太大,够不着这个格子';
   return null;
@@ -2982,6 +2988,7 @@ function place(type){
   const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),k=tx+','+ty;
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return false;}
+  clearDecor(tx,ty);
   const hp=type==='wall'?30:type==='stoneWall'?80:undefined;
   S.st[k]={t:type,x:tx,y:ty,hp,fuse:type==='tnt'?3:undefined};rebuildFires();
   playAnim('place',.38,type==='fire'?'torch':type==='wall'?'plank':type==='stoneWall'?'stoneBrick':'bomb');
@@ -3049,6 +3056,7 @@ function placeBlock(){
   if(st&&st.t==='block'&&st.kind!==selBlock){toast('只能往同种方块上叠,先拆掉'+BLOCKS[st.kind].name+'再放'+BLOCKS[selBlock].name);return;}
   const err=cellFreeForPlace(tx,ty,!!(st&&st.t==='block'));
   if(err){toast(err);return;}
+  clearDecor(tx,ty);
   if(st&&st.t==='block'){
     if((st.lv||1)>=3){toast('最多叠 3 格高');return;}
     st.lv=(st.lv||1)+1;st.hp=BLOCKS[st.kind].hp;
@@ -3074,6 +3082,7 @@ function placeStation(type){
   }
   const err=cellFreeForPlace(tx,ty,false);
   if(err){toast(err);return;}
+  clearDecor(tx,ty);
   S.st[k]={t:type,x:tx,y:ty,hp:type==='furnace'?40:type==='blast'?60:type==='torch'?5:type==='door'||type==='chest'?30:type==='window'?20:type==='fence'||type==='lamp'?15:20};
   if(type==='chest')S.st[k].storage={};
   if(type==='door')S.st[k].open=false;
@@ -3672,7 +3681,6 @@ function houseHudText(){
   const L=layout(),extra=[];
   if(planeAt()!=='main'){houseHudCache=planeLocal().label+' · 独立位面(传送门按F返回荒野)';return houseHudCache;}
   if(L){
-    if(inSpawnZone(S.px,S.py))extra.push('🛡️出生安全区');
     const vd=Math.hypot(L.village.cx+.5-S.px,L.village.cy+.5-S.py);
     if(vd<=13)extra.push('🏘️村庄(铁匠/农民/猎人)');
     else extra.push('🏘️村庄在'+dirName(L.village.cx+.5-S.px,L.village.cy+.5-S.py)+'方'+Math.round(vd)+'格');
@@ -4787,6 +4795,7 @@ window.addEventListener('keydown',e=>{
   if(mpOv&&!mpOv.hidden){if(e.code==='Escape'){mpOv.hidden=true;e.stopImmediatePropagation();}return;}
   if(mapOpen&&!['KeyN','Escape','KeyH','KeyM'].includes(e.code))return;
   K[e.code]=true;
+  if(e.ctrlKey&&e.code==='KeyZ'&&!e.repeat){e.preventDefault();undoBuild();return;}
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
   if(e.code==='KeyC'&&!e.repeat)toggleCraftPanel();
   if(e.code==='KeyX'&&!e.repeat)toggleDestroyMode();
@@ -4924,7 +4933,7 @@ cv.addEventListener('pointermove',e=>{
   if(tapInfo&&e.pointerId===tapInfo.id&&!tapInfo.joy){
     const tile=screenToTile(e.clientX,e.clientY);
     if(tile){tapInfo.tile=tile;faceTile(tile.x,tile.y);touchTarget={x:tile.x,y:tile.y,t:performance.now()};
-      if(destroyMode&&btnDestroy&&Math.hypot(tile.x+.5-S.px,tile.y+.5-S.py)<=3.4)destroyTarget={x:tile.x,y:tile.y};}
+      if(!combatState&&Math.hypot(tile.x+.5-S.px,tile.y+.5-S.py)<=3.6)dragBuildTo(tile);}
     return;
   }
   if(e.pointerId!==joyId||!joyO)return;
@@ -4945,7 +4954,7 @@ function endPtr(e){
   if(tapInfo&&e.pointerId===tapInfo.id){
     const quick=performance.now()-tapInfo.t<350&&Math.hypot(e.clientX-tapInfo.x,e.clientY-tapInfo.y)<16;
     if(quick&&tapInfo.tile&&e.type==='pointerup')tapTileAction(tapInfo.tile.x,tapInfo.tile.y,'up');
-    if(!tapInfo.joy){btnDestroy=false;destroyTarget=null;}
+    if(!tapInfo.joy){btnDestroy=false;destroyTarget=null;buildDragLast=null;buildDestroyQueue=[];}
     tapInfo=null;
   }
   if(e.pointerId===joyId){joyId=null;joyO=null;joy.x=joy.y=0;$('stickBase').style.display='none';}
@@ -4972,7 +4981,7 @@ const blkBtn=$('blkBtn');
 blkBtn.addEventListener('pointerdown',e=>{e.preventDefault();try{blkBtn.setPointerCapture(e.pointerId);}catch(_){}
   if(combatState){rightAct=true;blkBtn.textContent='🛡️格挡';}
   else if(destroyMode){btnDestroy=true;blkBtn.textContent='⛏️破坏';}
-  else{placeSelected();blkBtn.textContent='🧱方块';}});
+  else{rightAct=true;placeSelected();blkBtn.textContent='🧱方块';}});
 const blkUp=()=>{rightAct=false;btnDestroy=false;blkBtn.textContent=combatState?'🛡️格挡':destroyMode?'⛏️破坏':'🧱方块';};
 blkBtn.addEventListener('pointerup',blkUp);blkBtn.addEventListener('pointercancel',blkUp);
 $('crouchBtn').addEventListener('pointerdown',e=>{e.preventDefault();touchCrouch=!touchCrouch;$('crouchBtn').classList.toggle('on',touchCrouch);toast(touchCrouch?'🤫 蹲下潜行,怪物很难发现你':'站起来了');});
@@ -5107,7 +5116,11 @@ updateSpellFx(dt);
   const p={x:S.px,y:S.py};
   if(S.onBoat&&S.boat){
     const bsp=(S.boat.type==='steel'?8.5:5.2)*(sprint?1.3:1);
-    const nx=p.x+ix*bsp*dt,ny=p.y+iy*bsp*dt;
+    let _curX=0,_curY=0;
+    try{const _rr=window.__wilds&&window.__wilds.geo&&window.__wilds.geo.riverAt(Math.floor(p.x),Math.floor(p.y));
+      if(_rr&&(_rr.dirx||_rr.diry)){const _l=Math.hypot(_rr.dirx,_rr.diry)||1;
+        _curX=_rr.dirx/_l*(_rr.speed||.4);_curY=_rr.diry/_l*(_rr.speed||.4);}}catch(e){}
+    const nx=p.x+(ix*bsp+_curX)*dt,ny=p.y+(iy*bsp+_curY)*dt;
     if(getB(Math.floor(nx),Math.floor(p.y))<2)p.x=nx;
     if(getB(Math.floor(p.x),Math.floor(ny))<2)p.y=ny;
     S.boat.vx=mag>.1?ix*bsp:0;S.boat.vy=mag>.1?iy*bsp:0;
@@ -5190,7 +5203,9 @@ updateSpellFx(dt);
   else if(S.food>40&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5,true)&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+dt*2);
 
-  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.24;swingDur=.24;atkKind=S.weapon;if(destroyTarget)destroyAct(destroyTarget.x,destroyTarget.y);else destroyAct();}
+  if(destroyTarget&&Math.hypot(destroyTarget.x+.5-S.px,destroyTarget.y+.5-S.py)>3.8){destroyTarget=null;buildDestroyQueue=[];}
+  if((rightAct||btnDestroy)&&!combatState&&destroyMode&&S.cd<=0){S.cd=.32;S.swing=.24;swingDur=.24;atkKind=S.weapon;const _dq=buildDestroyQueue.length?buildDestroyQueue.shift():destroyTarget;if(_dq)destroyAct(_dq.x,_dq.y);else destroyAct();}
+  else if(rightAct&&!combatState&&!destroyMode&&S.cd<=0){if(!placeMaterialOk()){rightAct=false;toast('材料不够了,连续建造已停');}else{S.cd=.24;placeSelected();}}
   else if(K.KeyJ||leftAct||btnAct)act();
 
   if(tntList.length)for(const st of [...tntList]){
@@ -7453,7 +7468,7 @@ function drawObjSprite(o,sx,sy,x,y,b){
 function render(t){
   const shX=shakeT>0?(Math.random()-.5)*shakeT*26:0,shY2=shakeT>0?(Math.random()-.5)*shakeT*18:0;
   ctx.setTransform(DPR,0,0,DPR,shX*DPR,shY2*DPR);
-  ctx.fillStyle='#0d1912';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#2c4a38';ctx.fillRect(0,0,W,H); /* overscan 底色非黑边 */
   const HS=TS*.42,IW=TS*.82,IH=TS*.41;
   const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
   const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;window.isoY=isoY;
@@ -7461,7 +7476,7 @@ function render(t){
   /* iso view bounds: iterate only tiles that can land on screen
      (u=x+y rows, v=x-y columns) instead of a big square around player */
   const uC=S.px+S.py,vC=S.px-S.py;
-  const vR=(W/2+TS*2.5)/IW,uTop=(H/2+TS*4.5)/IH,uBot=(H/2+TS*2)/IH;
+  const vR=(W/2+TS*5)/IW,uTop=(H/2+TS*8)/IH,uBot=(H/2+TS*4.5)/IH; /* overscan 预渲染边距 */
   const sum0=Math.ceil(uC-uTop),sum1=Math.floor(uC+uBot);
   function diamond(cx,cy,w,h){
     ctx.beginPath();ctx.moveTo(cx,cy-h);ctx.lineTo(cx+w,cy);ctx.lineTo(cx,cy+h);ctx.lineTo(cx-w,cy);ctx.closePath();
@@ -7642,46 +7657,15 @@ function render(t){
   }
   drawTracks(isoX,isoY);
   drawHazards(isoX,isoY,t);
-  /* spawn safe-zone ring + village signpost label */
-  {
-    const lay=layout();
-    const sd=Math.hypot(S.px-lay.sx,S.py-lay.sy);
-    if(sd<34){
-      ctx.strokeStyle='rgba(140,255,180,'+(.5+.25*Math.sin(t*2.4))+')';
-      ctx.lineWidth=2.5;ctx.setLineDash([9,7]);ctx.lineDashOffset=-t*22;
-      ctx.beginPath();
-      for(let i=0;i<=48;i++){
-        const a=i/48*6.2832;
-        const wx=lay.sx+Math.cos(a)*SPAWN_R,wy=lay.sy+Math.sin(a)*SPAWN_R;
-        const px=isoX(wx,wy),py=isoY(wx,wy,getH(Math.floor(wx),Math.floor(wy)));
-        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-      }
-      ctx.stroke();ctx.setLineDash([]);
-      const lx=isoX(lay.sx,lay.sy),ly=isoY(lay.sx,lay.sy,getH(Math.floor(lay.sx),Math.floor(lay.sy)));
-      ctx.font='700 '+Math.round(TS*.4)+'px '+FONT;ctx.textAlign='center';
-      ctx.fillStyle='rgba(20,40,25,.55)';
-      const label='⭐ 出生安全区';
-      const tw2=ctx.measureText(label).width;
-      ctx.beginPath();ctx.roundRect(lx-tw2/2-8,ly-TS*1.28,tw2+16,TS*.52,9);ctx.fill();
-      ctx.fillStyle='#c8ffd8';ctx.fillText(label,lx,ly-TS*.92);
-    }
-    const vd=Math.hypot(S.px-lay.village.cx,S.py-lay.village.cy);
-    if(vd<30){
-      const lx=isoX(lay.village.cx,lay.village.cy),ly=isoY(lay.village.cx,lay.village.cy,lay.village.h);
-      ctx.font='700 '+Math.round(TS*.42)+'px '+FONT;ctx.textAlign='center';
-      ctx.fillStyle='rgba(40,28,14,.55)';
-      const label='🏘️ 村庄';
-      const tw2=ctx.measureText(label).width;
-      ctx.beginPath();ctx.roundRect(lx-tw2/2-8,ly-TS*3.1,tw2+16,TS*.54,9);ctx.fill();
-      ctx.fillStyle='#ffe9b8';ctx.fillText(label,lx,ly-TS*2.72);
-    }
-  }
+  /* 出生区与村庄不设明面标记:隐藏特性,靠探索感受 */
   /* target tile + mobile ghost preview */
   if(running&&S.dead<=0){
-    const useTap=isTouch&&touchTarget&&(performance.now()-touchTarget.t<4000);
-    const tx=useTap?touchTarget.x:Math.floor(S.px+S.fx*1.05),ty=useTap?touchTarget.y:Math.floor(S.py+S.fy*1.05);
+    const useTap=touchTarget&&(performance.now()-touchTarget.t<4000);
+    const _rawT=useTap?{x:touchTarget.x,y:touchTarget.y}:Math.floor(S.px+S.fx*1.05)!==undefined?{x:Math.floor(S.px+S.fx*1.05),y:Math.floor(S.py+S.fy*1.05)}:null;
+    const _snapT=(!combatState&&!destroyMode)?snapPlaceTile(_rawT):_rawT;
+    const tx=_snapT.x,ty=_snapT.y;
     const cx=isoX(tx+.5,ty+.5),cy=isoY(tx+.5,ty+.5,getH(tx,ty));
-    if(isTouch&&!combatState&&!destroyMode){
+    if(!combatState&&!destroyMode){
       const st0=stAt(tx,ty);
       const ok=!(st0&&st0.t==='block'&&st0.kind!==selBlock)&&!cellFreeForPlace(tx,ty,!!(st0&&st0.t==='block'&&BLOCKS[selBlock]));
       ctx.save();ctx.globalAlpha=.45;
@@ -7694,7 +7678,8 @@ function render(t){
       ctx.restore();
       ctx.strokeStyle=ok?'rgba(90,255,140,.95)':'rgba(255,80,60,.95)';ctx.lineWidth=2.5;
       diamond(cx,cy,IW,IH);ctx.stroke();
-    }else if(isTouch&&destroyMode&&!combatState){
+      if(_snapT.snapped){const _pr=1+Math.sin(t*9)*.12;ctx.strokeStyle='rgba(255,230,150,.9)';ctx.lineWidth=2;diamond(cx,cy,IW*_pr,IH*_pr);ctx.stroke();}
+    }else if(destroyMode&&!combatState){
       ctx.strokeStyle='rgba(255,70,50,.95)';ctx.lineWidth=2.5;
       diamond(cx,cy,IW,IH);ctx.stroke();
       const st0=S.st[tx+','+ty],k0=tx+','+ty;
@@ -8114,7 +8099,7 @@ function drawBigMap(){
  if(dgFloorNow()){const el=$('bigMapTitle');if(el)el.textContent='⛏️ 地下城 · 第'+dgFloorNow()+'层(已探索区域)';}
   c.setTransform(dpr,0,0,dpr,0,0);
   c.fillStyle='#0c130d';c.fillRect(0,0,w,h);
-  const sc=mapScale,step=sc<3?2:1;
+  const sc=mapScale,step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
   const x0=Math.floor(mapCx-w/2/sc)-2,x1=Math.ceil(mapCx+w/2/sc)+2;
   const y0=Math.floor(mapCy-h/2/sc)-2,y1=Math.ceil(mapCy+h/2/sc)+2;
   const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
@@ -8125,7 +8110,10 @@ function drawBigMap(){
       c.fillRect(px,py,step*sc+1,step*sc+1);
       continue;
     }
-    const b=getB(x,y),col=MAP_COL[b],hf=.82+getH(x,y)*.05;
+    const _coarse=step>=2&&typeof geoCoarse==='function'&&Math.abs(x)<60000&&Math.abs(y)<60000
+      ?geoCoarse(x,y):null;
+    const b=_coarse?_coarse[0]:getB(x,y),col=MAP_COL[b]||[90,140,90],
+      hf=.82+(_coarse?_coarse[1]:getH(x,y))*.05;
     c.fillStyle='rgb('+Math.min(255,col[0]*hf|0)+','+Math.min(255,col[1]*hf|0)+','+Math.min(255,col[2]*hf|0)+')';
     c.fillRect(px,py,step*sc+1,step*sc+1);
     if(sc>=2.2){
@@ -8190,7 +8178,6 @@ function drawBigMap(){
       c.beginPath();c.arc(sxp,syp,SPAWN_R*sc,0,6.283);c.stroke();c.setLineDash([]);
       c.font='17px sans-serif';c.textAlign='center';c.fillText('⭐',sxp,syp+6);
       c.fillStyle='#c8ffd8';c.font='700 11px sans-serif';
-      c.fillText(trText('出生安全区'),sxp,syp+SPAWN_R*sc+14);
     }
     const vxp=toX(lay.village.cx),vyp=toY(lay.village.cy);
     if(vxp>-60&&vxp<w+60&&vyp>-60&&vyp<h+60){
@@ -8263,7 +8250,7 @@ function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
     if(pointers.size===2){
       const pts=[...pointers.values()];
       const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-      if(lastPinch>0&&d>0)mapScale=Math.max(1.6,Math.min(16,mapScale*d/lastPinch));
+      if(lastPinch>0&&d>0)mapScale=Math.max(.32,Math.min(16,mapScale*d/lastPinch));
       lastPinch=d;
     }else{
       const _v=gyroVec(e.clientX-prev.x,e.clientY-prev.y);
@@ -8276,13 +8263,13 @@ function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
   cv2.addEventListener('pointercancel',endP);
   cv2.addEventListener('wheel',e=>{
     e.preventDefault();
-    mapScale=Math.max(1.6,Math.min(16,mapScale*(e.deltaY<0?1.18:.85)));
+    mapScale=Math.max(.32,Math.min(16,mapScale*(e.deltaY<0?1.18:.85)));
     drawBigMap();
   },{passive:false});
   $('bigMapClose').addEventListener('click',closeBigMap);
   $('bigMapFog').addEventListener('click',()=>{mapFog=!mapFog;$('bigMapFog').textContent=mapFog?'🌫️ 迷雾:开':'🗺️ 迷雾:关';drawBigMap();});
   $('bigMapZoomIn').addEventListener('click',()=>{mapScale=Math.min(16,mapScale*1.3);drawBigMap();});
-  $('bigMapZoomOut').addEventListener('click',()=>{mapScale=Math.max(1.6,mapScale/1.3);drawBigMap();});
+  $('bigMapZoomOut').addEventListener('click',()=>{mapScale=Math.max(.32,mapScale/1.3);drawBigMap();});
   $('bigMapCenter').addEventListener('click',()=>{mapCx=S.px;mapCy=S.py;drawBigMap();});
   const miniEl=$('mini');
   if(miniEl){
@@ -8835,10 +8822,10 @@ if(!S.cls){openClassPick('first');}
   const vdir=dirName(lay.village.cx-S.px,lay.village.cy-S.py);
   if(S.migratedSpawn){
     S.migratedSpawn=false;save();
-    setTimeout(()=>toast('🛡️ 存档已迁移:出生安全区(半径12格)在你附近生成,村庄在'+vdir+'约'+vd+'格(铁匠/农民/猎人),四大Boss改为固定领地被动守候'),600);
+    setTimeout(()=>toast('🏘️ 村庄在'+vdir+'约'+vd+'格(铁匠/农民/猎人)'),600);
   }else if(S.freshWorld){
     S.freshWorld=false;save();
-    setTimeout(()=>toast('⭐ 你出生在安全区(半径12格,刷怪很少) · 🏘️ 村庄在'+vdir+'约'+vd+'格:铁匠升级、农民卖种、猎人接讨伐任务'),600);
+    setTimeout(()=>toast('🏘️ 村庄在'+vdir+'约'+vd+'格:铁匠升级、农民卖种、猎人接讨伐任务'),600);
   }
 }
 startBtn.addEventListener('click',start);
@@ -15992,7 +15979,8 @@ const _destroyArch=destroyActInner;
 destroyActInner=function(etx,ety){
   const tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx;
   const ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
-  if(ARCH.has(tx+','+ty)){toast(L('🏛️ 神话建筑不可破坏','🏛️ Mythic architecture cannot be destroyed'));return;}
+  const _ap=ARCH.get(tx+','+ty);
+  if(_ap&&(_ap.h||0)>1.2&&!['flowerBed','lanternPost','stele','soulFire'].includes(_ap.k)&&!(typeof isDecorObj==='function'&&isDecorObj(objAt(tx,ty)))){toast(L('🏛️ 神话建筑不可破坏','🏛️ Mythic architecture cannot be destroyed'));return;}
   return _destroyArch(etx,ety);
 };
 /* ---- 建筑绘制(实体深度排序层内,随世界坐标投影) ---- */
@@ -16069,7 +16057,7 @@ function drawArchPart(p,sx,sy,t){
       const y1=baseY-hPx;
       poly([[cx-w*IW,y1+HS*.5],[cx+w*IW,y1+HS*.5],[cx+w*IW,y1-HS*.15],[cx-w*IW,y1-HS*.15]],pal.roofD);
       poly([[cx-w*IW,y1-HS*.15],[cx,y1-HS*.15-IH*w*.4],[cx+w*IW,y1-HS*.15]],pal.roof);
-      if(p.label){
+      if(false&&p.label){
         ctx.font='700 '+Math.round(TS*.4)+'px serif';ctx.textAlign='center';
         ctx.fillStyle=heaven?'#5e430a':'#ffd9e2';
         ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=3;
@@ -16099,7 +16087,7 @@ function drawArchPart(p,sx,sy,t){
       circ(cx,topY-TS*.18,TS*.17,pal.trim);
       seg(cx,topY-TS*.18,cx,topY-TS*.62,3,pal.trim);
       circ(cx,topY-TS*.7,TS*.1,'#fff3c4');
-      if(p.label){
+      if(false&&p.label){
         ctx.font='700 '+Math.round(TS*.42)+'px serif';ctx.textAlign='center';
         ctx.fillStyle=heaven?'#7a5a10':'#ffd9e2';ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=4;
         ctx.fillText(p.label,cx,topY+TS*.5);ctx.shadowBlur=0;
@@ -16118,7 +16106,7 @@ function drawArchPart(p,sx,sy,t){
       poly([[cx-(hw)*IW*.55,ridgeY],[cx,ridgeY-IH*hw*.55],[cx+hw*IW*.55,ridgeY],
             [cx,ridgeY+IH*hw*.55]],heaven?'#ffe9a8':'#7a2e3a');
       seg(cx-hw*IW*.55,ridgeY,cx+hw*IW*.55,ridgeY,3,pal.trim);
-      if(p.label){
+      if(false&&p.label){
         ctx.font='700 '+Math.round(TS*.4)+'px serif';ctx.textAlign='center';
         ctx.fillStyle=heaven?'#7a5a10':'#ffd9e2';ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=4;
         ctx.fillText(p.label,cx,c3[1]+HS*.42);ctx.shadowBlur=0;
@@ -16287,7 +16275,7 @@ function drawArchPart(p,sx,sy,t){
         }
         ctx.font='700 '+Math.round(TS*.4)+'px serif';ctx.textAlign='center';
         ctx.fillStyle='#dff2ff';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=4;
-        ctx.fillText(p.label||'奈何桥',cx,baseY-TS*2.35);ctx.shadowBlur=0;
+        ctx.shadowBlur=0;
       }
       break;}
     case 'gateMaw':{
@@ -16302,7 +16290,7 @@ function drawArchPart(p,sx,sy,t){
       ctx.globalAlpha=alpha*.6*fl;
       ell(cx,baseY-hPx*.36,IW*1.45,TS*.85,heaven?'rgba(170,130,255,.75)':'rgba(255,90,130,.7)');
       ctx.globalAlpha=alpha;
-      if(p.label){
+      if(false&&p.label){
         ctx.font='700 '+Math.round(TS*.44)+'px serif';ctx.textAlign='center';
         ctx.fillStyle='#ffd9e2';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=5;
         ctx.fillText(p.label,cx,baseY-hPx-TS*.25);ctx.shadowBlur=0;
@@ -16781,11 +16769,14 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
    梯度溯源入海入湖(支流溪流/瀑布/三角洲/泉眼)、纬度+海拔+距海+
    洋流+雨影气候场决定生物群系与天气概率。旧存档建筑/地形修改保留,
    玩家位置安全迁移。特效仍为世界坐标。 */
-const GEO_VER=['2.0 · 真 实 世 界 与 两 界 重 构','2.0 · REAL WORLD & REALMS REBORN'];
+const GEO_VER=['2.1 · 智 能 建 造 与 地 球 世 界','2.1 · SMART BUILD & LIVING PLANET'];
 try{const tv=$('titleVer');if(tv)tv.textContent=GEO_VER[LANG==='en'?1:0];}catch(e){}
 const GEO_BIOMES=[
  [52,140,74,'🌴雨林'],[168,180,168,'🍂苔原'],[176,128,88,'🏜️峡谷岩'],
- [84,72,72,'🌋火山灰原'],[150,148,140,'🗿石林'],[120,190,160,'🪞镜湖岸']];
+ [84,72,72,'🌋火山灰原'],[150,148,140,'🗿石林'],[120,190,160,'🪞镜湖岸'],
+ [46,110,80,'🌿红树林'],[96,205,200,'🪸珊瑚浅滩'],[238,232,214,'🧂盐滩'],
+ [196,110,74,'🏜️丹霞'],[226,240,248,'🧊冰川'],[188,176,96,'🌾稀树草原'],
+ [86,158,92,'🎋竹林'],[150,168,120,'🌾温带草原']];
 for(const[cr,cg,cb,name]of GEO_BIOMES){
   BASE.push([cr,cg,cb]);BIOME_NAMES.push(name);MAP_COL.push([cr,cg,cb]);
   const top=[],cs=[],ce=[];
@@ -16798,6 +16789,7 @@ for(const[cr,cg,cb,name]of GEO_BIOMES){
   PAL_WEDGE.push('rgba('+cr+','+cg+','+cb+',.11)');
 }
 const GEO_B_RAIN=29,GEO_B_TUNDRA=30,GEO_B_CANYON=31,GEO_B_ASH=32,GEO_B_KARST=33,GEO_B_MIRROR=34;
+const GEO_B_MANGROVE=35,GEO_B_CORAL=36,GEO_B_SALT=37,GEO_B_DANXIA=38,GEO_B_GLACIER=39,GEO_B_SAVANNA=40,GEO_B_BAMBOO=41,GEO_B_STEPPE=42;
 let geoSeed=null,geoCache=new Map(),geoRivers=new Map(),geoRiverPaths=[],geoFalls=[],
     geoLakes=[],geoLandmarks=[],geoBuiltSeed=null;
 const geoKey=(x,y)=>(x+32768)*65536+(y+32768);
@@ -16814,16 +16806,95 @@ const geoLerp=(a,b,t)=>a+(b-a)*t;
    3) 气候:温度×湿度 Whittaker 查表 + 海拔降温 + 距海/洋流/雨影。
    4) 地点防重合:Poisson disk 蓝噪声候选 + 最小间距/占地半径互斥
       校验(地标/村庄/Boss 领地/出生点),不合规重新选址。 */
-const GEO_GRID={step:4,x0:-460,y0:-380,gw:231,gh:191};
+const GEO_GRID={step:6,x0:-954,y0:-804,gw:319,gh:269};
 let geoGrid=null,geoGridSeed=null,geoFlow=null;
 function geoRng(s){let a=s>>>0;return()=>{a=(a*1664525+1013904223)>>>0;return a/4294967296;};}
+/* 板块系统(地球式结构,原创变化):种子决定大陆块数/形状/走向,
+   板块边界分碰撞造山/俯冲火山弧/裂谷三类,岛弧沿俯冲带串珠生成,
+   赤道带位置与南北不对称也由种子偏移——每张地图都不一样。 */
+let geoPlates=null,geoPlatesSeed=null,geoEquatorY=0;
+function geoMakePlates(){
+  if(geoPlatesSeed===seed&&geoPlates)return geoPlates;
+  geoPlatesSeed=seed;
+  const rnd=geoRng((seed^0x3c6ef372)>>>0);
+  geoEquatorY=(rnd()-.5)*360;
+  const conts=[{x:0,y:0,rx:430+rnd()*90,ry:330+rnd()*70,rot:(rnd()-.5)*.7,home:true}];
+  const nExtra=4+Math.floor(rnd()*3);              /* 4~6 块外大陆 */
+  const baseAng=rnd()*6.2832;
+  for(let i=0;i<nExtra;i++){
+    const a=baseAng+i/nExtra*6.2832+(rnd()-.5)*.8;
+    const d=560+rnd()*330;
+    conts.push({x:Math.cos(a)*d,y:Math.sin(a)*d*.84,
+      rx:230+rnd()*210,ry:180+rnd()*170,rot:rnd()*3.14});
+  }
+  /* 板块边界:相邻大陆连线中段,类型由种子定 */
+  const bounds=[];
+  for(let i=0;i<conts.length;i++)for(let j=i+1;j<conts.length;j++){
+    const A=conts[i],B=conts[j],d=Math.hypot(A.x-B.x,A.y-B.y);
+    if(d>980)continue;
+    const kind=['collide','subduct','rift'][Math.floor(rnd()*3)];
+    bounds.push({ax:A.x,ay:A.y,bx:B.x,by:B.y,kind,
+      mx:(A.x+B.x)/2+(rnd()-.5)*160,my:(A.y+B.y)/2+(rnd()-.5)*140});
+  }
+  /* 岛弧:沿俯冲边界串珠小岛 */
+  const arcs=[];
+  for(const b of bounds){
+    if(b.kind!=='subduct')continue;
+    const n=5+Math.floor(rnd()*5);
+    for(let i=0;i<n;i++){
+      const t=.18+.64*i/Math.max(1,n-1);
+      arcs.push({x:b.ax+(b.bx-b.ax)*t+(rnd()-.5)*90,
+                 y:b.ay+(b.by-b.ay)*t+(rnd()-.5)*80,r:26+rnd()*38});
+    }
+  }
+  /* 群岛:远海随机岛群 */
+  const isles=[];
+  const nGrp=3+Math.floor(rnd()*3);
+  for(let g=0;g<nGrp;g++){
+    const a=rnd()*6.2832,d=420+rnd()*480;
+    const gx=Math.cos(a)*d,gy=Math.sin(a)*d*.84,n=4+Math.floor(rnd()*6);
+    for(let i=0;i<n;i++)isles.push({x:gx+(rnd()-.5)*190,y:gy+(rnd()-.5)*160,
+      r:20+rnd()*44});
+  }
+  geoPlates={conts,bounds,arcs,isles};
+  return geoPlates;
+}
+function geoPlateField(x,y){
+  const P=geoMakePlates();
+  let cont=-1.4,near=null,nearD=1e9;
+  for(const c of P.conts){
+    const dx=x-c.x,dy=y-c.y,cs=Math.cos(c.rot),sn=Math.sin(c.rot);
+    const lx=(dx*cs+dy*sn)/c.rx,ly=(-dx*sn+dy*cs)/c.ry;
+    const d=Math.hypot(lx,ly);
+    cont=Math.max(cont,1.22-d*1.15);
+    const dc=Math.hypot(dx,dy);if(dc<nearD){nearD=dc;near=c;}
+  }
+  for(const a of P.arcs){
+    const d=Math.hypot(x-a.x,y-a.y)/a.r;
+    cont=Math.max(cont,.95-d*.95);
+  }
+  for(const a of P.isles){
+    const d=Math.hypot(x-a.x,y-a.y)/a.r;
+    cont=Math.max(cont,.9-d*.9);
+  }
+  /* 边界场:到边界中段的距离 → 造山/火山/裂谷强度 */
+  let collide=0,volc=0,rift=0;
+  for(const b of P.bounds){
+    const d=Math.hypot(x-b.mx,y-b.my);
+    const w=Math.exp(-(d*d)/(2*150*150));
+    if(b.kind==='collide')collide=Math.max(collide,w);
+    else if(b.kind==='subduct')volc=Math.max(volc,w);
+    else rift=Math.max(rift,w);
+  }
+  return{cont,collide,volc,rift,near};
+}
 /* 六噪声场采样(域扭曲后) */
 function geoNoiseFields(x,y){
   const wx=x+(fbm(x/190+31,y/190-47,seed+12001)-.5)*90;
   const wy=y+(fbm(x/190-83,y/190+59,seed+12002)-.5)*90;
-  /* 大陆性:主大陆椭圆先验 + 低频噪声,保证出生大陆完整成片 */
-  const dEll=Math.hypot(x/400,y/310);
-  const cont=geoClamp(1.18-dEll+(fbm(wx/230+40,wy/230-25,seed+12003)-.5)*.95
+  /* 大陆性:多板块大陆+岛弧群岛先验 + 低频噪声扭曲海岸(半岛/海湾/内海) */
+  const PF=geoPlateField(wx,wy);
+  const cont=geoClamp(PF.cont+(fbm(wx/230+40,wy/230-25,seed+12003)-.5)*.72
     +(fbm(wx/74-70,wy/74+55,seed+12004)-.5)*.30,-1,1.6);
   const erosion=fbm(wx/165-140,wy/165+96,seed+12005);        /* 高=平原低地,低=山地 */
   const ridge=1-Math.abs(fbm(wx/120+300,wy/120-160,seed+12006)*2-1); /* 山脊线 */
@@ -16831,7 +16902,11 @@ function geoNoiseFields(x,y){
   const tempN=fbm(x/210-900,y/210+760,seed+12008);
   const humidN=fbm(x/150+520,y/150-430,seed+12009);
   const detail=fbm(x/34+120,y/34-80,seed+12010);
-  return{cont,erosion,ridge:Math.max(ridge,ridge2*.92),tempN,humidN,detail};
+  const _lat=y-geoEquatorY;
+  const _east=PF.near&&x>PF.near.x?1:-1;
+  return{cont,erosion,ridge:Math.max(ridge,ridge2*.92),tempN,humidN,detail,
+    collide:PF.collide,volc:PF.volc,rift:PF.rift,
+    current:_east*(_lat>=0?1:-1)};
 }
 function geoSpline(v,pts){ /* 分段线性 shaping 曲线 */
   if(v<=pts[0][0])return pts[0][1];
@@ -16851,6 +16926,12 @@ function geoShapeElev(x,y,F){
   const mtnMask=geoSmooth(.62,.30,F.erosion)*geoSmooth(.42,.72,F.cont);
   const peak=Math.pow(geoClamp(F.ridge,0,1),2.6);
   e+=mtnMask*(0.18+peak*1.55);
+  /* 板块边界造山:碰撞带隆起成山脉走向,俯冲带火山弧,裂谷下陷 */
+  e+=(F.collide||0)*geoSmooth(.25,.6,F.cont)*(.35+peak*1.25);
+  e+=(F.volc||0)*geoSmooth(.05,.45,F.cont)*(.22+peak*.85);
+  e-=(F.rift||0)*geoSmooth(.3,.65,F.cont)*.42;
+  /* 海沟:俯冲带外侧深海加深 */
+  e-=(F.volc||0)*geoSmooth(.25,-.1,F.cont)*.35;
   /* 丘陵:侵蚀中段起伏 */
   e+=(F.detail-.5)*.30*land*geoSmooth(.85,.45,F.erosion);
   /* 平原压平:侵蚀高 → 向低地高程收敛 */
@@ -16878,10 +16959,13 @@ function geoBuildGrid(){
   geoGridSeed=seed;
   const{step,x0,y0,gw,gh}=GEO_GRID;
   const H=new Float32Array(gw*gh),C=new Float32Array(gw*gh),
-        ER=new Float32Array(gw*gh),RG=new Float32Array(gw*gh);
+        ER=new Float32Array(gw*gh),RG=new Float32Array(gw*gh),
+        BD=new Float32Array(gw*gh),VO=new Float32Array(gw*gh),
+        TP=new Float32Array(gw*gh),HU=new Float32Array(gw*gh),CU=new Float32Array(gw*gh);
   for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
     const x=x0+i*step,y=y0+j*step,F=geoNoiseFields(x,y),k=j*gw+i;
-    C[k]=F.cont;ER[k]=F.erosion;RG[k]=F.ridge;
+    C[k]=F.cont;ER[k]=F.erosion;RG[k]=F.ridge;BD[k]=F.collide||0;VO[k]=F.volc||0;
+    TP[k]=F.tempN;HU[k]=F.humidN;CU[k]=F.current||0;
     H[k]=geoShapeElev(x,y,F);
   }
   /* 地标地貌塑形在侵蚀前叠加(环形山/冰封峰/镜湖盆等),侵蚀自然修边 */
@@ -16922,11 +17006,11 @@ function geoBuildGrid(){
   /* 水力侵蚀:水滴沿最陡下降,侵蚀河谷+沉积冲积扇 */
   const rnd=geoRng((seed^0x9e3779b9)>>>0);
   const idx=(i,j)=>j*gw+i;
-  for(let drop=0;drop<5200;drop++){
+  for(let drop=0;drop<9500;drop++){
     let i=2+Math.floor(rnd()*(gw-4)),j=2+Math.floor(rnd()*(gh-4));
     if(H[idx(i,j)]<.03)continue;
     let water=1,sed=0;
-    for(let s=0;s<42;s++){
+    for(let s=0;s<64;s++){
       const k=idx(i,j),h=H[k];
       let bi=-1,bj=-1,bh=h;
       for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
@@ -16972,7 +17056,7 @@ function geoBuildGrid(){
     down[k]=bk;
     if(bk>=0)flow[bk]+=flow[k];
   }
-  geoGrid={H,C,ER,RG};geoFlow={flow,down};
+  geoGrid={H,C,ER,RG,BD,VO,TP,HU,CU};geoFlow={flow,down};
 }
 function geoGridSample(arr,x,y){
   const{step,x0,y0,gw,gh}=GEO_GRID;
@@ -16997,7 +17081,7 @@ function geoElev(x,y){
     geoBuildGrid();
     e=geoGridSample(geoGrid.H,x,y)
       +(fbm(x/17+7,y/17-3,seed+12013)-.5)*.045*geoSmooth(.05,.3,Math.abs(e0safe(x,y)));
-    if(geoElevCache.size>120000){let n=0;for(const kk of geoElevCache.keys()){geoElevCache.delete(kk);if(++n>=30000)break;}}
+    if(geoElevCache.size>60000){let n=0;for(const kk of geoElevCache.keys()){geoElevCache.delete(kk);if(++n>=20000)break;}}
     geoElevCache.set(k,e);
   }
   return e;
@@ -17005,14 +17089,22 @@ function geoElev(x,y){
 function e0safe(x,y){return geoGridSample(geoGrid.H,x,y);}
 /* 气候:温度/湿度噪声 + 纬度 + 海拔 + 距海 + 洋流 + 雨影 */
 function geoClimate(x,y,e,cont){
-  const F=geoNoiseFields(x,y);
-  let temp=24.5+y*.034+(F.tempN-.5)*7-Math.max(0,e)*16.5;
+  geoBuildGrid();
+  const F={tempN:geoGridSample(geoGrid.TP,x,y),humidN:geoGridSample(geoGrid.HU,x,y)};
+  geoMakePlates();
+  const lat=y-geoEquatorY;
+  const hemi=lat>=0?1:0.86;                        /* 南北不对称 */
+  let temp=27.5-Math.abs(lat)*.030*hemi+(F.tempN-.5)*6-Math.max(0,e)*16.5;
   const coastal=geoSmooth(.62,.34,cont)*geoSmooth(.02,.30,cont);
-  const warmCurrent=coastal*geoSmooth(-40,170,x);   /* 东岸暖流 */
-  const coldCurrent=coastal*geoSmooth(40,-170,x);   /* 西岸寒流 */
+  /* 洋流环流:相对最近大陆中心,东岸暖流/西岸寒流,半球反转(网格预计算) */
+  const cur=geoGridSample(geoGrid.CU,x,y);
+  const warmCurrent=coastal*(cur>0?1:.25);
+  const coldCurrent=coastal*(cur>0?.25:1);
   temp+=warmCurrent*3.0-coldCurrent*3.4;
   let precip=.16+F.humidN*.78+coastal*.20+warmCurrent*.22-coldCurrent*.16;
-  precip-=Math.exp(-Math.pow(Math.abs(y)-122,2)/(2*48*48))*.30; /* 副热带干旱带 */
+  precip+=Math.exp(-(lat*lat)/(2*150*150))*.26;    /* 赤道多雨带 */
+  precip-=Math.exp(-Math.pow(Math.abs(lat)-330,2)/(2*95*95))*.34; /* 副热带干旱带 */
+  precip+=Math.exp(-Math.pow(Math.abs(lat)-560,2)/(2*110*110))*.14; /* 温带锋面雨 */
   const westHigh=Math.max(geoElev(x-22,y),geoElev(x-46,y));
   const eastHigh=Math.max(geoElev(x+22,y),geoElev(x+46,y));
   if(westHigh>e+.40)precip-=(westHigh-e-.40)*.55;    /* 背风雨影 */
@@ -17032,10 +17124,10 @@ const GEO_LANDMARK_DEFS=[
 function geoLandmarkFit(kind,x,y,e,cont){
   if(cont<.34)return -1;                              /* 必须在大陆上 */
   const d0=Math.hypot(x,y);
-  if(d0<64||d0>268)return -1;
-  const temp=24.5+y*.040-Math.max(0,e)*16.5;
+  if(d0<70||d0>640)return -1;
+  const temp=27.5-Math.abs(y-geoEquatorY)*.030-Math.max(0,e)*16.5;
   switch(kind){
-    case 'frostThrone':return (temp<8?2:0)+(e>.35?1.5:0)+(y<-40?1:0);
+    case 'frostThrone':return (temp<8?2:0)+(e>.35?1.5:0)+(Math.abs(y-geoEquatorY)>300?1:0);
     case 'mirrorLake':return (e>.02&&e<.42?2:-1)+(Math.abs(y)<150?.5:0);
     case 'rainbowFalls':return (e>.30&&e<.95?2:.2);
     case 'magmaRift':return (e>.12&&e<.8?1.6:.2);
@@ -17051,8 +17143,8 @@ function geoMakeLandmarks(Hgrid,Cgrid){
   const{step,x0,y0,gw}=GEO_GRID;
   /* Poisson disk 候选:抖动网格 + 蓝噪声最小间距过滤 */
   const rnd=geoRng((seed^0x51ab3)>>>0);
-  const cell=30,cands=[];
-  for(let gy=-9;gy<=9;gy++)for(let gx=-9;gx<=9;gx++){
+  const cell=36,cands=[];
+  for(let gy=-19;gy<=19;gy++)for(let gx=-19;gx<=19;gx++){
     const x=Math.round(gx*cell+(rnd()-.5)*cell*.9);
     const y=Math.round(gy*cell*.86+(rnd()-.5)*cell*.8);
     cands.push({x,y,r:rnd()});
@@ -17060,7 +17152,7 @@ function geoMakeLandmarks(Hgrid,Cgrid){
   cands.sort((a,b)=>a.r-b.r);
   const poisson=[];
   for(const c of cands){
-    if(poisson.some(p=>Math.hypot(p.x-c.x,p.y-c.y)<52))continue;
+    if(poisson.some(p=>Math.hypot(p.x-c.x,p.y-c.y)<66))continue;
     poisson.push(c);
   }
   /* 村庄/Boss 领地占地(布局可得时纳入互斥;递归安全:geoSeed 已置) */
@@ -17087,7 +17179,7 @@ function geoMakeLandmarks(Hgrid,Cgrid){
       for(const p of placed){
         const gap=Math.hypot(p.x-c.x,p.y-c.y)-(p.r+r);
         minGap=Math.min(minGap,gap);
-        if(gap<26){ok=false;break;}
+        if(gap<30){ok=false;break;}
       }
       if(!ok)continue;
       for(const p of reserved){
@@ -17101,7 +17193,7 @@ function geoMakeLandmarks(Hgrid,Cgrid){
     }
     if(!best){ /* 兜底:放宽适宜性但绝不放宽间距 */
       for(const c of poisson){
-        if(placed.some(p=>Math.hypot(p.x-c.x,p.y-c.y)-(p.r+r)<26))continue;
+        if(placed.some(p=>Math.hypot(p.x-c.x,p.y-c.y)-(p.r+r)<30))continue;
         if(reserved.some(p=>Math.hypot(p.x-c.x,p.y-c.y)-(p.r+r)<10))continue;
         if(Math.hypot(c.x,c.y)<64)continue;
         best={kind,name,x:c.x,y:c.y,r};break;
@@ -17120,10 +17212,10 @@ function geoMakeLakes(){
   const cands=[];
   for(let i=0;i<220;i++){
     const a=rnd()*6.2832,d=70+rnd()*200;
-    cands.push({x:Math.round(Math.cos(a)*d),y:Math.round(Math.sin(a)*d*.84)});
+    cands.push({x:Math.round(Math.cos(a)*(70+rnd()*560)),y:Math.round(Math.sin(a)*(70+rnd()*560)*.84)});
   }
   for(const c of cands){
-    if(geoLakes.length>=7)break;
+    if(geoLakes.length>=12)break;
     const e=geoElev(c.x,c.y);
     if(e<.03||e>.42||Math.hypot(c.x,c.y)<66)continue;
     if(geoLandmarks.some(L=>Math.hypot(L.x-c.x,L.y-c.y)<L.r+34))continue;
@@ -17149,10 +17241,10 @@ function geoMakeRivers(){
   heads.sort((a,b)=>flow[b]-flow[a]);
   const traced=new Set();
   for(const head of heads){
-    if(geoRiverPaths.length>=26)break;
+    if(geoRiverPaths.length>=44)break;
     /* 沿 D8 下游走粗网格 */
     const cells=[];let k=head,guard=0;
-    while(k>=0&&guard++<260){
+    while(k>=0&&guard++<420){
       cells.push(k);
       if(H[k]<.012&&cells.length>4)break;
       const nk=down[k];
@@ -17182,18 +17274,50 @@ function geoMakeRivers(){
     for(let i=0;i<path.length;i++){
       const p=path[i],q=path[Math.min(path.length-1,i+1)];
       const f=(flowMax/140)*(0.3+0.7*i/path.length);
-      const width=f>2.0?2:f>1.15?1:0;
+      /* Strahler 分级:流量越大级别越高,干流宽阔支流细密 */
+      const order=Math.max(1,Math.min(5,1+Math.floor(Math.log2(Math.max(1,f*3.6)))));
+      const width=order>=4?2:order===3?1:0;
       const fall=i>0&&(path[i-1].e-p.e)>.15;
+      const rapid=!fall&&i>0&&(path[i-1].e-p.e)>.055;
       if(fall&&!geoFalls.some(o=>Math.abs(o.x-p.x)+Math.abs(o.y-p.y)<5))
         geoFalls.push({x:p.x,y:p.y,drop:path[i-1].e-p.e});
       for(let dy=-width;dy<=width;dy++)for(let dx=-width;dx<=width;dx++){
         if(Math.abs(dx)+Math.abs(dy)>width+(width?1:0))continue;
         if(Math.hypot(p.x+dx,p.y+dy)<30)continue;   /* 出生平原不淹 */
         const kk=geoKey(p.x+dx,p.y+dy),old=geoRivers.get(kk);
-        const rec={flow:f,fall:fall&&dx===0&&dy===0,
+        const rec={flow:f,order,fall:fall&&dx===0&&dy===0,
+          rapid:rapid&&dx===0&&dy===0,
+          speed:.35+order*.22+(rapid?.8:0),
           dirx:q.x-p.x,diry:q.y-p.y,
           delta:i>path.length-9&&p.e<.09};
         if(!old||f>old.flow)geoRivers.set(kk,rec);
+      }
+    }
+  }
+  /* 牛轭湖:河道急弯外侧月牙水面;三角洲分汊:河口两支分流 */
+  for(const rp of geoRiverPaths){
+    const path=rp.path;
+    for(let i=6;i<path.length-6;i+=7){
+      const a=path[i-5],b=path[i],c=path[i+5];
+      const cross=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
+      if(Math.abs(cross)<26)continue;
+      const sx2=cross>0?1:-1;
+      for(let t2=0;t2<5;t2++){
+        const ox=b.x+sx2*(2+t2),oy=b.y+Math.round(Math.sin(t2/4*3.14)*2);
+        const kk=geoKey(ox,oy);
+        if(!geoRivers.has(kk)&&Math.hypot(ox,oy)>34)
+          geoRivers.set(kk,{flow:.4,order:1,oxbow:true,speed:.08,dirx:0,diry:0});
+      }
+    }
+    const m=path[path.length-1],pm=path[Math.max(0,path.length-6)];
+    if(m.e<.09){
+      const dx=Math.sign(m.x-pm.x),dy=Math.sign(m.y-pm.y);
+      for(const sgn of[-1,1])for(let t2=1;t2<=7;t2++){
+        const ox=m.x+dx*t2-dy*sgn*Math.round(t2*.55),
+              oy=m.y+dy*t2+dx*sgn*Math.round(t2*.55);
+        const kk=geoKey(ox,oy);
+        if(!geoRivers.has(kk))
+          geoRivers.set(kk,{flow:rp.flow,order:3,delta:true,speed:.5,dirx:dx,diry:dy});
       }
     }
   }
@@ -17271,26 +17395,40 @@ function geoField(x,y){
     h=geoClamp(hFromE(e)-1,-3,4);
   }
   else if(e<-.16){b=0;h=-3;water=3;}
-  else if(e<.015){b=1;h=-1;water=3;}
+  else if(e<.015){
+    /* 珊瑚浅滩:暖海浅水;冰盖:极寒海面冻结 */
+    if(clim.temp>21&&cont>-.05){b=GEO_B_CORAL;h=-1;water=3;}
+    else if(clim.temp<-6){b=11;h=0;water=3;}
+    else{b=1;h=-1;water=3;}
+  }
   else if(e<.045&&cont<.42){b=2;h=0;}                    /* 海岸沙滩 */
   else{
     h=hFromE(e);
     /* Whittaker 温度×湿度查表 + 地貌修正,群系成片 */
     const T=clim.temp,P=clim.precip;
-    if(T<-3||(e>1.02&&T<4))b=6;                         /* 雪原/雪峰 */
+    const volc=geoGridSample(geoGrid.VO,x,y);
+    if(T<-7&&e>.25)b=GEO_B_GLACIER;                      /* 冰川冰盖 */
+    else if(T<-3||(e>1.02&&T<4))b=6;                     /* 雪原/雪峰 */
+    else if(volc>.45&&e>.3&&P<.55)b=GEO_B_ASH;           /* 火山灰原 */
     else if(slope>.36||e>.92)b=5;                        /* 悬崖/高山 */
     else if(T<1.5&&P<.36)b=GEO_B_TUNDRA;                 /* 苔原 */
+    else if(e<.09&&cont<.5&&T>19&&P>.42)b=GEO_B_MANGROVE;/* 红树林海岸 */
     else if(karstLm||(erosion<.34&&e>.3&&e<.8&&P>.32&&P<.72))b=GEO_B_KARST;
+    else if(P<.13&&T>16&&e<.3&&slope<.08)b=GEO_B_SALT;   /* 内陆盐滩 */
     else if(P<.20&&T>14)b=hash(x,y,seed+11601)<.10?10:7; /* 沙漠/绿洲 */
+    else if(P<.32&&T>15&&e>.16&&fbm(x/46+300,y/46-200,seed+11602)>.52)b=GEO_B_DANXIA; /* 丹霞 */
     else if(P<.30&&T>16&&e>.18)b=GEO_B_CANYON;           /* 干旱峡谷岩 */
     else if(e<.11&&P>.58)b=9;                            /* 沼泽湿地 */
     else if(T>20&&P>.60)b=GEO_B_RAIN;                    /* 雨林 */
+    else if(T>17&&P>.30&&P<=.52)b=GEO_B_SAVANNA;         /* 稀树草原 */
+    else if(T>13&&T<=21&&P>.55)b=GEO_B_BAMBOO;           /* 竹林 */
     else if(P>.44)b=4;                                   /* 森林 */
     else if(P<.28&&T>11)b=7;                             /* 干草原→沙漠边缘 */
+    else if(T>=4&&T<=15&&P<.42)b=GEO_B_STEPPE;           /* 温带草原 */
     else b=3;                                            /* 草原 */
   }
   f=[b,h,e,clim.temp,clim.precip,water];
-  if(geoCache.size>120000){let n=0;for(const kk of geoCache.keys()){geoCache.delete(kk);if(++n>=30000)break;}}
+  if(geoCache.size>60000){let n=0;for(const kk of geoCache.keys()){geoCache.delete(kk);if(++n>=20000)break;}}
   geoCache.set(k,f);
   return f;
 }
@@ -17307,6 +17445,12 @@ objFor=function(b,x,y){
     return r<.09?2:r<.115?6:r<.118?7:r<.13?12:0;}
   if(b===GEO_B_ASH){const r=hash(x,y,seed+3);return r<.05?2:r<.065?5:0;}
   if(b===GEO_B_MIRROR){const r=hash(x,y,seed+3);return r<.05?4:r<.08?8:0;}
+  if(b===GEO_B_MANGROVE){const r=hash(x,y,seed+3);return r<.16?10:r<.24?8:r<.28?9:0;}
+  if(b===GEO_B_SAVANNA){const r=hash(x,y,seed+3);return r<.045?10:r<.075?3:r<.11?4:0;}
+  if(b===GEO_B_BAMBOO){const r=hash(x,y,seed+3);return r<.20?1:r<.25?9:r<.29?4:0;}
+  if(b===GEO_B_STEPPE){const r=hash(x,y,seed+3);return r<.02?1:r<.07?4:r<.09?3:0;}
+  if(b===GEO_B_DANXIA||b===GEO_B_SALT){const r=hash(x,y,seed+3);return r<.06?2:r<.075?5:0;}
+  if(b===GEO_B_GLACIER){const r=hash(x,y,seed+3);return r<.04?12:r<.06?2:0;}
   return _objForGeo(b,x,y);
 };
 const _chunkGeo=chunk;
@@ -17495,16 +17639,17 @@ drawBigMap=function(){
     const dpr=Math.min(window.devicePixelRatio||1,2.5);
     const c=cv2.getContext('2d');
     c.setTransform(dpr,0,0,dpr,0,0);
-    const sc=mapScale,step=sc<3?2:1;
+    const sc=mapScale,step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
     const x0=Math.floor(mapCx-w/2/sc)-2,x1=Math.ceil(mapCx+w/2/sc)+2;
     const y0=Math.floor(mapCy-h/2/sc)-2,y1=Math.ceil(mapCy+h/2/sc)+2;
     const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
     c.strokeStyle='rgba(60,45,30,.4)';c.lineWidth=1;c.beginPath();
     for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
       if(mapFog&&!isExplored(x,y))continue;
-      const hh=getH(x,y);
-      if(getH(x+step,y)!==hh){c.moveTo(toX(x+step),toY(y));c.lineTo(toX(x+step),toY(y+step));}
-      if(getH(x,y+step)!==hh){c.moveTo(toX(x),toY(y+step));c.lineTo(toX(x+step),toY(y+step));}
+      const _hAt=(a,b2)=>step>=2?geoCoarse(a,b2)[1]:getH(a,b2);
+      const hh=_hAt(x,y);
+      if(_hAt(x+step,y)!==hh){c.moveTo(toX(x+step),toY(y));c.lineTo(toX(x+step),toY(y+step));}
+      if(_hAt(x,y+step)!==hh){c.moveTo(toX(x),toY(y+step));c.lineTo(toX(x+step),toY(y+step));}
     }
     c.stroke();
     geoInit();
@@ -17558,14 +17703,7 @@ function drawGeoFx(t){
       ctx.beginPath();ctx.moveTo(cx,cy-TS*1.15);ctx.lineTo(cx,cy+TS*.12);ctx.stroke();
     }
   }
-  for(const L of geoLandmarks){
-    if(Math.hypot(S.px-L.x,S.py-L.y)>44)continue;
-    const sx=ix(L.x+.5,L.y+.5),sy=iy(L.x+.5,L.y+.5,getH(L.x,L.y));
-    if(sx<-120||sx>W+120||sy<-160||sy>H+80)continue;
-    ctx.font='700 '+Math.round(TS*.42)+'px serif';ctx.textAlign='center';
-    ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=6;
-    ctx.fillText(L.name,sx,sy-TS*2.6+Math.sin(t*1.8+L.x)*2);ctx.shadowBlur=0;
-  }
+  /* 地标名只在大地图呈现,画面中不浮字 */
   ctx.restore();
 }
 const _renderGeo=render;
@@ -17578,13 +17716,656 @@ update=function(dt){
   _updateGeo(dt);
   try{geoBuildLandmarkParts();}catch(e){}
 };
-window.__wilds.geo={field:geoField,climate:window.__geoClimate,
+function geoCoarse(x,y){
+  geoInit();
+  const e=geoGridSample(geoGrid.H,x,y),cont=geoGridSample(geoGrid.C,x,y);
+  const temp=27.5-Math.abs(y-geoEquatorY)*.030
+    +(geoGridSample(geoGrid.TP,x,y)-.5)*6-Math.max(0,e)*16.5;
+  const precip=.16+geoGridSample(geoGrid.HU,x,y)*.78;
+  let b;
+  if(e<-.16)b=0;else if(e<.015)b=temp>21&&cont>-.05?GEO_B_CORAL:temp<-6?11:1;
+  else if(e<.045&&cont<.42)b=2;
+  else if(temp<-7&&e>.25)b=GEO_B_GLACIER;
+  else if(temp<-3||e>1.02)b=6;
+  else if(e>.92)b=5;
+  else if(temp<1.5&&precip<.36)b=GEO_B_TUNDRA;
+  else if(precip<.20&&temp>14)b=7;
+  else if(e<.11&&precip>.58)b=9;
+  else if(temp>20&&precip>.60)b=GEO_B_RAIN;
+  else if(temp>17&&precip>.30&&precip<=.52)b=GEO_B_SAVANNA;
+  else if(precip>.44)b=4;
+  else if(temp>=4&&temp<=15&&precip<.42)b=GEO_B_STEPPE;
+  else b=3;
+  if(geoRivers.has(geoKey(x,y)))b=1;
+  return[b,geoClamp(Math.round(e*6.4),-3,10)];
+}
+function geoStats(){
+  geoInit();
+  const{step,x0,y0,gw,gh}=GEO_GRID;
+  let land=0,total=0,peak=-9;const biomes={};
+  for(let j=0;j<gh;j+=2)for(let i=0;i<gw;i+=2){
+    const x=x0+i*step,y=y0+j*step,f=geoField(x,y);
+    total++;if(f[2]>=.015)land++;peak=Math.max(peak,f[2]);
+    biomes[f[0]]=(biomes[f[0]]||0)+1;
+  }
+  const P=geoMakePlates();
+  return{seed,worldW:gw*step,worldH:gh*step,landRatio:Math.round(land/total*1000)/1000,
+    continents:P.conts.length,islandArcs:P.arcs.length,isles:P.isles.length,
+    boundaries:P.bounds.map(b=>b.kind),equatorY:Math.round(geoEquatorY),
+    peak:Math.round(peak*100)/100,biomeKinds:Object.keys(biomes).length,
+    biomes,landmarks:geoLandmarks.length,rivers:geoRiverPaths.length};
+}
+try{
+  const bar=document.getElementById('bigMapBar');
+  if(bar){
+    const sd=document.createElement('span');
+    sd.id='seedInfo';sd.style.cssText='padding:8px 12px;border-radius:999px;'
+      +'background:rgba(12,22,16,.82);color:#ffe9a8;font-size:12px;pointer-events:auto';
+    bar.appendChild(sd);
+    const upd=()=>{sd.textContent='🌍 世界种子 '+seed;};
+    upd();setInterval(upd,2000);
+  }
+  const nb=document.getElementById('newBtn');
+  if(nb&&nb.parentNode){
+    const inp=document.createElement('input');
+    inp.id='seedInput';inp.placeholder='世界种子(留空随机)';
+    inp.style.cssText='display:block;margin:8px auto;padding:8px 12px;border-radius:999px;'
+      +'border:1px solid rgba(255,255,255,.4);background:rgba(10,16,12,.75);color:#fff;'
+      +'text-align:center;font-size:13px;width:min(260px,80%)';
+    nb.parentNode.insertBefore(inp,nb.nextSibling);
+    inp.addEventListener('input',()=>{
+      const v=inp.value.trim();
+      if(!v){window.__pendingSeed=null;return;}
+      let h=0;for(let i=0;i<v.length;i++)h=(Math.imul(h,31)+v.charCodeAt(i))|0;
+      window.__pendingSeed=Math.abs(h)%1000000000;
+    });
+  }
+}catch(e){}
+window.__wilds.geo={field:geoField,climate:window.__geoClimate,stats:geoStats,
+  plates:()=>geoMakePlates(),
+  newSeed:n=>{window.__pendingSeed=n;newWorld();geoSeed=null;geoInit();geoBuildLandmarkParts();return geoStats();},
   landmarks:()=>{geoInit();return geoLandmarks;},
   rivers:()=>{geoInit();return geoRiverPaths;},
   falls:()=>{geoInit();return geoFalls;},
   lakes:()=>{geoInit();return geoLakes;},
   riverTiles:()=>geoRivers.size,spacing:geoSpacing,
+  riverInfo:()=>{geoInit();let maxOrder=0,wide=0,ox=0,rap=0;
+    for(const r of geoRivers.values()){maxOrder=Math.max(maxOrder,r.order||1);
+      if((r.order||1)>=4)wide++;if(r.oxbow)ox++;if(r.rapid)rap++;}
+    return{tiles:geoRivers.size,maxOrder,wideTiles:wide,oxbowTiles:ox,rapids:rap,
+      falls:geoFalls.length,paths:geoRiverPaths.length};},
+  riverAt:(x,y)=>geoRivers.get(geoKey(x,y))||null,
   migrate:geoMigratePlayer,version:GEO_VER};
+
+
+
+/* ================= 2.1 稳定性/区块流式/GPU光影/特效湍流 =================
+   崩溃根因修复:大地图缩小重绘数十万格(每格 getB 还做 5x5 建筑邻近
+   检查)导致主线程长阻塞/看似崩溃;现大地图自适应步长+离屏缓存,
+   建筑邻近改集合缓存,区块环形优先级分帧预取,视口 overscan 无黑边,
+   存档超限自动裁剪重试,帧错误自动降级。GPU:WebGL 着色器后处理
+   (动态内部分辨率+空间超分锐化/昼夜色温/暗角/阳光辉光),浏览器
+   无法调用真 DLSS/硬件光追,这是 GPU 等效实现。 */
+let _builtSet=null,_builtSig='';
+function geoBuiltNearFast(x,y){
+  if(!S.st)return false;
+  const n=Object.keys(S.st).length;
+  const sig=n+':'+seed;
+  if(sig!==_builtSig){
+    _builtSig=sig;_builtSet=new Set();
+    for(const k in S.st){
+      const st=S.st[k];if(!st||!st.t||st.t==='gone')continue;
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+        _builtSet.add((st.x+dx)+','+(st.y+dy));
+    }
+  }
+  return _builtSet.has(x+','+y);
+}
+geoBuiltNear=geoBuiltNearFast;
+/* 大地图离屏缓存:同中心/缩放/迷雾不重绘 */
+let _mapCache={key:'',cv:null};
+const _drawBigMapPerf=drawBigMap;
+drawBigMap=function(){
+  const wrap=$('bigMap'),cv2=$('bigMapCv');
+  if(!wrap||!cv2||!mapOpen)return _drawBigMapPerf();
+  const key=[seed,mapScale.toFixed(2),Math.round(mapCx/6),Math.round(mapCy/6),
+    mapFog?1:0,wrap.clientWidth,wrap.clientHeight,
+    Math.round(S.px/10),Math.round(S.py/10),
+    S.explored?Object.keys(S.explored).length>>6:0].join('|');
+  if(_mapCache.key===key&&_mapCache.cv){
+    const c=cv2.getContext('2d');
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    c.setTransform(1,0,0,1,0,0);
+    c.drawImage(_mapCache.cv,0,0);
+    return;
+  }
+  _drawBigMapPerf();
+  try{
+    if(!_mapCache.cv)_mapCache.cv=document.createElement('canvas');
+    _mapCache.cv.width=cv2.width;_mapCache.cv.height=cv2.height;
+    _mapCache.cv.getContext('2d').drawImage(cv2,0,0);
+    _mapCache.key=key;
+  }catch(e){}
+};
+/* 区块流式预取:环形优先级(前方优先),每帧 3.5ms 预算分片 */
+let _streamQ=[],_streamT=0;
+function streamChunks(dt){
+  if(!running||S.dead>0)return;
+  if(realmAt(Math.floor(S.px),Math.floor(S.py))||dgLoc(Math.floor(S.px),Math.floor(S.py)))return;
+  _streamT-=dt;
+  if(_streamT<=0){
+    _streamT=.3;
+    const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
+    const fx=S.fx||0,fy=S.fy||0,q=[];
+    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+      const cx=pcx+dx,cy=pcy+dy;
+      if(chunks.has((cx+32768)*65536+(cy+32768)))continue;
+      const ahead=dx*fx+dy*fy;
+      q.push([Math.hypot(dx,dy)-ahead*1.6,cx,cy]);
+    }
+    q.sort((a,b)=>a[0]-b[0]);
+    _streamQ=q.slice(0,28);
+  }
+  const t0=performance.now();
+  while(_streamQ.length&&performance.now()-t0<3.5){
+    const it=_streamQ.shift();
+    try{chunk(it[1],it[2]);}catch(e){}
+  }
+}
+/* 风场湍流:粒子加噪声风+随机寿命缓动(改 updateParticles) */
+let windT=0,windX=0,windY=0;
+const _updateParticlesFx=updateParticles;
+updateParticles=function(dt){
+  windT+=dt;
+  windX=Math.sin(windT*.37)*.55+Math.sin(windT*1.13)*.25;
+  windY=Math.cos(windT*.29)*.4+Math.sin(windT*.83)*.2;
+  for(const q of particles){
+    const turb=Math.sin(q.t*5.1+q.ph*3.7)*.6;
+    if(q.kind==='leaf'||q.kind==='snow'||q.kind==='smoke'||q.kind==='firefly'){
+      q.vx+=(windX+turb*.4)*dt*1.6;
+      q.vy+=(windY+Math.cos(q.t*4.3+q.ph)*.3)*dt*1.2;
+      q.vx*=(1-dt*.7);q.vy*=(1-dt*.7);
+    }else if(q.kind==='flame'){
+      q.vx+=Math.sin(q.t*11+q.ph*5)*dt*2.2;   /* 火光摇曳 */
+    }
+  }
+  _updateParticlesFx(dt);
+};
+/* GPU 后处理层 */
+const GPUFX={ok:false,scale:.85,frames:0,enabled:true};
+(function initGpuFx(){
+  try{
+    const app=document.getElementById('app');
+    const glCv=document.createElement('canvas');
+    glCv.id='gpuFx';
+    glCv.style.cssText='position:absolute;inset:0;width:100%;height:100%;'
+      +'pointer-events:none;z-index:6';
+    app.appendChild(glCv);
+    const gl=glCv.getContext('webgl',{alpha:false,antialias:false,
+      preserveDrawingBuffer:false});
+    if(!gl)return;
+    const vs=`attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+    const fs=`precision mediump float;varying vec2 v;
+      uniform sampler2D tex;uniform vec2 res;uniform float time;
+      uniform float dayF;uniform float sharp;
+      void main(){
+        vec2 uv=vec2(v.x,1.-v.y);
+        vec2 px=1./res;
+        vec3 c=texture2D(tex,uv).rgb;
+        vec3 blur=(texture2D(tex,uv+vec2(px.x,0.)).rgb
+          +texture2D(tex,uv-vec2(px.x,0.)).rgb
+          +texture2D(tex,uv+vec2(0.,px.y)).rgb
+          +texture2D(tex,uv-vec2(0.,px.y)).rgb)*.25;
+        c+= (c-blur)*sharp;                       /* 空间超分锐化 */
+        /* 材质法线浮雕:亮度梯度作法线,方向光逐像素受光 */
+        float lx=dot(texture2D(tex,uv+vec2(px.x,0.)).rgb,vec3(.299,.587,.114))
+                -dot(texture2D(tex,uv-vec2(px.x,0.)).rgb,vec3(.299,.587,.114));
+        float ly=dot(texture2D(tex,uv+vec2(0.,px.y)).rgb,vec3(.299,.587,.114))
+                -dot(texture2D(tex,uv-vec2(0.,px.y)).rgb,vec3(.299,.587,.114));
+        vec3 nrm=normalize(vec3(-lx*6.,-ly*6.,1.));
+        vec3 ldir=normalize(vec3(-.55,-.75,.85));
+        float diff=max(dot(nrm,ldir),0.);
+        c*= .82+.36*diff*dayF+.10*(1.-dayF);
+        /* 高光:水面/金属/湿润表面(高亮低饱和区)镜面反射 */
+        float lum0=dot(c,vec3(.299,.587,.114));
+        float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+        float spec=pow(max(dot(reflect(-ldir,nrm),vec3(0.,0.,1.)),0.),24.)
+          *smoothstep(.55,.9,lum0)*(1.-smoothstep(.05,.4,sat));
+        c+=vec3(.9,.95,1.)*spec*.35;
+        /* 自发光:高饱和亮色(冥灯/圣光/熔岩)辉光增强 */
+        c+=c*smoothstep(.5,.95,lum0)*smoothstep(.25,.6,sat)*.45;
+        /* 程序化材质颗粒:毛发/石纹/布料微纹理,像素阶梯量化保清晰 */
+        float grain=fract(sin(dot(floor(v*res/2.),vec2(12.9898,78.233)))*43758.5453);
+        c*= .96+grain*.07;
+        float lum=dot(c,vec3(.299,.587,.114));
+        c=mix(vec3(lum),c,1.12);                  /* 饱和度 */
+        c=(c-.5)*1.06+.5;                         /* 对比 */
+        vec3 warm=vec3(1.06,1.0,.90),cool=vec3(.88,.96,1.14);
+        c*=mix(cool,warm,dayF);                   /* 昼夜色温 */
+        vec2 d=v-.5;
+        float vig=1.-dot(d,d)*.55;
+        c*=vig;                                   /* 暗角/软阴影感 */
+        vec2 sun=vec2(.78,.82);
+        float glow=pow(max(0.,1.-distance(v,sun)*1.4),3.)*.16*dayF;
+        c+=vec3(1.,.86,.6)*glow;                  /* 阳光体积辉光 */
+        gl_FragColor=vec4(c,1.);
+      }`;
+    function sh(type,src){const o=gl.createShader(type);
+      gl.shaderSource(o,src);gl.compileShader(o);
+      if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))return null;return o;}
+    const vsh=sh(gl.VERTEX_SHADER,vs),fsh=sh(gl.FRAGMENT_SHADER,fs);
+    if(!vsh||!fsh)return;
+    const prog=gl.createProgram();
+    gl.attachShader(prog,vsh);gl.attachShader(prog,fsh);gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;
+    gl.useProgram(prog);
+    const buf=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),
+      gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(prog,'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    GPUFX.gl=gl;GPUFX.cv=glCv;GPUFX.prog=prog;GPUFX.ok=true;
+    GPUFX.u={res:gl.getUniformLocation(prog,'res'),
+      time:gl.getUniformLocation(prog,'time'),
+      dayF:gl.getUniformLocation(prog,'dayF'),
+      sharp:gl.getUniformLocation(prog,'sharp')};
+  }catch(e){GPUFX.ok=false;}
+})();
+function drawGpuFx(t){
+  if(!GPUFX.ok||!GPUFX.enabled||!running)return;
+  if(PERF.level>=2)return;                        /* 极速档关后处理保帧 */
+  const gl=GPUFX.gl,cvEl=document.getElementById('view');
+  /* 动态内部分辨率:帧时间富余升清晰,不足降分辨率保流畅 */
+  if(++GPUFX.frames%50===0){
+    if(PERF.ema>21&&GPUFX.scale>.55)GPUFX.scale-=.1;
+    else if(PERF.ema<14.5&&GPUFX.scale<1)GPUFX.scale+=.07;
+  }
+  const w=Math.max(2,Math.round(W*GPUFX.scale)),
+        h=Math.max(2,Math.round(H*GPUFX.scale));
+  if(GPUFX.cv.width!==w||GPUFX.cv.height!==h){
+    GPUFX.cv.width=w;GPUFX.cv.height=h;gl.viewport(0,0,w,h);
+  }
+  try{
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cvEl);
+    gl.uniform2f(GPUFX.u.res,w,h);
+    gl.uniform1f(GPUFX.u.time,t);
+    let dayF=.85;
+    try{const di=dayInfo();dayF=Math.max(0,Math.min(1,1-di.dark*1.15));}catch(e){}
+    gl.uniform1f(GPUFX.u.dayF,dayF);
+    gl.uniform1f(GPUFX.u.sharp,GPUFX.scale<.95?1.15:.55);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }catch(e){GPUFX.enabled=false;}
+}
+const _renderPerf=render;
+render=function(t){_renderPerf(t);try{drawGpuFx(t);}catch(e){}};
+const _updatePerf=update;
+update=function(dt){_updatePerf(dt);try{streamChunks(dt);}catch(e){}};
+window.__wilds.perf={gpu:GPUFX,streamQueue:()=>_streamQ.length,
+  setMapScale:v=>{mapScale=v;},getMapScale:()=>mapScale,
+  drawMapMs:()=>{const t0=performance.now();drawBigMap();return performance.now()-t0;},
+  mapCache:()=>_mapCache.key,builtNear:geoBuiltNearFast};
+
+/* ================= 2.1 实体材质图集:程序化 albedo/normal/rough/emissive =================
+   每类材质(毛发/鳞片/树皮/石纹/金属/布料/羽毛/叶片/骨骼/水晶/熔岩/
+   圣光/暗影/雪面)生成 64x64 albedo 细节,由高度场 Sobel 求法线贴图,
+   附粗糙度与自发光遮罩;绘制时按填充色分类选材质,以缓存 CanvasPattern
+   叠加到实体/建筑/方块表面(overlay 混合),与 GPU 后处理逐像素光照合并
+   成一套:CPU 材质纹理 + GPU 法线浮雕/高光/自发光。极速档自动关闭。 */
+const MAT_TYPES=['fur','scale','bark','stone','metal','cloth','feather','leaf','bone','crystal','magma','holy','shadow','snow'];
+const MAT_ATLAS={};
+function matHash(x,y,s){let h=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return h-Math.floor(h);}
+function matHeight(type,x,y){
+  const n=matHash(x>>1,y>>1,type.length*13),n2=matHash(x,y,type.length*29);
+  switch(type){
+    case 'fur':return .5+.5*Math.sin((x+y*2.7)*1.9+n*4);
+    case 'scale':{const cx=(x%10)-5,cy=(y%8)-4;return Math.max(0,1-Math.hypot(cx,cy*1.3)/5);}
+    case 'bark':return .5+.5*Math.sin(x*2.2+n*6)+ (n2>.93?-.5:0);
+    case 'stone':return n*.7+n2*.3;
+    case 'metal':return .55+.25*Math.sin(y*3.1)+n2*.12;
+    case 'cloth':return ((x+y)%2?.62:.38)+n2*.1;
+    case 'feather':return .5+.5*Math.sin((x*.7+y*1.6)+n*3);
+    case 'leaf':return .45+.4*Math.sin(x*1.3+y*.6+n*5);
+    case 'bone':return .6+n*.25+(n2>.95?-.35:0);
+    case 'crystal':return Math.abs(((x+y)%14)/7-1);
+    case 'magma':return n>.78?.15:.75+n2*.2;
+    case 'holy':return .65+.35*Math.sin(Math.atan2(y-32,x-32)*8);
+    case 'shadow':return .4+.4*Math.sin(x*.35+y*.9+n*6);
+    case 'snow':return .8+n2*.2;
+    default:return n;
+  }
+}
+function buildMaterialAtlas(){
+  for(const type of MAT_TYPES){
+    const S=64,alb=document.createElement('canvas');alb.width=alb.height=S;
+    const nor=document.createElement('canvas');nor.width=nor.height=S;
+    const rgh=document.createElement('canvas');rgh.width=rgh.height=S;
+    const emi=document.createElement('canvas');emi.width=emi.height=S;
+    const a=alb.getContext('2d'),nc=nor.getContext('2d'),r=rgh.getContext('2d'),e=emi.getContext('2d');
+    const ai=a.createImageData(S,S),ni=nc.createImageData(S,S),ri=r.createImageData(S,S),ei=e.createImageData(S,S);
+    const roughBase={metal:.25,crystal:.15,snow:.35,magma:.6,holy:.3,shadow:.5,scale:.4,bone:.55}[type]||.8;
+    const emisBase={magma:.9,holy:.75,shadow:.45,crystal:.3}[type]||0;
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+      const i=(y*S+x)*4,h=matHeight(type,x,y);
+      const lum=118+h*118;
+      ai.data[i]=ai.data[i+1]=ai.data[i+2]=lum;ai.data[i+3]=255;
+      const dx=matHeight(type,(x+1)%S,y)-matHeight(type,(x-1+S)%S,y);
+      const dy=matHeight(type,x,(y+1)%S)-matHeight(type,x,(y-1+S)%S);
+      const inv=1/Math.hypot(dx*2.2,dy*2.2,1);
+      ni.data[i]=(-dx*2.2*inv*.5+.5)*255;ni.data[i+1]=(-dy*2.2*inv*.5+.5)*255;
+      ni.data[i+2]=(inv*.5+.5)*255;ni.data[i+3]=255;
+      const rv=Math.max(0,Math.min(1,roughBase+(h-.5)*.35))*255;
+      ri.data[i]=ri.data[i+1]=ri.data[i+2]=rv;ri.data[i+3]=255;
+      const ev=Math.max(0,emisBase*(type==='magma'?(h<.3?1:.08):h))*255;
+      ei.data[i]=ei.data[i+1]=ei.data[i+2]=ev;ei.data[i+3]=255;
+    }
+    a.putImageData(ai,0,0);nc.putImageData(ni,0,0);r.putImageData(ri,0,0);e.putImageData(ei,0,0);
+    MAT_ATLAS[type]={albedo:alb,normal:nor,rough:rgh,emissive:emi,
+      roughBase,emisBase,pattern:null};
+  }
+}
+try{buildMaterialAtlas();}catch(e){}
+function matPattern(type){
+  const m=MAT_ATLAS[type];if(!m)return null;
+  if(!m.pattern)try{m.pattern=ctx.createPattern(m.albedo,'repeat');}catch(e){}
+  return m.pattern;
+}
+function matForColor(col){
+  if(typeof col!=='string'||col[0]!=='#'||col.length<7)return null;
+  const r=parseInt(col.slice(1,3),16),g=parseInt(col.slice(3,5),16),b=parseInt(col.slice(5,7),16);
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx? (mx-mn)/mx:0;
+  if(mx>225&&sat<.18)return 'snow';
+  if(sat<.14)return mx>150?'bone':'stone';
+  if(g>r&&g>b)return 'leaf';
+  if(b>r&&b>g)return sat>.45?'crystal':'cloth';
+  if(r>g&&r>b){
+    if(g>150&&b<110)return 'metal';            /* 金黄 */
+    if(g<90&&b<90)return 'magma';              /* 深红熔岩/血魂 */
+    if(b>g)return 'shadow';                    /* 紫红暗影 */
+    return 'bark';                             /* 棕木/皮毛 */
+  }
+  return 'cloth';
+}
+let _matOverlayOn=true;
+const _polyMat=poly;
+poly=function(pts,col){
+  _polyMat(pts,col);
+  if(!_matOverlayOn)return;
+  try{
+    if(typeof PERF!=='undefined'&&PERF.level>=2)return;
+    if(!pts||pts.length<3)return;
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const p of pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}
+    if(x1-x0<TS*.55||y1-y0<TS*.3)return;
+    const type=matForColor(col);if(!type)return;
+    const pat=matPattern(type);if(!pat)return;
+    ctx.save();
+    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.clip();
+    ctx.globalAlpha=.15;ctx.globalCompositeOperation='overlay';
+    ctx.fillStyle=pat;ctx.fillRect(x0,y0,x1-x0,y1-y0);
+    ctx.restore();
+  }catch(e){_matOverlayOn=false;}
+};
+window.__wilds.materials={atlas:MAT_ATLAS,types:MAT_TYPES,forColor:matForColor,
+  setOverlay:v=>{_matOverlayOn=!!v;},get overlay(){return _matOverlayOn;}};
+
+/* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
+   吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
+   最合理落点(贴已有建筑对齐墙线/地板/同高层优先,距瞄准点近优先);
+   放完一块按最近两次放置方向推断意图,下一个预览自动吸附到延续位
+   置(沿墙续排→补角→蛇形铺地→向上叠层);破坏完自动吸附相邻同类。
+   鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
+   蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
+   方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
+const BUILD_VER=['2.1 · 智 能 建 造 与 地 球 世 界','2.1 · SMART BUILD & LIVING PLANET'];
+try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1')&&!tv.textContent.includes('测试模式'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},1200);
+let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false;
+const buildUndoStack=[];
+function isDecorObj(o){return o===3||o===4||o===5||o===8||o===9;}
+function clearDecor(x,y){
+  const o=objAt(x,y);
+  if(!isDecorObj(o))return false;
+  S.dep[x+','+y]=S.time+1e9;
+  try{FC.o.delete(fcKey(x,y));}catch(e){} /* 帧缓存失效:否则同帧 objAt 仍报装饰,地面挖不动且重复返还 */
+  const drop={3:['berry',1,'浆果'],8:['reed',2,'芦苇'],9:['mushroom',2,'蘑菇'],5:['stick',1,'木棍']}[o];
+  if(drop){S.inv[drop[0]]=(S.inv[drop[0]]||0)+drop[1];
+    floatText(x+.5,y,'清掉装饰 +'+drop[1]+' '+drop[2],'#c8f0b8');
+    spawnDrop(x+.5,y+.5,drop[0],drop[1]);}
+  else floatText(x+.5,y,'清掉花草','#c8f0b8');
+  spawnP(x+.5,y+.5,'leaf',5);
+  return true;
+}
+function buildFacingTile(){return{x:Math.floor(S.px+S.fx*1.05),y:Math.floor(S.py+S.fy*1.05)};}
+function placeValidAt(x,y){
+  if(Math.hypot(x+.5-S.px,y+.5-S.py)>4.05)return false;
+  const st=stAt(x,y);
+  if(BLOCKS[selBlock]&&st&&st.t==='block'){
+    if(st.kind!==selBlock||(st.lv||1)>=3)return false;
+    return !cellFreeForPlace(x,y,true);
+  }
+  if((selBlock==='roofWood'||selBlock==='roofStone')&&st&&st.t!=='gone'
+     &&!['wall','stoneWall','door','window','roofWood','roofStone'].includes(st.t)
+     &&!st.roof)return true;
+  return !cellFreeForPlace(x,y,false);
+}
+function snapScore(x,y,raw){
+  let s=-Math.hypot(x-raw.x,y-raw.y)*2.2-Math.hypot(x+.5-S.px,y+.5-S.py)*.25;
+  let adj=0;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+    const st=stAt(x+dx,y+dy);
+    if(st&&(st.t==='block'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'
+      ||st.t==='door'||st.t==='fence'||st.t==='rfloor'||st.t==='vfloor')){
+      adj++;s+=2.6;                                   /* 贴已有建筑对齐 */
+      if(Math.abs(groundHAt(x,y)-groundHAt(x+dx,y+dy))<.6)s+=1.1; /* 同高层 */
+      if(buildLast&&(x+dx===buildLast.x||y+dy===buildLast.y))s+=1.4; /* 对齐墙线 */
+    }
+  }
+  if(adj>=2)s+=2.2;                                   /* 补角位优先 */
+  const st=stAt(x,y);
+  if(st&&st.t==='block'&&BLOCKS[selBlock]&&st.kind===selBlock)s+=2.4; /* 叠层 */
+  if(buildHint&&x===buildHint.x&&y===buildHint.y)s+=3.2;
+  return s;
+}
+let _snapCache={k:'',v:null,t:0};
+function snapPlaceTile(raw){
+  if(!raw)return raw;
+  const _ck=raw.x+','+raw.y+','+selBlock+','+Math.floor(S.px)+','+Math.floor(S.py)
+    +','+(buildHint?buildHint.x+','+buildHint.y:'-');
+  const _now=performance.now();
+  if(_snapCache.k===_ck&&_now-_snapCache.t<160)return _snapCache.v;
+  const _res=snapPlaceTileInner(raw);
+  _snapCache={k:_ck,v:_res,t:_now};
+  return _res;
+}
+function snapPlaceTileInner(raw){
+  /* 意图延续:瞄准点进入预测位一格内,磁吸到预测位 */
+  if(buildHint&&performance.now()-buildHint.t<6000
+     &&Math.abs(raw.x-buildHint.x)+Math.abs(raw.y-buildHint.y)<=1
+     &&placeValidAt(buildHint.x,buildHint.y))
+    return{x:buildHint.x,y:buildHint.y,snapped:true};
+  if(placeValidAt(raw.x,raw.y))return{x:raw.x,y:raw.y};
+  /* 目标不可放:周围一圈智能吸附最合理落点(含垫高台阶位) */
+  let best=null,bs=-1e9;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const x=raw.x+dx,y=raw.y+dy;
+    if(!placeValidAt(x,y))continue;
+    const s=snapScore(x,y,raw);
+    if(s>bs){bs=s;best={x,y,snapped:true};}
+  }
+  return best||{x:raw.x,y:raw.y};
+}
+function predictNextPlace(x,y,dx,dy){
+  const cands=[];
+  if(dx||dy){
+    cands.push([x+dx,y+dy]);                          /* 沿墙/地板续排 */
+    cands.push([x+dx+dy,y+dy+dx],[x+dx-dy,y+dy-dx]);  /* 补角 */
+    cands.push([x+dy,y+dx],[x-dy,y-dx]);              /* 蛇形换行 */
+    cands.push([x+dy-dx,y+dx-dy],[x-dy-dx,y-dx-dy]);
+  }
+  if(BLOCKS[selBlock])cands.push([x,y]);              /* 向上叠层 */
+  cands.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+  for(const[cx,cy]of cands)if(placeValidAt(cx,cy))return{x:cx,y:cy,t:performance.now()};
+  return null;
+}
+function alignDirFor(x,y){
+  const wallLikeAt=(a,b)=>{const st=stAt(a,b);
+    return st&&['wall','stoneWall','window','door','fence','block'].includes(st.t);};
+  if(wallLikeAt(x-1,y)||wallLikeAt(x+1,y))return'x';
+  if(wallLikeAt(x,y-1)||wallLikeAt(x,y+1))return'y';
+  return Math.abs(S.fx)>=Math.abs(S.fy)?'x':'y';
+}
+const _placeSelectedBuild=placeSelected;
+placeSelected=function(etx,ety){
+  const raw=etx!==undefined?{x:etx,y:ety}:buildFacingTile();
+  const snap=(combatState||destroyMode||buildNoSnap)?raw:snapPlaceTile(raw);
+  const k=snap.x+','+snap.y;
+  const prevSt=S.st[k]?JSON.parse(JSON.stringify(S.st[k])):null;
+  const invBefore={};for(const key in S.inv)invBefore[key]=S.inv[key];
+  _placeSelectedBuild(snap.x,snap.y);
+  const nowSt=S.st[k]||null;
+  const changed=JSON.stringify(nowSt)!==JSON.stringify(prevSt);
+  if(!changed)return;
+  try{fcClear();}catch(e){}
+  S.cd=Math.max(S.cd||0,.2);
+  /* 方向性物品自动对齐墙线朝向 */
+  if(nowSt&&['door','fence','ladder','bed','window'].includes(nowSt.t))
+    nowSt.dir=alignDirFor(snap.x,snap.y);
+  const delta={};
+  for(const key in S.inv){const d=(S.inv[key]||0)-(invBefore[key]||0);if(d)delta[key]=d;}
+  buildUndoStack.push({x:snap.x,y:snap.y,prevSt,delta,t:performance.now()});
+  if(buildUndoStack.length>40)buildUndoStack.shift();
+  let dx=0,dy=0;
+  if(buildLast&&Math.abs(snap.x-buildLast.x)+Math.abs(snap.y-buildLast.y)===1){
+    dx=snap.x-buildLast.x;dy=snap.y-buildLast.y;
+  }else if(Math.abs(S.fx)>=Math.abs(S.fy))dx=S.fx>=0?1:-1;
+  else dy=S.fy>=0?1:-1;
+  buildLast={x:snap.x,y:snap.y,dx,dy,t:performance.now()};
+  buildHint=predictNextPlace(snap.x,snap.y,dx,dy);
+  if(buildHint){
+    touchTarget={x:buildHint.x,y:buildHint.y,t:performance.now()};
+    addRing(buildHint.x+.5,buildHint.y+.5,.55,'140,255,170');
+  }
+  if(snap.snapped)addRing(snap.x+.5,snap.y+.5,.5,'255,230,150');
+  syncUndoBtn();
+};
+function undoBuild(){
+  while(buildUndoStack.length&&performance.now()-buildUndoStack[buildUndoStack.length-1].t>30000)
+    buildUndoStack.pop();
+  const u=buildUndoStack.pop();
+  if(!u){toast('没有可撤销的放置(30秒内有效)');syncUndoBtn();return;}
+  const k=u.x+','+u.y;
+  if(u.prevSt)S.st[k]=u.prevSt;else delete S.st[k];
+  for(const key in u.delta)S.inv[key]=Math.max(0,(S.inv[key]||0)-u.delta[key]);
+  rebuildFires();buildHint={x:u.x,y:u.y,t:performance.now()};
+  touchTarget={x:u.x,y:u.y,t:performance.now()};
+  spawnP(u.x+.5,u.y+.5,'star',6);
+  toast('↩️ 已撤销放置,材料已返还');
+  SFX.ui();updateHud();save();syncUndoBtn();
+}
+function syncUndoBtn(){
+  const b=document.getElementById('undoBtn');if(!b)return;
+  const fresh=buildUndoStack.length
+    &&performance.now()-buildUndoStack[buildUndoStack.length-1].t<30000;
+  b.style.display=fresh?'block':'none';
+}
+try{
+  const ub=document.createElement('button');
+  ub.id='undoBtn';ub.type='button';ub.textContent='↩️撤销';
+  ub.style.cssText='display:none;position:absolute;right:calc(22px + var(--safe-right,0px));'
+    +'bottom:calc(282px + var(--safe-bottom,0px));width:58px;height:58px;border-radius:50%;'
+    +'border:2px solid rgba(255,255,255,.4);background:rgba(120,90,40,.88);color:#fff;'
+    +'font:700 13px var(--font,sans-serif);z-index:36;touch-action:none';
+  ub.addEventListener('pointerdown',e=>{e.preventDefault();undoBuild();});
+  document.getElementById('app').appendChild(ub);
+  setInterval(syncUndoBtn,1500);
+}catch(e){}
+/* 触摸拖动:沿吸附路径逐格连续建造/破坏(直线插值不漏格) */
+function buildLineTiles(a,b){
+  const tiles=[],n=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y));
+  for(let i=0;i<=n;i++)
+    tiles.push({x:Math.round(a.x+(b.x-a.x)*(n?i/n:0)),
+                y:Math.round(a.y+(b.y-a.y)*(n?i/n:0))});
+  return tiles;
+}
+function dragBuildTo(tile){
+  if(combatState||Math.hypot(tile.x+.5-S.px,tile.y+.5-S.py)>4.05)return;
+  const from=buildDragLast||tile;
+  for(const t of buildLineTiles(from,tile)){
+    if(destroyMode){
+      if(!buildDestroyQueue.some(q=>q.x===t.x&&q.y===t.y))buildDestroyQueue.push(t);
+      destroyTarget=t;btnDestroy=true;
+    }else if(!buildDragLast||t.x!==buildDragLast.x||t.y!==buildDragLast.y){
+      if(!placeMaterialOk()){toast('材料不够了,连续建造已停');buildDragLast=tile;return;}
+      buildNoSnap=true;try{placeSelected(t.x,t.y);}finally{buildNoSnap=false;}
+    }
+    buildDragLast=t;
+  }
+  buildDragLast=tile;
+}
+function placeMaterialOk(){
+  if(BLOCKS[selBlock])return (S.inv[selBlock]||0)>=1;
+  const item={craftTable:'craftTable',furnace:'furnace',bed:'bed',
+    blastFurnace:'blastFurnace',torch:'torch',enchantTable:'enchantTable',
+    bookshelf:'bookshelf',chest:'chest',door:'door',roofWood:'roofWood',
+    roofStone:'roofStone',window:'window',lamp:'lamp',fence:'fence',
+    ladder:'ladder'}[selBlock];
+  if(item)return (S.inv[item]||0)>=1;
+  return true; /* 营火/墙/TNT 走制作材料,失败自有提示 */
+}
+/* 破坏后自动吸附相邻同类/下一块 */
+function nextDestroyTarget(x,y,wasT,wasKind){
+  let best=null,bs=-1e9;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const nx=x+dx,ny=y+dy;
+    if(Math.hypot(nx+.5-S.px,ny+.5-S.py)>4.05)continue;
+    const st=stAt(nx,ny);let s=0;
+    if(st&&!st.village&&!['treasure','crop','dgChest','dgGate','dgDown','dgUp','cave'].includes(st.t)){
+      s=10+(st.t===wasT?6:0)+(wasKind&&st.kind===wasKind?6:0);
+    }else if(!st&&getB(nx,ny)>=2&&getB(nx,ny)!==8&&!isDecorObj(objAt(nx,ny))&&objAt(nx,ny)===0)s=3;
+    else continue;
+    s-=Math.hypot(dx,dy);
+    if(s>bs){bs=s;best={x:nx,y:ny};}
+  }
+  return best;
+}
+const _destroyActBuild=destroyAct;
+destroyAct=function(etx,ety){
+  const tx=etx!==undefined?etx:Math.floor(S.px+S.fx*1.05);
+  const ty=ety!==undefined?ety:Math.floor(S.py+S.fy*1.05);
+  const k=tx+','+ty;
+  const before=JSON.stringify([S.st[k]||null,S.terr[k],S.dep[k]]);
+  const st0=stAt(tx,ty),wasT=st0?st0.t:null,wasKind=st0?st0.kind:null;
+  _destroyActBuild(etx,ety);
+  try{fcClear();}catch(e){}
+  const after=JSON.stringify([S.st[k]||null,S.terr[k],S.dep[k]]);
+  if(before!==after&&destroyMode){
+    const nx=nextDestroyTarget(tx,ty,wasT,wasKind);
+    if(nx){
+      destroyTarget=nx;
+      touchTarget={x:nx.x,y:nx.y,t:performance.now()};
+      faceTile(nx.x,nx.y);
+      addRing(nx.x+.5,nx.y+.5,.5,'255,150,130');
+    }
+  }
+};
+window.__wilds.build={snap:snapPlaceTile,predict:predictNextPlace,undo:undoBuild,
+  place:(x,y)=>placeSelected(x,y),destroy:(x,y)=>destroyAct(x,y),
+  select:k=>{selBlock=k;destroyMode=false;},setDestroy:v=>{destroyMode=!!v;},
+  get selBlock(){return selBlock;},get destroyMode(){return destroyMode;},
+  drag:dragBuildTo,materialOk:placeMaterialOk,
+  clearDecor,placeValidAt,nextDestroy:nextDestroyTarget,
+  get hint(){return buildHint;},get undoStack(){return buildUndoStack;},
+  version:BUILD_VER};
 
 hasSave=load();
 if(!hasSave)newWorld();
@@ -17592,7 +18373,7 @@ else{startBtn.textContent='继续冒险';newBtn.hidden=false;}
 updateHud();
 applyLang(LANG);
 trObserver.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','aria-label']});
-showTitle();warmWorld();
+showTitle();setTimeout(()=>{try{warmWorld();}catch(e){}},60);
 requestAnimationFrame(frame);
 })();
 </script>
