@@ -4,15 +4,23 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**3.4 · 群系过渡与全结构**（2026-12-22）
+当前版本：**3.5 · 结构重做**（2026-12-22）
 
-3.4 让世界更连贯、更能逛：群系过渡平滑（气候场双频混排、交界楔形色加深、植被渐变，不再硬切贴边）；新增 17 种结构（女巫小屋、掠夺者前哨站、雪屋、海底神殿、沙漠神殿、丛林神庙、林地府邸、废弃营地、埋藏的宝藏、海底废墟、沉船、废弃传送门、堡垒遗迹、冥界要塞、冥界化石、天界城、天界船），地下城五层各有特征（废弃矿井、古迹废墟、要塞、试炼密室、远古城市），全部结构走 spacing/separation/salt 注册表选址互斥、战利品分级；村庄可交易（15 职业 + 流浪商人、守护者与雪傀儡守村，绿宝石货币，交易等级/库存/需求涨价，NPC 昼夜作息）；海洋活起来（海草海带珊瑚、鱼群、溺尸与守卫者、潜水氧气、船尾迹）；23 种新怪物与 23 种被动生物；云本体恢复可见；角色动作更真实、高度临界阻尼平滑、动作放慢；物品（306 种）与结构（29 种）统一 `wilds:<snake_case>` id 注册表，测试模式带 ID 生成面板。
+3.5 把 3.4 的 17 种结构全部推倒重做：每个结构逐格用实际方块构建（地板/墙/柱/阶梯屋顶/门窗/机关/宝箱都是走 block id 注册表的真实方块，有碰撞、可破坏掉落，不用特效、字符或贴图冒充）；虚拟结构原点方块与占位方块在代码层标记每座结构的原点与完整范围（玩家看不见，测试模式可开线框调试），所有结构生成前按优先级预订占位、包围盒加安全边距互斥不重叠，与村庄/遗迹/地标/Boss 领地/两界固定建筑/玩家建筑冲突时确定性移位或放弃；选址严格按群系/位面命中（沙漠神殿必在沙漠、海底神殿必沉深海、雪屋必在雪原），footprint 加边距清树木装饰不卡模型，海底结构不再被托成草地平台；地下城五层特征同步实际方块化；旧存档结构自动迁移重建（已开宝箱不重复、玩家建筑不覆盖）。
+
+此前 3.4 · 群系过渡与全结构（2026-12-22）：3.4 让世界更连贯、更能逛：群系过渡平滑（气候场双频混排、交界楔形色加深、植被渐变，不再硬切贴边）；新增 17 种结构（女巫小屋、掠夺者前哨站、雪屋、海底神殿、沙漠神殿、丛林神庙、林地府邸、废弃营地、埋藏的宝藏、海底废墟、沉船、废弃传送门、堡垒遗迹、冥界要塞、冥界化石、天界城、天界船），地下城五层各有特征（废弃矿井、古迹废墟、要塞、试炼密室、远古城市），全部结构走 spacing/separation/salt 注册表选址互斥、战利品分级；村庄可交易（15 职业 + 流浪商人、守护者与雪傀儡守村，绿宝石货币，交易等级/库存/需求涨价，NPC 昼夜作息）；海洋活起来（海草海带珊瑚、鱼群、溺尸与守卫者、潜水氧气、船尾迹）；23 种新怪物与 23 种被动生物；云本体恢复可见；角色动作更真实、高度临界阻尼平滑、动作放慢；物品（306 种）与结构（29 种）统一 `wilds:<snake_case>` id 注册表，测试模式带 ID 生成面板。
 
 此前 3.3 · 后续清零（2026-12-22）：
 
 3.3 把此前列为后续的项目做掉：路径追踪式光照（光源采样+地面反照率间接光+接触 AO+软阴影近似，非 RTX 真路径追踪，低画质档自动关）、ECS（粒子/掉落/投射物迁入组件表+系统调度，怪物/NPC/宠物混合注册）、Teardown 物理（拆支撑悬空结构倒塌、爆炸按方块硬度档破坏）、新原木/树叶按树种掉落、建筑蓝图捕获/盖章。
 
 3.2 按 Minecraft 结构/群系生成逻辑学习后改动：村庄样式由群系决定（沙漠砂岩村/雪原雪顶村/针叶云杉村/稀树金合欢村/平原橡木村，材料与地基就地取材）、房屋陈设模板池加权抽取、道路终结件、遗迹结构完整性分档与苔藓随群系湿度、石岸过渡、雪线积雪、地物不压结构。3.1 生成重构：新方块是地形格本身的一部分（同高同图层）、海滩只在海岸、新方块不顶替固定结构地貌、云层漂移平滑。
+
+## 版本亮点（3.5）
+- 实际方块结构：17 种结构 + 地下五层特征全部逐格实际方块（分层模板：地板/墙/柱/阶梯屋顶/玻璃窗/门/机关/宝箱），可破坏采集掉落对应方块。
+- 虚拟原点/占位方块：代码层标记结构原点（id/坐标/朝向/变体/种子/位面）与完整占位范围，不渲染不碰撞；测试模式可开关线框调试。
+- 结构互斥：统一占位注册表，包围盒加边距两两不相交，冲突确定性移位或放弃，不硬叠。
+- 选址与清场：群系/位面严格命中，水下结构沉水不托地，footprint 加边距清树木/装饰/自然方块，守卫刷在可达空地。
 
 ## 版本亮点（3.4）
 - 群系过渡：双频气候场混排 + 交界楔形色加深 + 植被渐变，群系交界自然衔接。
@@ -88,9 +96,11 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **3.4 · Biome Transitions & All Structures** (2026-12-22)
+Current version: **3.5 · Structure Rebuild** (2026-12-22)
 
-3.4 makes the world flow and rewards exploring it: smooth biome transitions (dual-frequency climate blending, darker wedge tinting at borders, gradual vegetation change — no more hard seams); 17 new structures (witch hut, pillager outpost, igloo, ocean monument, desert temple, jungle temple, woodland mansion, abandoned camp, buried treasure, ocean ruins, shipwreck, ruined portal, bastion remnant, Nether fortress, Nether fossil, Heaven city, Heaven ship) plus a signature feature on each dungeon floor (abandoned mineshaft, trail ruins, stronghold, trial chamber, ancient city), all placed through a spacing/separation/salt registry with tiered loot; village trading (15 professions + wandering trader, guardians and snow golems on watch, emeralds as currency, trade levels, limited stock and demand pricing, NPC day-night schedules); living oceans (seagrass, kelp, coral, fish schools, drowned and guardians, diving oxygen, boat wakes); 23 new monsters and 23 new passive creatures; clouds themselves visible again; more realistic character animation with critically-damped height smoothing and slower motion; and unified `wilds:<snake_case>` ID registries for items (306) and structures (29), with a test-mode ID spawn panel.
+3.5 rebuilds all 17 structures from 3.4 block by block: every floor, wall, pillar, stepped roof, window, door, mechanism and chest is a real block from the block-ID registry with collision and break drops — no effects, glyphs or sprites standing in for structure parts. Virtual origin and placeholder blocks mark each structure's origin and full footprint in code only (invisible in play; wireframe debug toggle in test mode), and a unified occupancy registry reserves footprints by priority so bounding boxes plus safety margin never overlap villages, ruins, landmarks, boss territories, realm buildings or player builds — conflicts shift deterministically or skip. Siting strictly matches biome/realm (desert temples in deserts, the ocean monument sunk in deep water, igloos on snowfields), footprints clear trees and decor, and underwater structures are no longer lifted onto grass platforms. Dungeon-floor features are real blocks too, and old-save structures migrate and rebuild without duplicating opened loot or overwriting player builds.
+
+Previously 3.4 · Biome Transitions & All Structures (2026-12-22): 3.4 makes the world flow and rewards exploring it: smooth biome transitions (dual-frequency climate blending, darker wedge tinting at borders, gradual vegetation change — no more hard seams); 17 new structures (witch hut, pillager outpost, igloo, ocean monument, desert temple, jungle temple, woodland mansion, abandoned camp, buried treasure, ocean ruins, shipwreck, ruined portal, bastion remnant, Nether fortress, Nether fossil, Heaven city, Heaven ship) plus a signature feature on each dungeon floor (abandoned mineshaft, trail ruins, stronghold, trial chamber, ancient city), all placed through a spacing/separation/salt registry with tiered loot; village trading (15 professions + wandering trader, guardians and snow golems on watch, emeralds as currency, trade levels, limited stock and demand pricing, NPC day-night schedules); living oceans (seagrass, kelp, coral, fish schools, drowned and guardians, diving oxygen, boat wakes); 23 new monsters and 23 new passive creatures; clouds themselves visible again; more realistic character animation with critically-damped height smoothing and slower motion; and unified `wilds:<snake_case>` ID registries for items (306) and structures (29), with a test-mode ID spawn panel.
 
 ## Overview
 
@@ -109,6 +119,12 @@ Current version: **3.4 · Biome Transitions & All Structures** (2026-12-22)
 ## Controls
 
 WASD move · Left-click attack/gather · Bottom-menu Place/Break modes then right-click · Space jump (hold to fly) · E inventory · C crafting · F interact · K mount · G boat. Touch controls with a floating joystick on mobile. The HUD stays minimal, there is no tutorial, and undiscovered items are never spoiled — exploration is yours.
+
+## What's new in 3.5
+- Real-block structures: all 17 structures plus five dungeon features built tile by tile from real blocks (layered templates: floors/walls/pillars/stepped roofs/glass windows/doors/mechanisms/chests), breakable for drops.
+- Virtual origin/placeholder blocks: code-only markers for structure origin (id/position/rotation/variant/seed/realm) and full footprint; invisible in play, wireframe debug in test mode.
+- Mutual exclusion: unified occupancy registry; bounding boxes plus margin never intersect; conflicts shift deterministically or skip.
+- Siting and clearing: strict biome/realm matching, underwater structures stay sunk, footprint-plus-margin clears trees/decor/natural blocks, guards spawn on reachable open ground.
 
 ## What's new in 3.4
 - Biome transitions: dual-frequency climate blending, wedge-tinted borders and gradual vegetation — biomes meet naturally.

@@ -2315,7 +2315,7 @@ function load(){
     Object.assign(b,{mana:Number.isFinite(d.mana)?d.mana:b.mana,robe:d.robe||0,shieldHp:d.shieldHp||0,shieldT:d.shieldT||0,swiftT:d.swiftT||0,healHotT:0,mage:d.mage||null,sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{},invCat:['all','weapon','food','equip','block','material'].includes(d.invCat)?d.invCat:'all',
     spawnV:d.spawnV||0,bedX:Number.isFinite(d.bedX)?d.bedX:null,bedY:Number.isFinite(d.bedY)?d.bedY:null,
     quest:(d.quest&&typeof d.quest==='object')?d.quest:{},questDone:(d.questDone&&typeof d.questDone==='object')?d.questDone:{},cls:['warrior','archer','mage','tri'].includes(d.cls)?d.cls:null,prog:(d.prog&&typeof d.prog==='object')?d.prog:null,triForm:['blade','bow','staff'].includes(d.triForm)?d.triForm:'blade',skillGroup:['warrior','archer','mage'].includes(d.skillGroup)?d.skillGroup:'warrior',
-    bossIntro:(d.bossIntro&&typeof d.bossIntro==='object')?d.bossIntro:{},bossDown:(d.bossDown&&typeof d.bossDown==='object')?d.bossDown:{},seenOpening:!!d.seenOpening,seenEnding:!!d.seenEnding,seenNightmare:!!d.seenNightmare,appearance:(d.appearance&&typeof d.appearance==='object')?d.appearance:null,attrs:(d.attrs&&typeof d.attrs==='object')?d.attrs:null,stamina:Number.isFinite(d.stamina)?d.stamina:b.stamina,wx:(d.wx&&typeof d.wx==='object')?d.wx:null,dungeon:(d.dungeon&&typeof d.dungeon==='object')?d.dungeon:null,pet:(d.pet&&typeof d.pet==='object')?d.pet:null,mount:(d.mount&&typeof d.mount==='object')?d.mount:null,dur:(d.dur&&typeof d.dur==='object')?d.dur:null,myth:(d.myth&&typeof d.myth==='object')?d.myth:null});
+    bossIntro:(d.bossIntro&&typeof d.bossIntro==='object')?d.bossIntro:{},bossDown:(d.bossDown&&typeof d.bossDown==='object')?d.bossDown:{},seenOpening:!!d.seenOpening,seenEnding:!!d.seenEnding,seenNightmare:!!d.seenNightmare,appearance:(d.appearance&&typeof d.appearance==='object')?d.appearance:null,attrs:(d.attrs&&typeof d.attrs==='object')?d.attrs:null,stamina:Number.isFinite(d.stamina)?d.stamina:b.stamina,wx:(d.wx&&typeof d.wx==='object')?d.wx:null,dungeon:(d.dungeon&&typeof d.dungeon==='object')?d.dungeon:null,pet:(d.pet&&typeof d.pet==='object')?d.pet:null,mount:(d.mount&&typeof d.mount==='object')?d.mount:null,dur:(d.dur&&typeof d.dur==='object')?d.dur:null,myth:(d.myth&&typeof d.myth==='object')?d.myth:null,s34:(d.s34&&typeof d.s34==='object')?d.s34:null,trade34:(d.trade34&&typeof d.trade34==='object')?d.trade34:null});
     for(const k in b.inv){const v=b.inv[k];b.inv[k]=Number.isFinite(v)?Math.max(0,Math.floor(v)):0;}
     for(const k in b.tools)b.tools[k]=Math.max(0,Math.min(6,Math.floor(b.tools[k])||0));
     for(const k in b.weapons)b.weapons[k]=Math.max(0,Math.min(3,Math.floor(b.weapons[k])||0));
@@ -2365,7 +2365,7 @@ function flushSave(){
   saveDirty=false;
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    const _saveObj={_v:SAVE_SCHEMA,_savedAt:Date.now(),seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:exploredEncode(S.explored||{}),invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null};
+    const _saveObj={_v:SAVE_SCHEMA,_savedAt:Date.now(),seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:exploredEncode(S.explored||{}),invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null,s34:S.s34||null,trade34:S.trade34||null};
     try{Wilds.emit('save',_saveObj);}catch(e){}
     try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}
     catch(e2){ /* 超限:裁剪探索/枯竭记录后重试,保核心存档 */
@@ -7241,8 +7241,8 @@ function drawStation(sx,sy,st,t,HS){
       seg(c2+iw*.5,ty-ih*.5,c2-iw*.5,ty+ih*.5,1.5,'rgba(110,72,32,.7)');
       faceLine(c2,ty,h,iw,ih,.3,-1,'rgba(90,55,25,.6)',2);faceLine(c2,ty,h,iw,ih,.3,1,'rgba(90,55,25,.6)',2);
       ctx.font=Math.round(TS*.3)+'px '+FONT;ctx.textAlign='center';
-      ctx.save();ctx.translate(c2-iw*.45,ty+h*.72);ctx.transform(1,.5,0,1,0,0);ctx.fillText('🔨',0,0);ctx.restore();
-      ctx.save();ctx.translate(c2+iw*.45,ty+h*.72);ctx.transform(1,-.5,0,1,0,0);ctx.fillText('🪚',0,0);ctx.restore();
+      seg(c2-iw*.62,ty+h*.6,c2-iw*.3,ty+h*.84,3,'#8a8f9a');
+      seg(c2+iw*.3,ty+h*.84,c2+iw*.62,ty+h*.6,3,'#b8bcc2');
     });
   }else if(st.t==='furnace'||st.t==='blast'){
     const blast=st.t==='blast',hgt=HS*(blast?2:1.5);
@@ -7520,8 +7520,8 @@ function drawStation(sx,sy,st,t,HS){
     seg(cx,baseY+ih*.4,cx,baseY-TS*.85,TS*.08,'#7a5230');
     poly([[cx-TS*.42,baseY-TS*.98],[cx+TS*.42,baseY-TS*.98],[cx+TS*.42,baseY-TS*.58],[cx-TS*.42,baseY-TS*.58]],'#a87c46');
     poly([[cx-TS*.42,baseY-TS*.98],[cx+TS*.42,baseY-TS*.98],[cx+TS*.42,baseY-TS*.88],[cx-TS*.42,baseY-TS*.88]],'#c49a5e');
-    ctx.font=Math.round(TS*.34)+'px '+FONT;ctx.textAlign='center';
-    ctx.fillText('🏘️',cx,baseY-TS*.66);
+    seg(cx-TS*.3,baseY-TS*.66,cx+TS*.3,baseY-TS*.66,2.4,'rgba(90,55,25,.8)');
+    seg(cx-TS*.3,baseY-TS*.8,cx+TS*.18,baseY-TS*.8,2,'rgba(90,55,25,.65)');
   }else if(st.t==='crop'){
     poly([[cx,baseY-ih],[cx+iw,baseY],[cx,baseY+ih],[cx-iw,baseY]],'#6e5233');
     const P4=(a,b)=>[cx+(a-b)*iw,baseY+(a+b-1)*ih];
@@ -8818,13 +8818,14 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.k==='stoneWall')drawStoneWall(sx,sy);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
       else if(e.k==='block'&&st.natural26&&(st.lv||1)<=1){/* 3.0.1 已在地面管线画为地表材质,实体层不重画 */}
+      else if(e.k==='block'&&(st.roofKind||st.deckKind||st.zOff35||st.mark35))drawBlock(sx,sy,st,HS); /* 3.5 分层实际方块不走精灵缓存 */
       else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26);
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
       else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&playerUnderRoof()){
         ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
-      else if(playerUnderRoof()&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall')&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
+      else if(playerUnderRoof()&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall'||(st.t==='block'&&st.s34))&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
         ctx.save();ctx.globalAlpha=.32;drawStation(sx,sy,st,t,HS);ctx.restore(); // front wall fades indoors: no clipping over the player
       }
  else drawStation(sx,sy,st,t,HS);
@@ -17576,8 +17577,9 @@ function drawArchPart(p,sx,sy,t){
         seg(cx+TS*.4,baseY-hPx*.78,cx+TS*.62,baseY-hPx*.98,TS*.05,trunk);
         circ(cx-TS*.3,baseY-hPx*.6,TS*.09,'#e8e0cc');
         circ(cx+TS*.34,baseY-hPx*.52,TS*.08,'#e8e0cc');
-        ctx.font=Math.round(TS*.4)+'px serif';ctx.textAlign='center';
-        ctx.fillText('🌺',cx-TS*.4,baseY-TS*.05);
+        for(let i=0;i<5;i++){const a=i/5*6.283;
+          circ(cx-TS*.4+Math.cos(a)*TS*.09,baseY-TS*.12+Math.sin(a)*TS*.05,TS*.06,'#e87a9a');}
+        circ(cx-TS*.4,baseY-TS*.12,TS*.045,'#ffe27a');
       }
       break;}
     case 'crystal':{
@@ -17637,8 +17639,8 @@ function drawArchPart(p,sx,sy,t){
       ctx.beginPath();ctx.moveTo(cx,baseY-hPx*.92);
       ctx.quadraticCurveTo(cx+TS*.55,baseY-hPx*.62,cx+TS*.8,baseY-hPx*.9);ctx.stroke();
       circ(cx+TS*.4,baseY-hPx*.72,TS*.09,'#8a8f9a');
-      ctx.font=Math.round(TS*.42)+'px serif';ctx.textAlign='center';
-      ctx.fillText('⛓️',cx,baseY-hPx*.45);
+      for(let i=0;i<4;i++){ctx.strokeStyle='#8a8f9a';ctx.lineWidth=2;
+        ctx.beginPath();ctx.ellipse(cx,baseY-hPx*(.38+i*.09),TS*.07,TS*.1,i%2?1.2:0,0,6.283);ctx.stroke();}
       break;}
     case 'brazier':case 'soulFire':{
       box(.3,HS*.7,pal.wallD,pal.dark,pal.wallD,0);
@@ -17679,13 +17681,22 @@ function drawArchPart(p,sx,sy,t){
             [cx+TS*.55,baseY-TS*.02],[cx-TS*.55,baseY-TS*.02]],'#6e4a2a');
       seg(cx,baseY,cx,baseY-TS*.95,3,'#4a3220');
       poly([[cx,baseY-TS*.95],[cx+TS*.5,baseY-TS*.45],[cx,baseY-TS*.35]],'rgba(240,230,210,.92)');
-      ctx.font=Math.round(TS*.4)+'px serif';ctx.textAlign='center';
-      ctx.fillText('🏮',cx-TS*.6,baseY-TS*.42+Math.sin(t*2)*2);
+      {const ly=baseY-TS*.42+Math.sin(t*2)*2;
+       seg(cx-TS*.6,ly-TS*.3,cx-TS*.6,ly-TS*.16,2,'#4a3220');
+       ell(cx-TS*.6,ly,TS*.15,TS*.19,'rgba(255,190,90,.95)');
+       seg(cx-TS*.75,ly-TS*.16,cx-TS*.45,ly-TS*.16,2.4,'#8a4a2a');
+       seg(cx-TS*.75,ly+TS*.16,cx-TS*.45,ly+TS*.16,2.4,'#8a4a2a');}
       break;}
     case 'bonePile':{
-      ctx.font=Math.round(TS*.55)+'px serif';ctx.textAlign='center';
-      ctx.fillText('🦴',cx-TS*.2,baseY);
-      ctx.fillText('💀',cx+TS*.28,baseY-TS*.05);
+      for(const[dx,dy,ang]of[[-.3,0,.6],[0,.08,-.4],[.3,0,.9]]){
+        const bx=cx+dx*TS,by=baseY+dy*TS;
+        seg(bx-Math.cos(ang)*TS*.28,by-Math.sin(ang)*TS*.14,
+            bx+Math.cos(ang)*TS*.28,by+Math.sin(ang)*TS*.14,TS*.09,'#e8e2da');
+        circ(bx-Math.cos(ang)*TS*.3,by-Math.sin(ang)*TS*.15,TS*.08,'#e8e2da');
+        circ(bx+Math.cos(ang)*TS*.3,by+Math.sin(ang)*TS*.15,TS*.08,'#e8e2da');}
+      circ(cx+TS*.34,baseY-TS*.16,TS*.17,'#f0ead8');
+      circ(cx+TS*.28,baseY-TS*.18,TS*.045,'#241a14');
+      circ(cx+TS*.4,baseY-TS*.18,TS*.045,'#241a14');
       break;}
     case 'rainbowArch':case 'boneArch':{
       if(p.k==='rainbowArch'){
@@ -19446,7 +19457,7 @@ function geoBuiltDist(x,y){ /* 到最近玩家建筑的切比雪夫距离(>2 视
   let best=99;
   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
     const st=S.st[(x+dx)+','+(y+dy)];
-    if(st&&st.t&&st.t!=='gone'){
+    if(st&&st.t&&st.t!=='gone'&&!st.s34){ /* 3.5 结构件不托地(海底神殿沉水) */
       const d=Math.max(Math.abs(dx),Math.abs(dy));
       if(d<best)best=d;
       if(best===0)return 0;
@@ -24929,9 +24940,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.4 · 群系过渡与全结构','3.4 · BIOME BLEND & STRUCTURES'];
+const VER34=['3.5 · 结构重做','3.5 · STRUCTURE REBUILD'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.4'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.5'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -25599,8 +25610,8 @@ function spawnNpc34(kind,x,y,opts){
 let npc34T=0;
 function npcTick34(dt){
   npc34T-=dt;if(npc34T>0)return;npc34T=1.4;
-  const L=layout();if(!L||S.dead>0)return;
-  const v=L.village,dV=Math.hypot(S.px-v.cx,S.py-v.cy);
+  const lay34=layout();if(!lay34||S.dead>0)return;
+  const v=lay34.village,dV=Math.hypot(S.px-v.cx,S.py-v.cy);
   const night=dayInfo().dark>.5;
   if(dV<55){
     for(const k in NPC34_PROFS){
@@ -26151,6 +26162,882 @@ objFor=function(b,x,y){
   return o;
 };
 
+/* ================= 3.5 结构重做 =================
+   用户看完 3.4 结构截图原话:「都卡模型了,而且有些根本就没有,
+   结构也是错误的」「有些结构都和其他结构冲突了」。
+   根因:屋顶 lift 公式为村庄 4 行小屋写死(升幅恒 0.85HS,行数越
+   多越平),大结构墙 lv3 高于屋顶 2.7HS 上限被切;playerUnderRoof
+   只认村庄/遗迹,结构屋顶永不淡出;选址只要求中心+45% 群系命中;
+   水下结构物化后被 geoBuiltDist 托出水面变草地平台;结构之间只
+   按中心距分离,包围盒可相交。
+   3.5:17 种结构+地下五层特征全部重做为立体建筑;统一占位注册
+   表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
+   footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
+   件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
+const VER35=['3.5 · 结 构 重 做','3.5 · STRUCTURE REBUILD'];
+setInterval(()=>{try{const tv=$('titleVer');
+  if(tv&&!tv.textContent.includes('3.5'))tv.textContent=VER35[LANG==='en'?1:0]
+    +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
+
+/* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
+function mk35(w,d){
+  const P=new Map();
+  const api={w,d,pieces:P,x0:-Math.floor(w/2),y0:-Math.floor(d/2)};
+  api.x1=api.x0+w-1;api.y1=api.y0+d-1;
+  api.set=(dx,dy,st)=>{st.s34=true;P.set(dx+','+dy,st);return api;};
+  api.floor=(dx,dy,kind,mark)=>api.set(dx,dy,{t:'block',kind:kind||'plank',lv:1,
+    floor35:true,mark35:mark||null,hp:(BLOCKS[kind||'plank']||{}).hp||20});
+  api.floorRect=(ax,ay,bx,by,col)=>{for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++)api.floor(x,y,col);return api;};
+  api.wall=(dx,dy,kind,lv)=>api.set(dx,dy,{t:'block',kind,lv:lv||2,
+    hp:(BLOCKS[kind]?BLOCKS[kind].hp:30)*(lv||2)});
+  api.wallRect=(ax,ay,bx,by,kind,lv,gaps)=>{
+    const gap=new Set((gaps||[]).map(g=>g[0]+','+g[1]));
+    for(let x=ax;x<=bx;x++){if(!gap.has(x+','+ay))api.wall(x,ay,kind,lv);
+      if(!gap.has(x+','+by))api.wall(x,by,kind,lv);}
+    for(let y=ay;y<=by;y++){if(!gap.has(ax+','+y))api.wall(ax,y,kind,lv);
+      if(!gap.has(bx+','+y))api.wall(bx,y,kind,lv);}
+    return api;};
+  api.vwall=(dx,dy,kind)=>{const k={spruce:'sprucePlank',wood:'plank',
+    stone:'stoneBrick',sand:'sandstone',acacia:'plank'}[kind]||'plank';
+    return api.set(dx,dy,{t:'block',kind:k,lv:3,hp:(BLOCKS[k]||{}).hp*3||60});};
+  api.vwallRect=(ax,ay,bx,by,kind,gaps,windows)=>{
+    const gap=new Set((gaps||[]).map(g=>g[0]+','+g[1]));
+    const win=new Set((windows||[]).map(g=>g[0]+','+g[1]));
+    const put=(x,y)=>{if(gap.has(x+','+y))return;
+      if(win.has(x+','+y))api.set(x,y,{t:'block',kind:'glass',lv:3,hp:18});
+      else api.vwall(x,y,kind);};
+    for(let x=ax;x<=bx;x++){put(x,ay);put(x,by);}
+    for(let y=ay+1;y<by;y++){put(ax,y);put(bx,y);}
+    return api;};
+  api.door=(dx,dy)=>api.set(dx,dy,{t:'door',open:false,hp:30});
+  api.chest=(dx,dy,tier,special)=>api.set(dx,dy,{t:'treasure',hp:999,loot34:tier,special34:special||null});
+  api.lamp=(dx,dy)=>api.set(dx,dy,{t:'lamp',hp:15});
+  api.fence=(dx,dy)=>api.set(dx,dy,{t:'fence',hp:15});
+  api.piece=(dx,dy,t,extra)=>api.set(dx,dy,Object.assign({t,hp:20},extra||{}));
+  /* 阶梯方块屋顶:逐格实际方块层(墙顶 z=wallH,向屋脊逐层升高),
+     可破坏掉落;屋檐外扩格为悬空屋顶方块层 */
+  api.roofSeg=(ax,ay,bx,by,wallH,kind,chimneyAt)=>{
+    const rows=by-ay+1;
+    for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
+      const row=y-ay,lv=1+Math.min(3,Math.min(row,rows-1-row));
+      const cur=P.get(x+','+y);
+      if(cur){cur.roofKind=kind;cur.roofZ=wallH;cur.roofLv=lv;
+        if(chimneyAt&&x===chimneyAt[0]&&y===chimneyAt[1]){
+          cur.roofKind='redBrick';cur.roofLv=lv+2;}}
+      else api.set(x,y,{t:'block',kind,lv,zOff35:wallH,roofOnly35:true,
+        hp:(BLOCKS[kind]||{}).hp||20});
+    }
+    return api;};
+  /* 帐篷:羊毛/木板方块阶梯拼搭(实际方块,南侧留门洞) */
+  api.tent=(dx,dy,kind)=>{
+    for(let x=dx-1;x<=dx+1;x++){
+      api.wall(x,dy-1,kind,2);
+      if(x!==dx)api.wall(x,dy+1,kind,2);else api.floor(x,dy+1,'dirt');
+      api.wall(x,dy,kind,3);}
+    return api;};
+  /* 平台层:在已有件上加实际方块地板层(瞭望台甲板) */
+  api.deck=(ax,ay,bx,by,z,kind)=>{
+    for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
+      const cur=P.get(x+','+y);
+      if(cur){cur.deckKind=kind;cur.deckZ=z;}
+      else api.set(x,y,{t:'block',kind,lv:1,zOff35:z,roofOnly35:true,
+        hp:(BLOCKS[kind]||{}).hp||20});}
+    return api;};
+  /* 阶梯金字塔环:第 ring 圈墙高 lv,南侧留走廊缺口 */
+  api.pyramid=(half,kind,topKind,corridor)=>{
+    for(let ring=half;ring>=1;ring--){
+      const lv=(half-ring)*2+1;
+      for(let x=-ring;x<=ring;x++)for(const y of[-ring,ring]){
+        if(corridor&&x===0&&y>0)continue;
+        api.wall(x,y,ring===1&&topKind?topKind:kind,lv);}
+      for(let y=-ring+1;y<ring;y++)for(const x of[-ring,ring])api.wall(x,y,kind,lv);
+    }
+    return api;};
+  return api;
+}
+
+/* ---------- 17 种结构模板重做(立体建筑,形态可辨认) ---------- */
+const BUILD35={
+witchHut(){ /* 沼泽高脚小木屋:木桩+小屋身+陡坡顶+门廊 */
+  const b=mk35(9,8);
+  b.floorRect(-2,-2,2,1,'plank');
+  b.vwallRect(-2,-2,2,1,'wood',[[0,1]],[[-2,0],[2,0],[0,-2]]);
+  b.door(0,1);
+  b.roofSeg(-2,-3,2,2,3,'sprucePlank',[-1,-2]);
+  for(const[dx,dy]of[[-3,-3],[3,-3],[-3,2],[3,2],[-3,0],[3,0]])b.wall(dx,dy,'logBlock',1);
+  b.floorRect(-1,2,1,3,'sprucePlank'); /* 门廊+台阶 */
+  b.fence(-2,3);b.fence(2,3);
+  b.piece(-1,-1,'table');b.chest(1,-1,2);b.lamp(0,-1);
+  b.piece(1,0,'shelf');b.wall(-1,0,'mushroomBlock',1);
+  return b;},
+outpost(){ /* 高瞭望塔:石基+木塔身+平台塔顶+笼子帐篷 */
+  const b=mk35(11,9);
+  b.floorRect(-2,-2,2,2,'stoneBrick');
+  b.wallRect(-2,-2,2,2,'stoneBrick',3,[[0,2]]);
+  b.door(0,2);
+  for(const[dx,dy]of[[-2,-2],[2,-2],[-2,2],[2,2]])b.wall(dx,dy,'logBlock',8);
+  b.deck(-2,-2,2,2,5,'plank');
+  b.roofSeg(-3,-3,3,3,7,'sprucePlank');
+  b.chest(-1,-1,3);b.lamp(1,-1);b.piece(0,1,'ladder',{hp:15});
+  /* 笼子(铁傀儡笼):栅栏圈+顶 */
+  for(let x=3;x<=5;x++){b.fence(x,-3);b.fence(x,-1);}
+  b.fence(3,-2);b.fence(5,-2);b.floor(4,-2,'dirt');
+  /* 帐篷+营火 */
+  b.tent(-4,2,'woolRed');
+  b.piece(-4,0,'fire',{hp:15});b.wall(-3,3,'logBlock',1);b.wall(-5,3,'logBlock',1);
+  b.lamp(0,4);
+  return b;},
+igloo(){ /* 雪砖圆顶+入口通道+地下室活板门 */
+  const b=mk35(9,9);
+  b.floorRect(-2,-2,2,2,'snowBlock');
+  b.wallRect(-2,-2,2,2,'snowBlock',3,[[0,2]]);
+  b.roofSeg(-2,-3,2,3,3,'iceBlock');
+  /* 入口通道:两侧雪墙+顶 */
+  b.wall(-1,3,'snowBlock',2);b.wall(1,3,'snowBlock',2);
+  b.wall(-1,4,'snowBlock',1);b.wall(1,4,'snowBlock',1);
+  b.floor(0,3,'snowBlock');b.floor(0,4,'snowBlock');
+  b.piece(-1,-1,'bed');b.chest(1,-1,2);b.lamp(0,0);
+  b.set(1,1,{t:'s34trap',hp:999});
+  b.wall(-4,-3,'iceBlock',1);b.wall(4,-2,'packedIce',1);
+  return b;},
+monument(){ /* 海底神殿:沉水海晶石柱廊+核心房间+中央塔 */
+  const b=mk35(15,13);
+  b.floorRect(-7,-6,7,6,'prismarine');
+  b.wallRect(-6,-5,6,5,'prismarine',4,[[0,5],[-1,5],[1,5]]);
+  for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5],[-6,0],[6,0],[0,-5]])
+    b.wall(dx,dy,'darkPrismarine',6);
+  b.wall(-1,5,'darkPrismarine',5);b.wall(1,5,'darkPrismarine',5); /* 入口门柱 */
+  b.floor(0,5,'darkPrismarine');b.floor(0,6,'darkPrismarine');
+  /* 核心房间 */
+  b.wallRect(-2,-2,2,2,'darkPrismarine',3,[[0,2]]);
+  b.floor(0,2,'darkPrismarine');
+  b.chest(0,0,4,'heartSea');b.wall(0,-1,'glowstone',2);
+  b.chest(-4,-3,4);b.chest(4,-3,4);
+  b.lamp(-4,3);b.lamp(4,3);b.lamp(0,-4);
+  b.wall(-4,0,'prismarine',3);b.wall(4,0,'prismarine',3);
+  return b;},
+desertTemple(){ /* 砂岩阶梯金字塔+双塔+走廊+宝藏室 */
+  const b=mk35(15,15);
+  b.floorRect(-6,-6,6,6,'sand');
+  b.pyramid(5,'sandstone','terracotta',true);
+  /* 双塔(入口两侧) */
+  for(const sx of[-6,6]){
+    b.wallRect(sx-1,4,sx+1,6,'sandstone',5);
+    b.wall(sx,5,'terracotta',6);
+  }
+  b.floor(0,6,'sandstone');b.floor(0,7,'sandstone');
+  /* 宝藏室(金字塔芯):四箱+压力板 */
+  b.floorRect(-1,-1,1,1,'sandstone');
+  b.chest(-1,-1,3);b.chest(1,-1,3);b.chest(-1,1,3);b.chest(1,1,3);
+  b.set(0,0,{t:'s34plate',hp:999});
+  b.lamp(0,-3);
+  return b;},
+jungleTemple(){ /* 苔石阶梯金字塔+藤蔓+拉杆谜题房 */
+  const b=mk35(13,13);
+  b.floorRect(-5,-5,5,5,'grassBlock');
+  b.pyramid(4,'mossBrick','stoneBrick',true);
+  for(const[dx,dy]of[[-5,-5],[5,-5],[-5,5],[5,5]])b.wall(dx,dy,'jungleLog',4);
+  b.wall(-4,0,'jungleLeaves',2);b.wall(4,0,'jungleLeaves',2);
+  b.wall(0,-5,'jungleLeaves',2);
+  b.floor(0,5,'mossBrick');b.floor(0,6,'mossBrick');
+  b.floorRect(-1,-1,1,1,'mossBrick');
+  b.chest(0,-1,3);b.lamp(-1,0);b.lamp(1,0);
+  b.set(-1,1,{t:'s34lever',hp:999,idx:0});
+  b.set(0,1,{t:'s34lever',hp:999,idx:1});
+  b.set(1,1,{t:'s34lever',hp:999,idx:2});
+  return b;},
+mansion(){ /* 深色木多房间大宅:三段屋顶+门厅走廊分区 */
+  const b=mk35(15,13);
+  b.floorRect(-7,-6,7,6,'sprucePlank');
+  b.vwallRect(-7,-6,7,6,'spruce',[[0,6]],
+    [[-5,6],[-3,6],[3,6],[5,6],[-7,-3],[-7,2],[7,-3],[7,2],[0,-6]]);
+  b.door(0,6);
+  /* 室内分区:走廊+房间,门洞留通路 */
+  for(let y=-5;y<=5;y++){if(y!==0&&y!==4)b.wall(-3,y,'plank',2);
+    if(y!==-2&&y!==4)b.wall(3,y,'plank',2);}
+  for(let x=-6;x<=6;x++){if(x!==0&&x!==-5&&x!==5)b.wall(x,-2,'plank',2);}
+  /* 三段屋顶:两翼低,中央高 */
+  b.roofSeg(-7,-6,7,-3,3,'plank');
+  b.roofSeg(-7,3,7,6,3,'plank');
+  b.roofSeg(-7,-2,7,2,4,'plank',[1,-1]);
+  /* 门廊柱+台阶 */
+  b.wall(-1,7,'logBlock',2);b.wall(1,7,'logBlock',2);
+  b.floor(0,7,'plank');
+  b.chest(-5,-4,5);b.chest(5,-4,5);b.chest(0,4,5);
+  b.piece(-5,3,'shelf');b.piece(5,3,'table');b.piece(-4,4,'bed');
+  b.piece(4,4,'bed');b.lamp(0,-4);b.lamp(-5,0);b.lamp(5,0);b.lamp(0,1);
+  return b;},
+camp(){ /* 废弃营地:双帐篷+营火+箱子+原木座 */
+  const b=mk35(9,7);
+  b.floorRect(-4,-3,4,3,'dirt');
+  b.tent(-3,-1,'woolBlue');
+  b.tent(3,-1,'woolRed');
+  b.piece(0,0,'fire',{hp:15});
+  b.wall(-1,1,'logBlock',1);b.wall(1,1,'logBlock',1);
+  b.wall(0,-2,'logBlock',1);
+  b.chest(0,2,1);b.piece(-3,2,'bed');b.lamp(2,2);
+  b.fence(-4,3);b.fence(4,3);
+  return b;},
+buriedTreasure(){ /* 沙滩下宝藏:沙地标记 X+宝箱+漂流木 */
+  const b=mk35(5,5);
+  b.floorRect(-2,-2,2,2,'sand');
+  b.floor(0,0,'sandstone','x');
+  b.chest(0,-1,2);
+  b.wall(-2,1,'logBlock',1);b.fence(2,1);
+  b.wall(1,2,'sandstone',1);
+  return b;},
+oceanRuins(){ /* 海底废墟:残破石屋+断柱+海晶灯 */
+  const b=mk35(9,7);
+  b.floorRect(-3,-2,3,2,'stoneBrick');
+  const walls=[[-4,-3,3],[-3,-3,2],[-2,-3,3],[0,-3,2],[2,-3,1],[4,-3,2],
+    [-4,-1,2],[-4,1,3],[-4,3,2],[-2,3,1],[1,3,2],[4,3,3],[4,0,2],[4,-2,1],
+    [-1,-1,3],[2,1,2]];
+  for(const[dx,dy,lv]of walls)b.wall(dx,dy,(dx+dy)%3===0?'mossBrick':'stoneBrick',lv);
+  b.chest(0,0,2);b.lamp(-2,1);b.wall(3,-1,'prismarine',2);
+  return b;},
+shipwreck(){ /* 沉船:收分船体+龙骨桅杆+破帆+船舱箱 */
+  const b=mk35(13,7);
+  const rows=[[-5,-1,5],[-6,0,6],[-5,1,5]];
+  for(const[ax,dy,bx]of rows)for(let x=ax;x<=bx;x++)b.floor(x,dy,'plank');
+  for(let x=-5;x<=5;x++){if(x!==-2)b.wall(x,-2,'logBlock',x%3===0?3:2);
+    if(x!==3)b.wall(x,2,'logBlock',x%3===1?3:2);}
+  b.wall(-6,0,'logBlock',4);b.wall(6,0,'logBlock',3); /* 船头船尾抬高 */
+  b.wall(-5,-1,'plank',2);b.wall(5,1,'plank',2);
+  b.wall(0,0,'logBlock',6); /* 桅杆 */
+  b.wall(1,0,'woolWhite',5);b.wall(2,0,'woolWhite',4);b.wall(3,0,'woolWhite',3);
+  b.chest(-3,0,2);b.chest(4,1,3);b.lamp(1,1);
+  b.wall(-4,3,'logBlock',1);b.wall(4,-3,'plank',1); /* 散落残骸 */
+  return b;},
+ruinedPortal(){ /* 残破黑曜石门框+横梁+紫色残光+岩浆金块 */
+  const b=mk35(9,7);
+  b.floorRect(-3,-2,3,2,'blackstone');
+  b.wall(-2,0,'obsidian',4);b.wall(2,0,'obsidian',3); /* 一柱残破 */
+  b.wall(0,0,'portalBlock',3);
+  for(const dx of[-1,0,1]){const cur=b.pieces.get(dx+',0');
+    if(cur){cur.roofKind='obsidian';cur.roofZ=4;cur.roofLv=1;}
+    else b.set(dx,0,{t:'block',kind:'obsidian',lv:1,zOff35:4,roofOnly35:true,hp:110});}
+  b.wall(-3,1,'obsidian',1);b.wall(3,-1,'obsidian',2);
+  b.wall(-1,2,'magmaBlock',1);b.wall(1,2,'magmaBlock',1);
+  b.wall(3,2,'goldBlock34',1);b.chest(-3,-2,3);b.lamp(3,0);
+  b.wall(0,-2,'netherBrick34',1);
+  return b;},
+bastion(){ /* 堡垒遗迹:黑石堡垒+角塔+金块宝库 */
+  const b=mk35(15,13);
+  b.floorRect(-7,-6,7,6,'blackstone');
+  b.wallRect(-6,-5,6,5,'blackstone',4,[[0,5]]);
+  b.door(0,5);
+  for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5]])b.wall(dx,dy,'blackstone',6);
+  b.wallRect(-2,-2,2,1,'blackstone',3,[[0,1]]);
+  b.floor(0,1,'blackstone');b.wall(0,-1,'goldBlock34',2);
+  b.chest(-4,-3,5);b.chest(4,-3,5);b.chest(0,3,4);
+  b.lamp(-4,3);b.lamp(4,3);b.wall(-4,0,'goldBlock34',1);b.wall(4,0,'goldBlock34',1);
+  return b;},
+netherFortress(){ /* 冥界要塞:砖廊桥+拱柱+熔岩沟 */
+  const b=mk35(17,9);
+  b.floorRect(-8,-4,8,4,'netherBrick34');
+  b.wallRect(-7,-3,7,3,'netherBrick34',4,[[-7,0],[7,0]]);
+  b.floor(-7,0,'netherBrick34');b.floor(7,0,'netherBrick34');
+  for(let x=-6;x<=6;x+=3){b.wall(x,-3,'netherBrick34',5);b.wall(x,3,'netherBrick34',5);}
+  for(let x=-5;x<=5;x++)if(x!==0)b.wall(x,2,'magmaBlock',1); /* 熔岩沟 */
+  b.chest(-4,0,4);b.chest(4,0,4);b.lamp(0,-2);b.lamp(-2,0);b.lamp(2,0);
+  b.piece(6,-1,'shelf');
+  return b;},
+netherFossil(){ /* 冥界化石:巨型脊骨+肋骨+头骨 */
+  const b=mk35(13,9);
+  for(let i=-5;i<=4;i++)b.wall(i,0,'boneBlock',i%2===0?2:1);
+  const ribs=[[-4,3],[-2,4],[0,4],[2,3],[4,2]];
+  for(const[dx,r]of ribs){b.wall(dx,-r,'boneBlock',2);b.wall(dx,r,'boneBlock',2);
+    b.wall(dx,-r+1,'boneBlock',3);b.wall(dx,r-1,'boneBlock',3);}
+  b.wall(5,-1,'boneBlock',2);b.wall(5,1,'boneBlock',2);
+  b.wall(6,-1,'boneBlock',2);b.wall(6,0,'boneBlock',3);b.wall(6,1,'boneBlock',2);
+  b.wall(7,0,'boneBlock',1);
+  b.wall(-6,0,'boneBlock',1);b.wall(-6,1,'boneBlock',1);
+  return b;},
+heavenCity(){ /* 天界城:紫珀塔群+石英柱+中央尖塔 */
+  const b=mk35(15,13);
+  b.floorRect(-7,-6,7,6,'purpurBlock');
+  const tower=(cx,cy,r,lv)=>{
+    b.wallRect(cx-r,cy-r,cx+r,cy+r,'purpurBlock',lv,[[cx,cy+r]]);
+    b.floor(cx,cy+r,'purpurBlock');
+    for(const[dx,dy]of[[-r,-r],[r,-r],[-r,r],[r,r]])
+      b.wall(cx+dx,cy+dy,'quartzPillar',lv+2);};
+  tower(-4,-3,2,5);tower(4,-3,2,5);tower(0,3,2,4);
+  b.wall(0,-1,'quartzPillar',9); /* 中央尖塔 */
+  {const cur=b.pieces.get('0,-1');
+   if(cur){cur.roofKind='goldBlock34';cur.roofZ=9;cur.roofLv=1;}}
+  b.chest(-4,-3,5);b.chest(4,-3,5);b.chest(0,3,5,'smithTemplate');
+  b.lamp(-2,1);b.lamp(2,1);b.lamp(0,-4);
+  return b;},
+heavenShip(){ /* 天界船:紫珀船体+石英桅杆+白帆+云底 */
+  const b=mk35(13,7);
+  for(let x=-6;x<=6;x++)b.floor(x,3,'cloudBlock'); /* 云托 */
+  const rows=[[-5,-1,5],[-6,0,6],[-5,1,5]];
+  for(const[ax,dy,bx]of rows)for(let x=ax;x<=bx;x++)b.floor(x,dy,'purpurBlock');
+  for(let x=-5;x<=5;x++){b.wall(x,-2,'purpurBlock',2);b.wall(x,2,'purpurBlock',2);}
+  b.wall(-6,0,'purpurBlock',4);b.wall(6,0,'quartzPillar',4);
+  b.wall(0,0,'quartzPillar',7);
+  b.wall(1,0,'woolWhite',6);b.wall(2,0,'woolWhite',5);b.wall(3,0,'woolWhite',4);
+  b.chest(4,1,5);b.lamp(-3,0);b.lamp(5,0);
+  return b;}
+};
+for(const id in BUILD35)if(STRUCT34_DEFS[id])STRUCT34_DEFS[id].build=BUILD35[id];
+/* 两界结构移位:避开神殿/王座/十殿等固定建筑(原偏移与之冲突) */
+if(STRUCT34_DEFS.bastion)STRUCT34_DEFS.bastion.off=[-46,44];
+if(STRUCT34_DEFS.netherFortress)STRUCT34_DEFS.netherFortress.off=[46,48];
+if(STRUCT34_DEFS.netherFossil)STRUCT34_DEFS.netherFossil.off=[-48,10];
+if(STRUCT34_DEFS.heavenCity)STRUCT34_DEFS.heavenCity.off=[40,38];
+if(STRUCT34_DEFS.heavenShip){STRUCT34_DEFS.heavenShip.off=[46,-14];STRUCT34_DEFS.heavenShip.chance=1;}
+
+/* ---------- 虚拟结构方块层(用户定版设计) ----------
+   结构原点方块:每结构一个虚拟原点标记(id/原点/朝向/变体/种子/
+   位面),部件/战利品/守卫/NPC 均以原点相对定位。
+   占位方块:虚拟标记圈定完整范围(footprint+安全边距),冲突检测
+   与占位优先全部基于此范围。两者不渲染/不碰撞/不进背包/不可
+   破坏,玩家看不见;只能代码层调取。仅测试模式可开调试线框。 */
+function origin35(def,cx,cy){
+  return{id:def.id,ox:cx,oy:cy,rot:0,variant:0,seed:seed,
+    realm:def.realm||'main',key:def.id+'@'+cx+','+cy};
+}
+function placeholderRect35(def,cx,cy){
+  const bb=bbox35(def,cx,cy);
+  return{x0:bb.x0-MARGIN35,y0:bb.y0-MARGIN35,x1:bb.x1+MARGIN35,y1:bb.y1+MARGIN35};
+}
+/* 代码层调取:某格的占位方块归属(无则 null) */
+function placeholderAt35(x,y){
+  const s=inReserved35(x,y,MARGIN35);
+  if(!s)return null;
+  return{id:s.id||(s.def&&s.def.id),key:s.key||null,
+    origin:s.origin||null,virtual:true};
+}
+let debugStruct35=false;
+/* ---------- 统一占位注册表:包围盒+边距互斥 ---------- */
+const MARGIN35=2,SHIFT35=[[0,0],[7,0],[-7,0],[0,7],[0,-7],[11,11],[-11,-11],[13,-7],[-13,7]];
+const WATER35={monument:-2,oceanRuins:-1,shipwreck:-1};
+const RULE35={ /* 严格选址:群系命中率/水陆/高差 */
+  witchHut:{hit:.8,land:1},outpost:{hit:.8,land:1},igloo:{hit:.85,land:1},
+  monument:{hit:1,water:'deep'},desertTemple:{hit:.85,land:1},
+  jungleTemple:{hit:.75,land:1},mansion:{hit:.8,land:1},camp:{hit:.8,land:1},
+  buriedTreasure:{hit:.7,beach:1},oceanRuins:{hit:1,water:'any'},
+  shipwreck:{hit:.7,water:'shore'},ruinedPortal:{hit:.6,land:1}};
+const buildCache35={};
+function build35(def){if(!buildCache35[def.id])buildCache35[def.id]=def.build();
+  return buildCache35[def.id];}
+function bbox35(def,cx,cy){const b=build35(def);
+  return{x0:cx+b.x0,y0:cy+b.y0,x1:cx+b.x1,y1:cy+b.y1};}
+function rectHit35(a,b,m){m=m||0;
+  return a.x0-m<=b.x1&&a.x1+m>=b.x0&&a.y0-m<=b.y1&&a.y1+m>=b.y0;}
+function prio35(def){return def.spacing*10+(def.tier||0);} /* 稀有者优先占位 */
+function fixedRects35(cx,cy){
+  const out=[],L=layout();
+  if(L){const v=L.village;
+    out.push({x0:v.cx-10,y0:v.cy-9,x1:v.cx+10,y1:v.cy+9,kind:'village'});
+    out.push({x0:Math.floor(L.sx)-12,y0:Math.floor(L.sy)-12,
+      x1:Math.floor(L.sx)+12,y1:Math.floor(L.sy)+12,kind:'spawn'});
+    for(const h of L.homeList){const hx=Math.round(h.x),hy=Math.round(h.y);
+      out.push({x0:hx-15,y0:hy-15,x1:hx+15,y1:hy+15,kind:'bossHome'});}}
+  for(let ry=Math.floor((cy-90)/64);ry<=Math.floor((cy+90)/64);ry++)
+    for(let rx=Math.floor((cx-90)/64);rx<=Math.floor((cx+90)/64);rx++){
+      const ri=ruinInfo(rx,ry);
+      if(ri)out.push({x0:ri.x0,y0:ri.y0,x1:ri.x0+ri.w-1,y1:ri.y0+ri.d-1,kind:'ruin'});}
+  try{for(const lm of geoLandmarks)
+    if(Math.hypot(lm.x-cx,lm.y-cy)<lm.r+40)
+      out.push({x0:lm.x-lm.r,y0:lm.y-lm.r,x1:lm.x+lm.r,y1:lm.y+lm.r,kind:'landmark'});
+  }catch(e){}
+  return out;
+}
+function occupancy35(def,cx,cy){
+  /* 返回冲突原因或 null。包围盒+边距与一切固定/其他结构互斥。 */
+  const bb=bbox35(def,cx,cy);
+  for(const r of fixedRects35(cx,cy))
+    if(rectHit35(bb,r,MARGIN35))return r.kind;
+  /* 与其他新结构:只避让优先级不低于自己的(其移位范围一并预留),
+     低优先级者生成时自会避让,保证两两不相交且确定性唯一。 */
+  for(const id2 in STRUCT34_DEFS){const d2=STRUCT34_DEFS[id2];
+    if(d2.realm||id2===def.id)continue;
+    if(prio35(d2)<prio35(def))continue;
+    if(prio35(d2)===prio35(def)&&id2>def.id)continue;
+    const gx=Math.floor(cx/d2.spacing),gy=Math.floor(cy/d2.spacing);
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+      const a2=anchor34(d2,gx+i,gy+j);if(!a2)continue;
+      if(rectHit35(bb,bbox35(d2,a2.x,a2.y),MARGIN35+13))return 'struct:'+id2;
+    }}
+  /* 已物化/旧存档占位方块范围:与之相交则放弃(自身前身除外) */
+  const dd=S.s34;
+  if(dd&&dd.reserved35)for(const r of dd.reserved35){
+    if(r.id===def.id&&Math.hypot((r.x0+r.x1)/2-cx,(r.y0+r.y1)/2-cy)<20)continue;
+    if(rectHit35(bb,r,MARGIN35))return 'reserved:'+r.id;}
+  /* 玩家建筑:包围盒+1 内有非结构件则放弃,永不覆盖 */
+  if(S.st)for(let y=bb.y0-1;y<=bb.y1+1;y++)for(let x=bb.x0-1;x<=bb.x1+1;x++){
+    const st=S.st[x+','+y];
+    if(st&&st.t!=='gone'&&!st.s34)return 'player';}
+  return null;
+}
+function siteOk35(def,cx,cy){
+  const rule=RULE35[def.id]||{hit:.7,land:1},bb=bbox35(def,cx,cy);
+  let hit=0,tot=0,hMin=99,hMax=-99,waterTiles=0;
+  for(let y=bb.y0;y<=bb.y1;y+=2)for(let x=bb.x0;x<=bb.x1;x+=2){
+    const b=getB(x,y);tot++;
+    if(def.biomes&&def.biomes.includes(b))hit++;
+    if(b<2)waterTiles++;
+    const h=getH(x,y);if(h<hMin)hMin=h;if(h>hMax)hMax=h;
+  }
+  if(tot&&hit/tot<rule.hit)return false;
+  const cb=getB(cx,cy);
+  if(rule.land){if(cb<2||waterTiles>tot*.12)return false;
+    if(hMax-hMin>3)return false;}
+  if(rule.water==='deep'){if(cb!==0||waterTiles<tot)return false;
+    if(getH(cx,cy)>-2)return false;}
+  if(rule.water==='any'){if(waterTiles<tot)return false;}
+  if(rule.water==='shore'){if(cb>2)return false;}
+  if(rule.beach){if(cb!==2&&cb!==1)return false;
+    let nearW=false;
+    for(const[dx,dy]of[[3,0],[-3,0],[0,3],[0,-3],[2,2],[-2,-2]])
+      if(getB(cx+dx,cy+dy)<2)nearW=true;
+    if(!nearW)return false;}
+  return true;
+}
+function validate35(def,a){
+  const key='35:'+def.id+':'+a.gx+','+a.gy;
+  if(struct34Seed!==seed){struct34Cache.clear();struct34Seed=seed;}
+  if(struct34Cache.has(key))return struct34Cache.get(key);
+  let ok=null;
+  try{
+    for(const[ox,oy]of SHIFT35){
+      const cx=a.x+ox,cy=a.y+oy;
+      if(!siteOk35(def,cx,cy))continue;
+      if(occupancy35(def,cx,cy))continue;
+      ok={def,cx,cy,bbox:bbox35(def,cx,cy),key:def.id+'@'+cx+','+cy,
+        build:build35(def),origin:origin35(def,cx,cy)};
+      break;
+    }
+  }catch(e){ok=null;}
+  if(struct34Cache.size>4000)struct34Cache.clear();
+  struct34Cache.set(key,ok);return ok;
+}
+validate34=validate35;
+function realmStruct35(def){
+  const R=REALM[def.realm];
+  if(def.chance<1&&hash(R.x+64+def.off[0],R.y+64+def.off[1],
+      seed+STRUCT34_SETS[def.id].salt)>def.chance)return null;
+  /* 确定性移位:避开两界固定建筑(ARCH_SITES)与其他两界结构 */
+  const cands=[[0,0],[8,0],[-8,0],[0,8],[0,-8],[12,12],[-12,-12],[16,-8],[-16,8]];
+  for(const[ox,oy]of cands){
+    const cx=R.x+64+def.off[0]+ox,cy=R.y+64+def.off[1]+oy;
+    if(Math.abs(cx-(R.x+64))>54||Math.abs(cy-(R.y+64))>54)continue;
+    const bb=bbox35(def,cx,cy);let bad=false;
+    try{for(const s of ARCH_SITES){if(s.realm!==def.realm)continue;
+      const sx=R.x+64+s.cx,sy=R.y+64+s.cy;
+      if(rectHit35(bb,{x0:sx-11,y0:sy-11,x1:sx+11,y1:sy+11},MARGIN35)){bad=true;break;}}
+    }catch(e){}
+    if(bad)continue;
+    for(const id2 in STRUCT34_DEFS){const d2=STRUCT34_DEFS[id2];
+      if(!d2.realm||d2.realm!==def.realm||id2===def.id)continue;
+      const c2x=R.x+64+d2.off[0],c2y=R.y+64+d2.off[1];
+      if(rectHit35(bb,bbox35(d2,c2x,c2y),MARGIN35+16)){bad=true;break;}}
+    if(bad)continue;
+    return{def,cx,cy,bbox:bb,key:def.id+'@'+cx+','+cy,build:build35(def),
+      origin:origin35(def,cx,cy)};
+  }
+  return null;
+}
+function structuresNear35(x,y,r){
+  const out=[];
+  for(const id in STRUCT34_DEFS){const def=STRUCT34_DEFS[id];
+    if(def.realm){const s=realmStruct35(def);
+      if(s&&Math.hypot(s.cx-x,s.cy-y)<r+18)out.push(s);
+      continue;}
+    if(Math.abs(x)>150000||Math.abs(y)>150000)continue;
+    const gx=Math.floor(x/def.spacing),gy=Math.floor(y/def.spacing);
+    const rad=Math.ceil(r/def.spacing)+1;
+    for(let j=gy-rad;j<=gy+rad;j++)for(let i=gx-rad;i<=gx+rad;i++){
+      const a=anchor34(def,i,j);if(!a)continue;
+      if(Math.hypot(a.x-x,a.y-y)>r+32)continue;
+      const s=validate35(def,a);if(s)out.push(s);
+    }}
+  return out;
+}
+structuresNear34=structuresNear35;
+function baseH35(s){
+  if(WATER35[s.def.id]!==undefined)return WATER35[s.def.id];
+  const hs=[];
+  for(let y=s.bbox.y0;y<=s.bbox.y1;y+=2)for(let x=s.bbox.x0;x<=s.bbox.x1;x+=2)
+    hs.push(getH(x,y));
+  hs.sort((a,b)=>a-b);
+  return hs.length?hs[Math.floor(hs.length/2)]:0;
+}
+function materialize35(s){
+  const d=ensure34();
+  if(d.done[s.key])return true;
+  for(let y=s.bbox.y0-1;y<=s.bbox.y1+1;y++)for(let x=s.bbox.x0-1;x<=s.bbox.x1+1;x++){
+    const st=S.st[x+','+y];
+    if(st&&st.t!=='gone'&&!st.s34)return false; /* 玩家建筑优先,整座放弃 */
+  }
+  const bh=baseH35(s),looted=d.looted35&&d.looted35[s.key];
+  for(const[k,piece]of s.build.pieces){
+    const[dx,dy]=k.split(',').map(Number),x=s.cx+dx,y=s.cy+dy;
+    const ex=S.st[x+','+y];
+    if(ex&&ex.t!=='gone'&&!ex.s34)continue;
+    const st=Object.assign({},piece,{x,y,s34:s.def.id,s34key:s.key,baseH:bh});
+    if(looted&&st.t==='treasure')st.opened=true;
+    S.st[x+','+y]=st;
+  }
+  d.done[s.key]=1;
+  d.reserved35=d.reserved35||[];
+  d.origins35=d.origins35||{};
+  d.origins35[s.key]=s.origin||origin35(s.def,s.cx,s.cy);
+  d.reserved35=d.reserved35.filter(r=>!(r.id===s.def.id&&
+    Math.hypot((r.x0+r.x1)/2-s.cx,(r.y0+r.y1)/2-s.cy)<20));
+  d.reserved35.push({key:s.key,id:s.def.id,x0:s.bbox.x0,y0:s.bbox.y0,
+    x1:s.bbox.x1,y1:s.bbox.y1,origin:d.origins35[s.key]});
+  if(d.reserved35.length>400)d.reserved35.splice(0,d.reserved35.length-400);
+  stIndexDirty=true;
+  return true;
+}
+materialize34=materialize35;
+function spawnGuards35(s){
+  const d=ensure34();
+  if(!s.def.guards||!s.def.guards.length)return;
+  if(d.guardCd[s.key]&&S.time<d.guardCd[s.key])return;
+  d.guardCd[s.key]=S.time+900;
+  /* 守卫生成在结构外可达空地(南门外优先),不卡墙内 */
+  const spots=[];
+  for(let r=2;r<=5;r++)
+    for(let x=s.bbox.x0-r;x<=s.bbox.x1+r;x+=2){
+      spots.push([x,s.bbox.y1+r]);spots.push([x,s.bbox.y0-r]);}
+  for(const[kind,n,hp]of s.def.guards)for(let i=0;i<n;i++){
+    let px=s.cx+.5,py=s.bbox.y1+3.5;
+    for(const[sx,sy]of spots){
+      const tx=sx+((i*3)%5)-2,ty=sy;
+      if(!blockedTile(tx,ty)){px=tx+.5;py=ty+.5;break;}
+    }
+    const def=MOB34[kind];
+    slimes.push({x:px,y:py,hx:s.cx+.5,hy:s.cy+.5,hp:hp||(def?def.hp:20),
+      maxHp:hp||(def?def.hp:20),cd:0,ph:Math.random()*6,kind,aggro:false,
+      weak:def?def.weak:undefined,s34guard:s.key,
+      mythRealm:s.def.realm||undefined,
+      angelTier:s.def.realm==='heaven'?'guard34':undefined,
+      netherTier:s.def.realm==='nether'?'guard34':undefined});
+  }
+}
+spawnGuards34=spawnGuards35;
+/* 占位扫描探针:多区域结构包围盒两两相交计数(验收用) */
+function scan35(cx,cy,r){
+  const list=structuresNear35(cx,cy,r);
+  let pairs=0;const bad=[];
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)
+    if(rectHit35(list[i].bbox,list[j].bbox,MARGIN35)){
+      pairs++;bad.push(list[i].key+' × '+list[j].key);}
+  return{count:list.length,pairs,bad,
+    ids:list.map(s=>s.key)};
+}
+
+/* ---------- 抑制/淡出/水下保持 ---------- */
+function inReserved35(x,y,m){
+  for(const s of nearStruct34)
+    if(x>=s.bbox.x0-m&&x<=s.bbox.x1+m&&y>=s.bbox.y0-m&&y<=s.bbox.y1+m)return s;
+  const d=S.s34;
+  if(d&&d.reserved35)for(const r of d.reserved35)
+    if(x>=r.x0-m&&x<=r.x1+m&&y>=r.y0-m&&y<=r.y1+m)return r;
+  return null;
+}
+const _objAt35=objAt;
+objAt=function(x,y){
+  if(inReserved35(x,y,2))return 0; /* footprint+2 清树木/岩石/装饰,不卡模型 */
+  return _objAt35(x,y);
+};
+const _naturalReserved35=natural26Reserved;
+natural26Reserved=function(x,y){
+  if(inReserved35(x,y,2))return true;
+  return _naturalReserved35(x,y);
+};
+const _playerUnderRoof35=playerUnderRoof;
+playerUnderRoof=function(){
+  if(_playerUnderRoof35())return true;
+  const s=inReserved35(Math.floor(S.px),Math.floor(S.py),0);
+  return !!(s&&['witchHut','mansion','igloo','jungleTemple','desertTemple',
+    'monument','bastion','netherFortress','heavenCity'].includes(s.id||(s.def&&s.def.id)));
+};
+/* 水下结构不被托出水面:覆盖 geoBuiltDist 的草地化/抬高 */
+const _getB35=getB;
+getB=function(x,y){
+  const r=inReserved35(x,y,2);
+  if(r&&WATER35[r.id||(r.def&&r.def.id)]!==undefined&&
+     typeof geoField==='function'&&!realmAt(x,y)&&!dgLoc(x,y)){
+    const b=geoField(x,y)[0];if(b<2)return b;
+  }
+  return _getB35(x,y);
+};
+const _getH35=getH;
+getH=function(x,y){
+  const own=S.st&&S.st[x+','+y];
+  if(own&&own.s34&&Number.isFinite(own.baseH))return own.baseH;
+  const r=inReserved35(x,y,2);
+  if(r&&WATER35[r.id||(r.def&&r.def.id)]!==undefined&&
+     typeof geoField==='function'&&!realmAt(x,y)&&!dgLoc(x,y)){
+    const h=geoField(x,y)[1];if(h<0)return h;
+  }
+  return _getH35(x,y);
+};
+/* ---------- 实际方块绘制:分层方块(地板/墙/甲板/阶梯屋顶) ---------- */
+/* 新增实际方块种类(走 block id 注册表,只增不改) */
+for(const[k,name,hp,top,front,icon]of[
+  ['sprucePlank','云杉木板',22,'#7a5a38','#5f4630','🟫'],
+  ['woolWhite','白色羊毛',10,'#f2efe8','#d8d2c4','⬜'],
+  ['portalBlock','传送门方块',60,'rgba(170,90,240,.75)','rgba(130,60,210,.65)','🟪'],
+  ['gravelBlock','沙砾',10,'#8a8580','#6e6a64','🪨']]){
+  if(!BLOCKS[k]){BLOCKS[k]={name,hp,top,front};
+    if(typeof BLOCK_KINDS!=='undefined'&&!BLOCK_KINDS.includes(k))BLOCK_KINDS.push(k);
+    if(!PLACE_DEFS[k]){PLACE_DEFS[k]={name};PLACE_KINDS.push(k);}
+    if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+    ITEM_ICONS[k]=icon;
+    try{INV_NAME_MAP[k]=name;ITEM_CAT[k]='block';COST_NAMES[k]=name;}catch(e){}
+    try{if(typeof registerBlock30==='function')registerBlock30(k,BLOCKS[k]);}catch(e){}
+  }
+}
+const _drawBlock35=drawBlock;
+drawBlock=function(sx,sy,st,HS){
+  if(!st||(!st.roofKind&&!st.deckKind&&!st.zOff35&&!st.mark35))
+    return _drawBlock35(sx,sy,st,HS);
+  const z=st.zOff35||0;
+  _drawBlock35(sx,sy-z*HS,st,HS);
+  if(st.mark35==='x'){
+    const cx=sx+TS*.5,baseY=sy+TS*.72-HS,iw=TS*.82,ih=TS*.41;
+    seg(cx-iw*.55,baseY-ih*.55,cx+iw*.55,baseY+ih*.55,3.2,'#c93a2e');
+    seg(cx+iw*.55,baseY-ih*.55,cx-iw*.55,baseY+ih*.55,3.2,'#c93a2e');
+  }
+  const layer=(kind,zz,lv)=>{
+    if(!kind)return;
+    const fade=st.s34&&playerUnderRoof();
+    if(fade){ctx.save();ctx.globalAlpha=.16;}
+    _drawBlock35(sx,sy-zz*HS,{t:'block',kind,lv:lv||1,x:st.x,y:st.y},HS);
+    if(fade)ctx.restore();
+  };
+  layer(st.deckKind,st.deckZ,1);
+  layer(st.roofKind,st.roofZ,st.roofLv);
+};
+const _drawStation35=drawStation;
+drawStation=function(sx,sy,st,t,HS){
+  const cx=sx+TS*.5,baseY=sy+TS*.72,iw=TS*.82,ih=TS*.41;
+  /* 机关方块按实际方块绘制,不用字符/特效冒充 */
+  if(st.t==='trialSpawner'){
+    _drawBlock35(sx,sy,{t:'block',kind:'copperBlock34',lv:1,x:st.x,y:st.y},HS);
+    _drawBlock35(sx,sy-HS,{t:'block',kind:'glowstone',lv:1,x:st.x,y:st.y},HS);
+    return;
+  }
+  if(st.t==='s34plate'){
+    _drawBlock35(sx,sy,{t:'block',kind:'stoneSlab',lv:1,x:st.x,y:st.y},HS);
+    circ(cx,baseY-HS*.5,TS*.09,'#c93a2e');
+    return;
+  }
+  if(st.t==='s34trap'){
+    _drawBlock35(sx,sy,{t:'block',kind:'plank',lv:1,x:st.x,y:st.y},HS);
+    seg(cx-iw*.5,baseY-HS-ih*.4,cx+iw*.5,baseY-HS+ih*.4,2.4,'rgba(60,40,20,.7)');
+    seg(cx+iw*.5,baseY-HS-ih*.4,cx-iw*.5,baseY-HS+ih*.4,2.4,'rgba(60,40,20,.7)');
+    return;
+  }
+  if(st.t==='s34lever'){
+    _drawBlock35(sx,sy,{t:'block',kind:'stoneBrick',lv:1,x:st.x,y:st.y},HS);
+    seg(cx,baseY-HS,cx+TS*.12,baseY-HS-TS*.5,TS*.07,'#6e4725');
+    circ(cx+TS*.13,baseY-HS-TS*.54,TS*.09,'#c93a2e');
+    return;
+  }
+  return _drawStation35(sx,sy,st,t,HS);
+};
+/* 地板方块可踏、悬空屋顶方块不挡路;站高按实际方块层 */
+const _blocked35=blockedTile;
+blockedTile=function(x,y,ignoreWalls,who){
+  const st=stAt(x,y);
+  if(st&&st.t==='block'&&(st.floor35||st.roofOnly35))return false;
+  return _blocked35(x,y,ignoreWalls,who);
+};
+const _groundH35=groundHAt;
+groundHAt=function(x,y){
+  const st=S.st&&S.st[x+','+y];
+  if(st&&st.t==='block'&&st.floor35)return getH(x,y)+1;
+  if(st&&st.t==='block'&&st.roofOnly35)return getH(x,y);
+  return _groundH35(x,y);
+};
+/* 破坏先拆屋顶/甲板方块层并掉落对应方块 */
+const _destroy35=destroyActInner;
+destroyActInner=function(etx,ety){
+  try{
+    const tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+          ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+    const st=stAt(tx,ty);
+    if(st&&(st.roofKind||st.deckKind)){
+      const kind=st.roofKind||st.deckKind;
+      if(st.roofKind){if((st.roofLv||1)>1)st.roofLv--;
+        else{delete st.roofKind;delete st.roofZ;delete st.roofLv;}}
+      else{delete st.deckKind;delete st.deckZ;}
+      if(!S.st[tx+','+ty])S.st[tx+','+ty]=st;
+      S.inv[kind]=(S.inv[kind]||0)+1;
+      floatText(tx+.5,ty-.6,'拆掉了 +1 '+((BLOCKS[kind]||{}).name||kind),'#ffd9a0');
+      stIndexDirty=true;save();updateHud();return;
+    }
+  }catch(e){}
+  return _destroy35(etx,ety);
+};
+/* ---------- 旧存档迁移:清 3.4 结构件,按新模板重建 ---------- */
+let migrated35Done=false;
+function migrate35(){
+  if(migrated35Done||!S||!S.st)return;
+  migrated35Done=true;
+  const d=ensure34();
+  if(d.migrated35)return;
+  d.looted35=d.looted35||{};
+  let removed=0;
+  for(const k in S.st){const st=S.st[k];
+    if(st&&st.s34){
+      if(st.t==='treasure'&&st.opened&&st.s34key)d.looted35[st.s34key]=1;
+      delete S.st[k];removed++;
+    }}
+  /* 旧存档补建原点/占位标记:由 done 键确定性再生,不覆盖玩家建筑 */
+  d.origins35=d.origins35||{};d.reserved35=d.reserved35||[];
+  for(const k in d.done){
+    const id=k.split('@')[0];
+    if(STRUCT34_DEFS[id]){
+      const m=k.match(/@(-?\d+),(-?\d+)$/);
+      if(m){const cx=+m[1],cy=+m[2],def=STRUCT34_DEFS[id];
+        d.origins35[k]=origin35(def,cx,cy);
+        if(!d.reserved35.some(r=>r.key===k)){
+          const bb=bbox35(def,cx,cy);
+          d.reserved35.push({key:k,id,x0:bb.x0,y0:bb.y0,x1:bb.x1,y1:bb.y1,
+            origin:d.origins35[k],legacy:true});}}
+      delete d.done[k];
+    }else if(k.startsWith('dg:'))delete d.done[k];
+  }
+  d.migrated35=1;
+  if(removed)stIndexDirty=true;
+}
+Wilds.wrap('update',function(next,dt){
+  try{migrate35();}catch(e){}
+  next(dt);
+},'34/migrate35');
+/* ---------- 地下五层特征重做 ---------- */
+function dgFeature35(){
+  const floor=dgFloorNow();if(!floor)return;
+  const kind=DG_FEATURE34[floor],def=DG_FEATURE_DEFS34[kind];
+  const d=ensure34(),key='dg:'+kind;
+  if(d.done[key])return;
+  const g=dgGen(floor),o=dgOrigin(floor);
+  let room=null,bd=-1;
+  for(const r of g.rooms){const dd=Math.hypot(r.cx-g.entry.cx,r.cy-g.entry.cy);
+    if(dd>bd){bd=dd;room=r;}}
+  if(!room)return;
+  const cx=o.x+room.cx,cy=o.y+room.cy;
+  const put=(dx,dy,st)=>{const x=cx+dx,y=cy+dy;
+    if(S.st[x+','+y])return;
+    const tile=dgTile(x,y);if(!tile||tile.c!=='.')return;
+    S.st[x+','+y]=Object.assign({},st,{x,y,s34:kind,s34key:key});};
+  const blk=(dx,dy,k,lv)=>put(dx,dy,{t:'block',kind:k,lv,hp:(BLOCKS[k]?BLOCKS[k].hp:30)*lv});
+  if(kind==='mineshaft'){ /* 轨道+支架门框+矿车箱 */
+    for(let i=-5;i<=5;i++)put(i,0,{t:'block',kind:'stoneSlab',lv:1,floor35:true,hp:26});
+    for(const i of[-4,0,4]){blk(i,-1,'logBlock',3);blk(i,1,'logBlock',3);
+      put(i,-2,{t:'lamp',hp:15});}
+    put(5,1,{t:'treasure',hp:999,loot34:2});
+    blk(-5,1,'plank',1);blk(-5,-1,'plank',1);
+  }else if(kind==='trailRuins'){ /* 残墙+陶瓦柱+考古箱 */
+    blk(-3,-2,'mossBrick',3);blk(-2,-2,'mossBrick',2);blk(2,-2,'terracotta',2);
+    blk(3,-2,'mossBrick',3);blk(-3,2,'terracotta',1);blk(3,2,'mossBrick',2);
+    blk(0,-3,'terracottaCyan',2);
+    put(0,1,{t:'treasure',hp:999,loot34:2});
+    put(-2,1,{t:'lamp',hp:15});put(2,1,{t:'lamp',hp:15});
+  }else if(kind==='stronghold'){ /* 图书馆+附魔台+传送门框 */
+    for(const dx of[-3,-2,2,3])put(dx,-2,{t:'shelf',hp:20});
+    put(0,-2,{t:'ench',hp:20});
+    blk(-2,2,'obsidian',3);blk(2,2,'obsidian',3);
+    blk(-1,3,'obsidian',1);blk(0,3,'obsidian',1);blk(1,3,'obsidian',1);
+    put(0,1,{t:'treasure',hp:999,loot34:4});
+    put(-3,0,{t:'lamp',hp:15});put(3,0,{t:'lamp',hp:15});
+  }else if(kind==='trialChamber'){ /* 凝灰岩铜柱+试炼刷怪笼 */
+    for(const[dx,dy]of[[-3,-2],[3,-2],[-3,2],[3,2]]){
+      blk(dx,dy,'tuffBrick',3);put(dx,dy+(dy<0?1:-1),{t:'lamp',hp:15});}
+    blk(-1,0,'copperBlock34',2);blk(1,0,'copperBlock34',2);
+    put(0,0,{t:'trialSpawner',hp:999});
+  }else if(kind==='ancientCity'){ /* 幽匿祭坛+骨柱+回响宝藏 */
+    for(let dx=-3;dx<=3;dx++)for(let dy=-2;dy<=2;dy++)
+      put(dx,dy,{t:'block',kind:'sculkBlock',lv:1,floor35:true,hp:30});
+    blk(-3,0,'sculkBlock',3);blk(3,0,'sculkBlock',3);
+    blk(0,-2,'boneBlock',3);blk(-2,-2,'sculkBlock',2);blk(2,-2,'sculkBlock',2);
+    put(0,2,{t:'treasure',hp:999,loot34:5,special34:'echoShard'});
+    put(-2,2,{t:'lamp',hp:15});put(2,2,{t:'lamp',hp:15});
+  }
+  d.done[key]=1;stIndexDirty=true;
+  d.dgGuard=d.dgGuard||{};
+  if(!d.dgGuard[key]&&Math.hypot(S.px-cx,S.py-cy)<30){
+    d.dgGuard[key]=1;
+    for(const[mk,n,hp]of def.guards)for(let i=0;i<n;i++){
+      let gx=cx,gy=cy;
+      for(let tr=0;tr<12;tr++){
+        const tx=cx+Math.round((Math.random()-.5)*6),
+              ty=cy+Math.round((Math.random()-.5)*4);
+        const tile=dgTile(tx,ty);
+        if(tile&&tile.c==='.'&&!blockedTile(tx,ty)){gx=tx;gy=ty;break;}
+      }
+      slimes.push({x:gx+.5,y:gy+.5,hx:cx,hy:cy,hp,maxHp:hp,cd:0,
+        ph:Math.random()*6,kind:mk,aggro:false,
+        weak:MOB34[mk]?MOB34[mk].weak:undefined,dg:floor});
+    }
+  }
+}
+dgFeature34=dgFeature35;
+/* 调试可视化:仅测试模式开关,默认关;正常模式原点/占位完全不可见 */
+Wilds.wrap('render',function(next,t){
+  next(t);
+  try{
+    if(!debugStruct35||typeof TEST_MODE==='undefined'||!TEST_MODE||!running)return;
+    const HS=TS*.42,IW=TS*.82,IH=TS*.41;
+    const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+    const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-((h||0)-camHNow())*HS;
+    ctx.save();ctx.lineWidth=2;
+    for(const s of nearStruct34){
+      const bb=s.bbox,h=getH(s.cx,s.cy);
+      const pts=[[bb.x0,bb.y0],[bb.x1+1,bb.y0],[bb.x1+1,bb.y1+1],[bb.x0,bb.y1+1]]
+        .map(([x,y])=>[isoX(x,y),isoY(x,y,h)]);
+      ctx.strokeStyle='rgba(80,220,255,.95)';ctx.setLineDash([7,5]);
+      ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+      ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+      const ox=isoX(s.cx+.5,s.cy+.5),oy=isoY(s.cx+.5,s.cy+.5,h);
+      ctx.strokeStyle='#ff5c8a';
+      seg(ox-TS*.4,oy,ox+TS*.4,oy,3,'#ff5c8a');
+      seg(ox,oy-TS*.4,ox,oy+TS*.4,3,'#ff5c8a');
+      ctx.font='700 '+Math.round(TS*.34)+'px sans-serif';ctx.textAlign='center';
+      ctx.fillStyle='#bff0ff';
+      ctx.fillText(s.def.id+' @'+s.cx+','+s.cy,ox,oy-TS*.55);
+    }
+    ctx.restore();
+  }catch(e){}
+},'34/debug35');
+/* 探针(代码层调取原点/占位) */
+try{window.__wilds.structures35={scan:scan35,validate:validate35,
+  near:structuresNear35,realm:realmStruct35,build:build35,
+  occupancy:occupancy35,siteOk:siteOk35,origin:origin35,
+  placeholderAt:placeholderAt35,placeholderRect:placeholderRect35,
+  origins:()=>ensure34().origins35||{},destroy:(x,y)=>destroyActInner(x,y),dg:()=>dgFeature35(),migrate:()=>{migrated35Done=false;ensure34().migrated35=0;migrate35();},
+  reserved:()=>ensure34().reserved35||[],
+  toggleDebug:v=>{debugStruct35=v===undefined?!debugStruct35:!!v;
+    return debugStruct35;},
+  debug:()=>debugStruct35};}catch(e){}
+
+/* 查找优化:锚点按距离排序后逐个验证,首个合法即返回 */
+function find35(id,fromX,fromY,maxR){
+  const def=STRUCT34_DEFS[id];if(!def)return null;
+  if(def.realm)return realmStruct35(def);
+  const gx=Math.floor(fromX/def.spacing),gy=Math.floor(fromY/def.spacing);
+  const rad=Math.ceil((maxR||4000)/def.spacing)+1,cands=[];
+  for(let j=gy-rad;j<=gy+rad;j++)for(let i=gx-rad;i<=gx+rad;i++){
+    const a=anchor34(def,i,j);if(!a)continue;
+    cands.push([Math.hypot(a.x-fromX,a.y-fromY),a]);
+  }
+  cands.sort((p,q)=>p[0]-q[0]);
+  for(const[d,a]of cands){if(d>(maxR||4000))break;
+    const s=validate35(def,a);if(s)return s;}
+  return null;
+}
+findStructure34=find35;
+try{window.__wilds.structures35.find=find35;
+  window.__wilds.structures34.find=find35;}catch(e){}
+
 /* ================= 3.4 物品 id / 结构 id 注册表 =================
    数字 id 冻结只增不改:物品按 INV_NAMES 注册序编号(新物品只能
    在注册链末尾追加,不得插队/改名),结构按下表固定序编号。
@@ -26310,10 +27197,10 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.4 · 群 系 过 渡 与 全 结 构','3.4 · BIOME BLEND & STRUCTURES'];
+const BUILD_VER=['3.5 · 结 构 重 做','3.5 · STRUCTURE REBUILD'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
