@@ -678,11 +678,17 @@ function updateCamH(dt){
     if(Math.abs(target-camH)<.002)camH=target;
   }catch(e){}
 }
-/* ===== 2.3 全项重构第一阶段:钩子注册表(补丁链拆层地基) =====
+/* ===== 2.3 钩子注册表 + 2.5 补丁链全量迁移 =====
    借鉴 miniplex(MIT,hmans/miniplex)的 World/系统分离与 Phaser(MIT)
    的事件总线理念,自研实现,未复制其代码(见 docs/oss-references.md)。
-   新系统一律 Wilds.on('update'|'render'|'save'|'load',fn) 注册,
-   不再重赋值 update/render;旧补丁链逐阶段迁移,行为顺序由 order 决定。 */
+   2.5 起 update/render/drawBigMap/updateHud 的全部历史包装层
+   (11天气/12角色/13两界/14位格飞行/16地理/17缓存/19建造/
+   21冥血琼浆/22地形)一律 Wilds.wrap(name,fn,label) 注册为
+   中间件层 fn(next,...args):next() 调用内层(更早注册的层直至
+   基础函数),可前置/后置/条件跳过/改参,与旧 const _x=update;
+   update=function(){..._x(dt)...} 嵌套语义逐层等价。执行顺序:
+   最后注册层最外层先执行(与旧补丁链最后赋值者最外层一致),
+   order 按注册序自动递增。禁止再重赋值这四个核心函数。 */
 const Wilds=(()=>{
   const hooks={update:[],render:[],save:[],load:[],terrain:[]};
   const on=(name,fn,order=0)=>{const a=hooks[name]||(hooks[name]=[]);
@@ -692,9 +698,32 @@ const Wilds=(()=>{
     for(const h of a.slice()){try{h.fn(...args);}
       catch(e){window.__hookErr=name+':'+String(e&&e.stack||e);}}};
   const count=name=>(hooks[name]||[]).length;
-  return {on,emit,count,hooks};
+  /* 中间件链:name -> {base, layers:[{fn,label,order}]} */
+  const chains={};
+  const wrap=(name,fn,label)=>{
+    const c=chains[name];if(!c)throw new Error('Wilds.wrap unknown chain '+name);
+    const layer={fn,label:label||fn.name||('layer'+c.layers.length),
+      order:c.layers.length*10};
+    c.layers.push(layer);return layer;};
+  const install=(name,base,setter)=>{
+    const c=chains[name]={base,layers:[]};
+    const dispatch=function(...args){
+      const run=(i,a)=>i<0?c.base(...a)
+        :c.layers[i].fn((...na)=>run(i-1,na.length?na:a),...a);
+      return run(c.layers.length-1,args);};
+    dispatch.__wildsChain=name;setter(dispatch);return dispatch;};
+  const chainInfo=()=>Object.fromEntries(Object.entries(chains).map(
+    ([k,c])=>[k,c.layers.map(l=>({label:l.label,order:l.order}))]));
+  return {on,emit,count,hooks,wrap,install,chains,chainInfo};
 })();
 window.Wilds=Wilds;
+/* 基础函数为 IIFE 顶层函数声明(提升),此处捕获原件并把四个核心
+   绑定一次性换成调度器;之后所有层只注册、不重赋值。任何代码
+   此后捕获 update/render/drawBigMap/updateHud 拿到的都是完整链。 */
+Wilds.install('update',update,f=>{update=f;});
+Wilds.install('render',render,f=>{render=f;});
+Wilds.install('drawBigMap',drawBigMap,f=>{drawBigMap=f;});
+Wilds.install('updateHud',updateHud,f=>{updateHud=f;});
 const FONT='"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif';
 
 /* ---------- noise & world ---------- */
@@ -10511,11 +10540,11 @@ ctx.globalAlpha=fade*a;ctx.fillStyle='#fff';
 ctx.beginPath();ctx.arc(hx,hy,2.6,0,6.283);ctx.fill();ctx.restore();}}
 /* ---------- weather tick inside update ---------- */
 let placeBounce=null;
-const _update=update;
-update=function(dt){
+/* 2.5 补丁链全量迁移:11/update -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
 ensureWeather();
 const px0=S.px,py0=S.py;
-_update(dt);
+next(dt);
 if(!running||S.dead>0)return;
 /* speed: scale this frame's displacement (collision-checked) */
 const sm=wxSpeedMul();
@@ -10562,7 +10591,7 @@ if(lay&&Math.hypot(S.px-lay.village.cx,S.py-lay.village.cy)<14){
 sfx2.village();villageSfxT=45;}
 else villageSfxT=3;}
 if(placeBounce){placeBounce.t+=dt;if(placeBounce.t>.45)placeBounce=null;}
-};
+},'11/update');
 /* ---------- render overlay: weather + ambient animation ---------- */
 const drops=[];for(let i=0;i<130;i++)drops.push({x:Math.random(),y:Math.random(),s:.6+Math.random()*.8,ph:Math.random()*6.28});
 let _glowCv=null;
@@ -10576,7 +10605,7 @@ g.fillStyle=rg;g.fillRect(0,0,256,256);
 _glowCv=c;return c;
 }
 const WX_TINT={cloudy:'rgba(120,135,150,.13)',rain:'rgba(70,100,140,.20)',storm:'rgba(40,55,90,.30)',snow:'rgba(210,230,250,.16)',sand:'rgba(205,160,80,.24)',fog:'rgba(200,212,205,.30)'};
-const _render=render;
+/* 2.5 补丁链全量迁移:11/render -> Wilds.wrap('render') */
 /* soft ellipse via a cached radial sprite per colour: fog/cloudy used to
    allocate up to 16 radial gradients per frame; now one sprite per colour
    is built once and stretched (same stops: 0 / .65*.45 / 1, alpha via
@@ -10596,8 +10625,8 @@ function softEllipse(cx,cy,rx,ry,col,a){
   ctx.drawImage(softSprite(col),cx-rx,cy-ry,rx*2,ry*2);
   ctx.restore();
 }
-render=function(t){
-_render(t);
+Wilds.wrap('render',function(next,t){
+next(t);
 if(!running)return;
 const IW=TS*.82,IH=TS*.41,HS=TS*.42;
 const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;window.isoX=isoX;
@@ -10675,7 +10704,7 @@ ctx.font='700 '+Math.round(TS*.55)+'px serif';ctx.textAlign='center';
 ctx.fillText('⚡',cx,cy-TS*.5);}
 /* 落雷闪光改世界坐标雷柱(两界神殿层),无全屏闪 */
 drawStardust(t,isoX,isoY);
-ctx.restore();};
+ctx.restore();},'11/render');
 /* ---------- mobile quick-switch bar ---------- */
 const qb=document.createElement('div');qb.id='quickBar';
 qb.innerHTML='<button id="qbCur" type="button" aria-label="current"></button><div id="qbScroll"></div><div id="qbTip" hidden></div>';
@@ -10769,8 +10798,8 @@ toast(L('还没有上一件','No previous item yet'));}
 else lastTap=now;});
 })();
 /* refresh hooks */
-const _updateHud=updateHud;
-updateHud=function(){_updateHud();ensureWeather();updateWxChip();qbRefresh(false);};
+/* 2.5 补丁链全量迁移:11/updateHud -> Wilds.wrap('updateHud') */
+Wilds.wrap('updateHud',function(next){next();ensureWeather();updateWxChip();qbRefresh(false);},'11/updateHud');
 const _refreshOwnLabels=refreshOwnLabels;
 refreshOwnLabels=function(){_refreshOwnLabels();
  $('titleVer').textContent=L(WX_VER[0],WX_VER[1]);};
@@ -12226,10 +12255,10 @@ renderInvMenu=function(){
 };
 const _closeInvMenu=closeInvMenu;
 closeInvMenu=function(){_closeInvMenu();charPanel.hidden=true;};
-const _updateHud=updateHud;
-updateHud=function(){
+/* 2.5 补丁链全量迁移:12/updateHud -> Wilds.wrap('updateHud') */
+Wilds.wrap('updateHud',function(next){
   ensureCharData();syncAttrPoints(false);
-  _updateHud();
+  next();
   const d=derived(),st=Math.round(S.stamina);
   const bar=$('stamBar');
   if(bar){bar.style.width=Math.min(100,st/d.maxStamina*100)+'%';
@@ -12239,7 +12268,7 @@ updateHud=function(){
   const mb=$('menuBag');
   if(mb)mb.textContent='🎒 '+L('背包','Bag')+(S.attrs.points>0?' +'+S.attrs.points:'');
   if(invOpen&&charMode)renderCharPanel(false);
-};
+},'12/updateHud');
 const _save=save;
 save=function(){ensureCharData();_save();};
 const _load=load;
@@ -12349,12 +12378,12 @@ castSpell=function(){
     charSpendStamina(6);
   return _castSpell();
 };
-const _update=update;
-update=function(dt){
-  _update(dt);
+/* 2.5 补丁链全量迁移:12/update -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   if(running&&S.dead<=0&&S.food>40&&S.hp<maxHp())
     S.hp=Math.min(maxHp(),S.hp+derived().hpRegenBonus*dt);
-};
+},'12/update');
 /* magister respec service (5 gold alternative to a magic stone) */
 const _goodsFor=goodsFor;
 goodsFor=function(npc){
@@ -12675,12 +12704,12 @@ function mythTick(dt){
   if(WXS().kind==='snow')mythTick._snow=Math.min(1,(mythTick._snow||0)+dt*.02);
   else mythTick._snow=Math.max(0,(mythTick._snow||0)-dt*.01);
 }
-const _update0=update;
-update=function(dt){_update0(dt);try{mythTick(dt);
+/* 2.5 补丁链全量迁移:13/update0 -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){next(dt);try{mythTick(dt);
   /* chunk preload is main-world only: in realms/dungeon it generated
      unused main-world chunks at plane coords every 1.2s (卡顿源) */
   if(!realmAt(Math.floor(S.px),Math.floor(S.py))&&!dgLoc(Math.floor(S.px),Math.floor(S.py)))edgePreload(dt);
- }catch(e){window.__mythErr=String(e&&e.stack||e);}};
+ }catch(e){window.__mythErr=String(e&&e.stack||e);}},'13/update0');
 /* ---- overlay drawing: portals, arenas, weather+, realm decor, ultra post ---- */
 const ARENA={bossFlame:{zh:'🔥 火山祭坛',c:'255,110,40'},boss:{zh:'⛰️ 高山之巅',c:'220,180,110'},bossFrost:{zh:'❄️ 冰封王座',c:'140,220,255'},bossOmen:{zh:'☠️ 沼泽法阵',c:'170,110,255'},bossMine:{zh:'⛏️ 深渊矿坑',c:'90,200,240'},bossNightmare:{zh:'🌑 梦魇空间',c:'200,90,255'}};
 let _mythGlow=null;
@@ -12693,9 +12722,9 @@ function mythGlow(){
   g.fillStyle=gr;g.fillRect(0,0,256,256);
   _mythGlow=c;return c;
 }
-const _renderMyth=render;
-render=function(t){
-  _renderMyth(t);
+/* 2.5 补丁链全量迁移:13/renderMyth -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   if(!running)return;
   /* overlay FX must never black the screen: an exception here used to
      skip the GPU composite, leaving an opaque black frame in realms */
@@ -12816,7 +12845,7 @@ render=function(t){
     /* 阳光改世界坐标光束,无屏幕光晕 */}
   ctx.restore();
   }catch(e){window.__mythRenderErr=String(e&&e.stack||e);try{ctx.restore();}catch(_){}}
-};
+},'13/renderMyth');
 function nearPortal(){
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(here){const R=REALM[here];
@@ -12845,11 +12874,11 @@ function planeChip(){
     L('⛏️ 地下城 · 无天气','⛏️ Dungeon · No Weather');
 }
 setInterval(planeChip,250);
-const _updateHudPlane=updateHud;
-updateHud=function(){_updateHudPlane();planeChip();};
+/* 2.5 补丁链全量迁移:13/updateHudPlane -> Wilds.wrap('updateHud') */
+Wilds.wrap('updateHud',function(next){next();planeChip();},'13/updateHudPlane');
 /* big-map portal markers */
-const _drawBigMap0=drawBigMap;
-drawBigMap=function(){
+/* 2.5 补丁链全量迁移:13/drawBigMap0 -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
   const plane=planeAt();
   if(plane!=='main'){
     /* independent plane map: only this plane's tiles, portal and player */
@@ -12896,7 +12925,7 @@ drawBigMap=function(){
     }catch(e){}
     return;
   }
-  _drawBigMap0();
+  next();
   try{const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
     const wrap=$('bigMap'),w=wrap.clientWidth,h=wrap.clientHeight;
     const c=cv2.getContext('2d');const dpr=Math.min(window.devicePixelRatio||1,2.5);
@@ -12907,7 +12936,7 @@ drawBigMap=function(){
       c.fillStyle='#fff';c.font='700 12px serif';c.textAlign='center';c.fillText(label,px,py-11);};
     if(heavenUnlocked())mark(portalPos('heaven'),'☁️ '+L('天界','Heaven'),'#e8b93c');
     if(netherUnlocked())mark(portalPos('nether'),'💀 '+L('冥界','Nether'),'#8a5ac9');
-  }catch(e){}};
+  }catch(e){}},'13/drawBigMap0');
 /* clean UI: collapse the long intro text behind a small toggle */
 try{
   const tip=document.querySelector('#intro .tip');
@@ -13808,9 +13837,9 @@ drawSlime=function(sx,sy,e,t){
   return _drawSlime2(sx,sy,e,t);
 };
 /* ---- landmark labels & effects overlay ---- */
-const _render2=render;
-render=function(t){
-  _render2(t);
+/* 2.5 补丁链全量迁移:13/render2 -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   if(!running)return;
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(!here)return;
@@ -13832,12 +13861,12 @@ render=function(t){
     ctx.shadowBlur=0;
   }
   ctx.restore();
-};
+},'13/render2');
 /* ---- per-frame: ensure bosses, set regen, final aura ---- */
 let realm2T=0;
-const _update2=update;
-update=function(dt){
-  _update2(dt);
+/* 2.5 补丁链全量迁移:13/update2 -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     ensureSetWeapons();
     realm2T+=dt;
@@ -13852,7 +13881,7 @@ update=function(dt){
       }
     }
   }catch(e){window.__realm2Err=String(e&&e.stack||e);}
-};
+},'13/update2');
 Object.assign(window.__wilds,{damageMonster,spawnBoss,castSpell,bossHome,getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y),hurtPlayer,craftTool,placeStation});
 window.__wilds.realm2={REALM_BOSS_HOME,bossHome,ensureRealmBosses,STATION_LADDER,STATION_NAMES,
   getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y)};
@@ -14025,9 +14054,9 @@ drawSlime=function(sx,sy,e,t){
   return _drawSlimeH(sx,sy,e,t);
 };
 /* ---- heaven light: volumetric rays / cloud shadows / island shadows / starlight ---- */
-const _renderH=render;
-render=function(t){
-  _renderH(t);
+/* 2.5 补丁链全量迁移:13/renderH -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM.heaven;
   const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
@@ -14051,11 +14080,11 @@ render=function(t){
       ctx.beginPath();ctx.ellipse(sx,sy-TS*.4,TS*2.2,TS*1.05,0,0,6.283);ctx.stroke();}
   }
   ctx.restore();
-};
+},'13/renderH');
 /* big-map markers for court/throne */
-const _drawBigMapH=drawBigMap;
-drawBigMap=function(){
-  _drawBigMapH();
+/* 2.5 补丁链全量迁移:13/drawBigMapH -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
+  next();
   try{
     if(planeAt()!=='heaven'||!mapOpen)return;
     const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2)return;
@@ -14075,12 +14104,12 @@ drawBigMap=function(){
     if(info)info.textContent='天界庭三阶段:'+COURT_BOSSES.map((k,i)=>(courtStage()>i?'✅':'⬜')+BOSS_DEFS[k].name).join(' → ')
       +(throneUnlocked()?' · 神圣王座已开放':' · 通关后开放神圣王座');
   }catch(e){}
-};
+},'13/drawBigMapH');
 /* angel ranged holy bolts + conversion each frame */
 let heavenT=0;
-const _updateH=update;
-update=function(dt){
-  _updateH(dt);
+/* 2.5 补丁链全量迁移:13/updateH -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     convertHeavenGuards();
     heavenT+=dt;
@@ -14098,7 +14127,7 @@ update=function(dt){
       }
     }
   }catch(e){window.__heavenErr=String(e&&e.stack||e);}
-};
+},'13/updateH');
 window.__wilds.heaven2={COURT_BOSSES,THRONE_BOSSES,courtStage,throneUnlocked,ANGEL_TIERS};
 
 /* ================= 神·上帝 / 神圣天使位格 ================= */
@@ -14188,9 +14217,9 @@ drawSlime=function(sx,sy,e,t){
   }
   return _drawSlimeGod(sx,sy,e,t);
 };
-const _renderGod=render;
-render=function(t){
-  _renderGod(t);
+/* 2.5 补丁链全量迁移:13/renderGod -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   if(!angelRank()||chaosRank()||S.dead)return;
   try{
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -14206,11 +14235,11 @@ render=function(t){
     ctx.strokeStyle='rgba(255,220,130,.95)';ctx.lineWidth=2.5;
     ctx.beginPath();ctx.ellipse(sx,sy-TS*1.06+bob,TS*.22,TS*.075,0,0,6.283);ctx.stroke();
   }catch(e){}
-};
+},'13/renderGod');
 let godT=0,godPromptT=0;
-const _updateGod=update;
-update=function(dt){
-  _updateGod(dt);
+/* 2.5 补丁链全量迁移:13/updateGod -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     godT+=dt;
     if(godT>.5){godT=0;
@@ -14233,7 +14262,7 @@ update=function(dt){
       if(godPromptT<=0){godPromptT=4;toast('👑 按 F 与神·上帝对话');}
     }
   }catch(e){window.__godErr=String(e&&e.stack||e);}
-};
+},'13/updateGod');
 window.__wilds.god={ensureGod,angelRank,grantAngelRank,openGodTalk};
 Object.assign(window.__wilds,{damageMonster});
 
@@ -14397,9 +14426,9 @@ hurtPlayer=function(n,quiet){
   return _hurtPlayerN(n,quiet);
 };
 let netherT=0;
-const _updateN=update;
-update=function(dt){
-  _updateN(dt);
+/* 2.5 补丁链全量迁移:13/updateN -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     convertNetherGuards();
     netherT+=dt;
@@ -14447,11 +14476,11 @@ update=function(dt){
       }
     }
   }catch(e){window.__netherErr=String(e&&e.stack||e);}
-};
+},'13/updateN');
 /* big map: 十殿进度 */
-const _drawBigMapN=drawBigMap;
-drawBigMap=function(){
-  _drawBigMapN();
+/* 2.5 补丁链全量迁移:13/drawBigMapN -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
+  next();
   try{
     if(realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
     const info=$('bigMapInfo');
@@ -14459,7 +14488,7 @@ drawBigMap=function(){
       +(yamaStage()<10?' · 下一殿:'+YAMA_KINGS[yamaStage()][1]:' · 十殿已通关')
       +' · 🍵 孟婆在忘川渡口 · ⚖️ 判官在审判庭';
   }catch(e){}
-};
+},'13/drawBigMapN');
 window.__wilds.nether2={YAMA_KINGS,HELL_LAYERS,yamaStage,NETHER_MOBS,hellLayerAt,sealed,judgeDebuff};
 Object.assign(window.__wilds,{damageMonster,castSpell,useSkill});
 
@@ -14515,9 +14544,9 @@ function convertRealmStrays(){
   }
 }
 let voidHintT=0,voidCd=0;
-const _updateFin=update;
-update=function(dt){
-  _updateFin(dt);
+/* 2.5 补丁链全量迁移:13/updateFin -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     convertRealmStrays();
     voidCd=Math.max(0,voidCd-dt);
@@ -14546,11 +14575,11 @@ update=function(dt){
       }
     }
   }catch(e){window.__voidErr=String(e&&e.stack||e);}
-};
+},'13/updateFin');
 /* void visual: star sea / darkness vignette near boundary */
-const _renderFin=render;
-render=function(t){
-  _renderFin(t);
+/* 2.5 补丁链全量迁移:13/renderFin -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     const r=realmAt(Math.floor(S.px),Math.floor(S.py));
     if(!r)return;
@@ -14563,11 +14592,11 @@ render=function(t){
     ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
     /* 虚空星点改世界微尘,仅保留边缘警告暗角(UI) */
   }catch(e){}
-};
+},'13/renderFin');
 /* big map boundary note */
-const _drawBigMapFin=drawBigMap;
-drawBigMap=function(){
-  _drawBigMapFin();
+/* 2.5 补丁链全量迁移:13/drawBigMapFin -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
+  next();
   try{
     const r=realmAt(Math.floor(S.px),Math.floor(S.py));
     if(!r)return;
@@ -14575,7 +14604,7 @@ drawBigMap=function(){
     if(info&&!info.textContent.includes('虚空'))
       info.textContent+=' · 🌀 区域有限,边界外是虚空';
   }catch(e){}
-};
+},'13/drawBigMapFin');
 window.__wilds.finite={REALM_BOUNDS,voidFactor,realmLocal};
 
 /* ================= 石英系列 + 天界庭石英宫殿 + 王座模型 ================= */
@@ -14614,9 +14643,9 @@ killMonster=function(e){
   return r;
 };
 /* palace + throne rendering (overlay, roof translucent inside) */
-const _renderQ=render;
-render=function(t){
-  _renderQ(t);
+/* 2.5 补丁链全量迁移:13/renderQ -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     return; /* 天界庭/王座已实体建筑化(两界神殿层),旧 overlay 宫殿停用 */
     if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
@@ -14757,7 +14786,7 @@ render=function(t){
     }
     ctx.restore();
   }catch(e){window.__quartzErr=String(e&&e.stack||e);}
-};
+},'13/renderQ');
 window.__wilds.quartz={QUARTZ_ITEMS};
 Object.assign(window.__wilds,{placeBlock,selectPlace});
 
@@ -14833,9 +14862,9 @@ ensureRealmBosses=function(){
   _ensureRealmBossesBlood();
 };
 let bloodT=0;
-const _updateBlood=update;
-update=function(dt){
-  _updateBlood(dt);
+/* 2.5 补丁链全量迁移:13/updateBlood -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     bloodT+=dt;if(bloodT<.5)return;bloodT=0;
     const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
@@ -14845,11 +14874,11 @@ update=function(dt){
       return !bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<13);
     });
   }catch(e){window.__bloodErr=String(e&&e.stack||e);}
-};
+},'13/updateBlood');
 /* nether blood-soul palaces at boss halls */
-const _renderBlood=render;
-render=function(t){
-  _renderBlood(t);
+/* 2.5 补丁链全量迁移:13/renderBlood -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     return; /* 十殿/冥殿已实体建筑化(两界神殿层),旧 overlay 宫殿停用 */
     if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
@@ -14906,7 +14935,7 @@ render=function(t){
     }
     ctx.restore();
   }catch(e){window.__bloodErr=String(e&&e.stack||e);}
-};
+},'13/renderBlood');
 window.__wilds.blood={BLOOD_ITEMS};
 
 
@@ -14921,9 +14950,9 @@ getB=function(x,y){
   return _getBFix(x,y);
 };
 let fixT=0;
-const _updateFix=update;
-update=function(dt){
-  _updateFix(dt);
+/* 2.5 补丁链全量迁移:13/updateFix -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     fixT+=dt;if(fixT<.25)return;fixT=0;
     const here=realmAt(Math.floor(S.px),Math.floor(S.py));
@@ -14937,11 +14966,11 @@ update=function(dt){
       return true;
     });
   }catch(e){window.__fixErr=String(e&&e.stack||e);}
-};
+},'13/updateFix');
 /* landing FX ring: always drawn, forced, strong */
-const _renderFix=render;
-render=function(t){
-  _renderFix(t);
+/* 2.5 补丁链全量迁移:13/renderFix -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     if(!running)return;
     const here=realmAt(Math.floor(S.px),Math.floor(S.py));
@@ -15005,7 +15034,7 @@ render=function(t){
     ctx.shadowBlur=0;
     ctx.restore();
   }catch(e){window.__fixErr=String(e&&e.stack||e);}
-};
+},'13/renderFix');
 window.__wilds.realmFix={};
 
 /* ================= 位面刷怪门控(根因修复:trySpawn 无位面门控) =================
@@ -15050,9 +15079,9 @@ function purgeRealmMobs(){
   if(typeof deer!=='undefined')deer=deer.filter(d=>!realmAt(Math.floor(d.x),Math.floor(d.y)));
   return before-slimes.length;
 }
-const _updateGate=update;
-update=function(dt){
-  _updateGate(dt);
+/* 2.5 补丁链全量迁移:13/updateGate -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{purgeRealmMobs();
     for(const e of slimes){
       const r=realmAt(Math.floor(e.x),Math.floor(e.y));
@@ -15063,7 +15092,7 @@ update=function(dt){
           e.mythName=e.kind==='hellGhost'?HELL_LAYERS[e.hellLayer]+'恶鬼':NETHER_MOBS[e.kind].name;}}
     }
   }catch(e){window.__gateErr=String(e&&e.stack||e);}
-};
+},'13/updateGate');
 window.__wilds.mobGate={purgeRealmMobs,realmMobAllowed,HEAVEN_OK,NETHER_OK};
 
 /* ================= 幽冥大帝 / 位格互斥 / 混沌位格 / 飞行 =================
@@ -15320,9 +15349,9 @@ drawSlime=function(sx,sy,e,t){
   return _drawSlimeRank(sx,sy,e,t);
 };
 /* ---- player wings: nether dark / chaos split holy+dark ---- */
-const _renderRank=render;
-render=function(t){
-  _renderRank(t);
+/* 2.5 补丁链全量迁移:14/renderRank -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{portalDecor(t);}catch(e){window.__portalDecorErr=String(e&&e.stack||e);}
   if(S.dead||(!netherRank()&&!chaosRank()))return;
   try{
@@ -15349,7 +15378,7 @@ render=function(t){
       ctx.beginPath();ctx.ellipse(sx,sy-TS*1.13+bob,TS*.17,TS*.06,0,0,6.283);ctx.stroke();
     }
   }catch(e){}
-};
+},'14/renderRank');
 /* ================= 飞行 (混沌位格) =================
    电脑:地面长按空格起飞 · 空中空格落地 · Shift加速 Ctrl减速 · ▲▼升降
    手机:🪽按钮开关,飞行中 ▲▼ 升降。飞行可越墙/高差/虚空,位面边界钳制不飞出。 */
@@ -15430,10 +15459,10 @@ function clampFlyBounds(){
 }
 /* ---- per-frame rank tick ---- */
 let rankT=0,emperorPromptT=0;
-const _updateRank=update;
-update=function(dt){
+/* 2.5 补丁链全量迁移:14/updateRank -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
   if(flying&&chaosRank()&&!S.dead)clampFlyBounds();
-  _updateRank(dt);
+  next(dt);
   try{
     /* auto-fuse: 先拿一位格、后解锁三相,再集齐/已集齐即融合 */
     checkFuse(true);
@@ -15517,7 +15546,7 @@ update=function(dt){
       }
     }
   }catch(e){window.__rankErr=String(e&&e.stack||e);}
-};
+},'14/updateRank');
 /* ================= 两界中立 + 忘川不忘(死亡不掉落) =================
    击杀加百列→天界普通怪中立;击杀判官→冥界普通怪中立;
    击杀孟婆→永久被动「忘川不忘」死亡不掉落。
@@ -15669,9 +15698,9 @@ rankTalk=function(who){
 godHome=function(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+3.2};};
 emperorHome=function(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+52.7};};
 let _pinT=0;
-const _updatePin=update;
-update=function(dt){
-  _updatePin(dt);
+/* 2.5 补丁链全量迁移:14/updatePin -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     for(const e of slimes){
       if(e.kind==='god'||e.kind==='netherEmperor'){
@@ -15688,7 +15717,7 @@ update=function(dt){
       if(here==='nether')ensureEmperor();
     }
   }catch(e){window.__pinErr=String(e&&e.stack||e);}
-};
+},'14/updatePin');
 /* --- 神殿建筑特效 + 人物置顶(战斗中强制执行,不受画质降级) --- */
 function palaceFx(t){
   if(!running||S.dead>0)return;
@@ -15710,11 +15739,11 @@ function palaceFx(t){
   }
   ctx.restore();
 }
-const _renderPalace=render;
-render=function(t){
-  _renderPalace(t);
+/* 2.5 补丁链全量迁移:14/renderPalace -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{palaceFx(t);}catch(e){window.__palaceFxErr=String(e&&e.stack||e);}
-};
+},'14/renderPalace');
 /* --- 加载动画:场景切换保持加载,首帧就绪后淡出,超时兜底 --- */
 let loadEl=null,loadShownAt=0,loadTimer=null,loadRaf=0;
 function ensureLoadEl(){
@@ -15887,10 +15916,10 @@ function ensureFpsEl(){
   ($('app')||document.body).appendChild(fpsEl);
   return fpsEl;
 }
-const _renderFps=render;
-render=function(t){
+/* 2.5 补丁链全量迁移:14/renderFps -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
   const a=performance.now();
-  _renderFps(t);
+  next(t);
   const cost=performance.now()-a;
   fpsEma=fpsEma*.92+cost*.08;
   if(typeof SET!=='undefined'&&SET.fps){
@@ -15903,7 +15932,7 @@ render=function(t){
       fpsFrames=0;fpsLast=now;
     }
   }else if(fpsEl&&fpsEl.style.display!=='none')fpsEl.style.display='none';
-};
+},'14/renderFps');
 try{
   const row=$('setRow');
   if(row&&!$('sFps')){
@@ -15920,9 +15949,9 @@ try{
 }catch(e){}
 /* --- 手机坐骑按钮(有坐骑时显示,K 键同效) --- */
 let mountBtnEl=null;
-const _updateMountBtn=update;
-update=function(dt){
-  _updateMountBtn(dt);
+/* 2.5 补丁链全量迁移:14/updateMountBtn -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     if(!mountBtnEl){
       mountBtnEl=document.createElement('button');
@@ -15940,7 +15969,7 @@ update=function(dt){
     mountBtnEl.style.display=show?'block':'none';
     if(show)mountBtnEl.style.background=riding?'rgba(70,140,70,.92)':'rgba(120,84,40,.88)';
   }catch(e){}
-};
+},'14/updateMountBtn');
 window.__wilds.perfFx={drawGlow,glowSprite,get fpsEma(){return fpsEma;},get dpr(){return DPR;},get level(){return PERF.level;},get size(){return[W,H,cv.width,cv.height];}};
 /* ================= 战斗平滑 / 飞行变速预加载 ================= */
 /* 飞行速度:Shift 加速 / Ctrl 减速(仅飞行;地面疾跑蹲伏不变) */
@@ -15976,14 +16005,14 @@ function prewarmCombatFx(){
 }
 /* 飞行方向预加载:前方 chunk 分帧摊销,速度越快距离越远 */
 let _preloadT=0,_preloadQueue=[];
-const _updateSmooth=update;
-update=function(dt){
+/* 2.5 补丁链全量迁移:14/updateSmooth -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
   _spawnBudget=90;
   if(_spawnQueue.length){
     const q=_spawnQueue;_spawnQueue=[];
     for(const[x,y,k,n]of q)spawnP(x,y,k,n);
   }
-  _updateSmooth(dt);
+  next(dt);
   try{
     if(running&&!S.dead){
       /* 接近任一 Boss 时预热 */
@@ -16012,13 +16041,13 @@ update=function(dt){
       }else if(_preloadQueue.length)_preloadQueue.length=0;
     }
   }catch(e){window.__smoothErr=String(e&&e.stack||e);}
-};
+},'14/updateSmooth');
 /* FPS 显示附带 1% low(最差帧) */
 const _fpsWorst=[];
-const _renderSmooth=render;
-render=function(t){
+/* 2.5 补丁链全量迁移:14/renderSmooth -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
   const a=performance.now();
-  _renderSmooth(t);
+  next(t);
   if(typeof SET!=='undefined'&&SET.fps){
     const cost=performance.now()-a;
     _fpsWorst.push(cost);
@@ -16030,21 +16059,21 @@ render=function(t){
         fpsEl.textContent+=' · 1%low '+Math.round(1000/Math.max(low,1))+'fps';
     }
   }
-};
+},'14/renderSmooth');
 window.__wilds.smoothFx={prewarmCombatFx,
   get spawnQueued(){return _spawnQueue.length;},
   get preloadQueued(){return _preloadQueue.length;}};
 /* ================= 上下阶梯平滑(人物/坐骑同步) ================= */
 let _visH=null,_visBob=0;
-const _updateStair=update;
-update=function(dt){
-  _updateStair(dt);
+/* 2.5 补丁链全量迁移:14/updateStair -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
     _visH=target; /* 相机高度已平滑(camH),人物不再叠加二次偏移 */
     _visBob+=dt*9;
   }catch(e){}
-};
+},'14/updateStair');
 function stairDeltaY(){
   if(_visH===null)return 0;
   const target=groundHAt(Math.floor(S.px),Math.floor(S.py))+(S.pz||0);
@@ -16063,9 +16092,9 @@ drawMountUnder=function(t){
 window.__wilds.stairFx={get visH(){return _visH;},stairDeltaY};
 /* ================= 飞行免疫控制/地形 + 飞行动作 ================= */
 let _flyPose={lean:0,bank:0,flap:0,state:'hover',t:0,prevFx:0,prevFy:1,prevPz:0};
-const _updateFlyAnim=update;
-update=function(dt){
-  _updateFlyAnim(dt);
+/* 2.5 补丁链全量迁移:14/updateFlyAnim -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
   try{
     if(typeof flying!=='undefined'&&flying&&!S.dead){
       /* 免疫减速/定身/诅咒移动控制,不累积不残留;伤害照常 */
@@ -16091,7 +16120,7 @@ update=function(dt){
         spawnP(S.px-vx*.6,S.py-vy*.6,'star',1); /* 羽光拖尾 */
     }
   }catch(e){window.__flyAnimErr=String(e&&e.stack||e);}
-};
+},'14/updateFlyAnim');
 /* 起飞/落地粒子爆发 */
 const _toggleFlyAnim=toggleFly;
 toggleFly=function(force){
@@ -16104,9 +16133,9 @@ toggleFly=function(force){
   return r;
 };
 /* 飞行姿态绘制:双翼扇动/前倾/侧倾/光环呼吸(置顶层) */
-const _renderFlyAnim=render;
-render=function(t){
-  _renderFlyAnim(t);
+/* 2.5 补丁链全量迁移:14/renderFlyAnim -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     if(typeof flying==='undefined'||!flying||S.dead||!chaosRank())return;
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -16136,7 +16165,7 @@ render=function(t){
     ctx.beginPath();ctx.ellipse(0,-TS*.78,TS*.24,TS*.08,0,0,6.283);ctx.stroke();
     ctx.restore();
   }catch(e){window.__flyAnimErr=String(e&&e.stack||e);}
-};
+},'14/renderFlyAnim');
 window.__wilds.flyAnim={get pose(){return _flyPose;}};
 /* keys help */
 try{
@@ -16409,8 +16438,8 @@ function _zFloorOff(){ /* 当前格可站面高出地面的量(屋顶2.7/家具1
   const x=Math.floor(S.px),y=Math.floor(S.py);
   return Math.max(0,zSurf(x,y)-groundHAt(x,y));
 }
-const _updateZ=update;
-update=function(dt){
+/* 2.5 补丁链全量迁移:14/updateZ -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
   /* 投射物 Z:生成时按射手高度定高,敌方远程朝玩家高度瞄准 */
   try{
     for(const a of arrows){
@@ -16427,7 +16456,7 @@ update=function(dt){
       }
     }
   }catch(e){}
-  _updateZ(dt);
+  next(dt);
   try{
     const surfOff=_zFloorOff();
     const isFly=typeof flying!=='undefined'&&flying;
@@ -16470,7 +16499,7 @@ update=function(dt){
     for(const e of npcs){e.z=zSurf(Math.floor(e.x),Math.floor(e.y));e.pz=0;}
     if(S.onBoat&&S.boat)S.boat.z=getH(Math.floor(S.px),Math.floor(S.py))+.25+Math.sin(S.time*2.2)*.05;
   }catch(e){window.__zErr=String(e&&e.stack||e);}
-};
+},'14/updateZ');
 /* 高空近战够不着地面怪(远程/法术照常);低空/地面不影响 */
 const _damageMonsterZ=damageMonster;
 damageMonster=function(e,dmg){
@@ -16481,9 +16510,9 @@ damageMonster=function(e,dmg){
   return _damageMonsterZ(e,dmg);
 };
 /* 阴影随 Z:越高越淡越小,落点可读 */
-const _renderZ=render;
-render=function(t){
-  _renderZ(t);
+/* 2.5 补丁链全量迁移:14/renderZ -> Wilds.wrap('render') */
+Wilds.wrap('render',function(next,t){
+  next(t);
   try{
     if(!running||S.dead||(S.pz||0)<.15)return;
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -16494,7 +16523,7 @@ render=function(t){
     ctx.beginPath();ctx.ellipse(sx,sy+TS*.12,TS*.34*k,TS*.15*k,0,0,6.283);ctx.fill();
     ctx.restore();
   }catch(e){}
-};
+},'14/renderZ');
 window.__wilds.move={camH:()=>camH,smoothGroundH};
 window.__wilds.zSys={zSurf,zTop,playerFeetZ,playerZ,entZ,zArrowBlocked,collide:(x,y)=>playerCollide(x,y),update:(dt)=>update(dt),tryJump:()=>tryJump(),toggleFly:(f)=>toggleFly(f),setFlyH:v=>{flyH=v;},
   get flying(){return typeof flying!=='undefined'&&flying;},
@@ -17834,7 +17863,7 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
    梯度溯源入海入湖(支流溪流/瀑布/三角洲/泉眼)、纬度+海拔+距海+
    洋流+雨影气候场决定生物群系与天气概率。旧存档建筑/地形修改保留,
    玩家位置安全迁移。特效仍为世界坐标。 */
-const GEO_VER=['2.4 · 全 项 重 构 二','2.4 · REFORGE PHASE 2'];
+const GEO_VER=['2.5 · 补 丁 链 全 迁','2.5 · PATCH CHAIN MIGRATED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=GEO_VER[LANG==='en'?1:0];}catch(e){}
 const GEO_BIOMES=[
  [52,140,74,'🌴雨林'],[168,180,168,'🍂苔原'],[176,128,88,'🏜️峡谷岩'],
@@ -18887,9 +18916,9 @@ window.__geoSmoothMap=function(c,w,h,cx,cy,sc,fog,isExp){
   }catch(e){window.__smoothErr=String(e&&e.stack||e);return false;}
 };
 /* 大地图:地标标记 + 河流高亮(无等高线条纹) */
-const _drawBigMapGeo=drawBigMap;
-drawBigMap=function(){
-  _drawBigMapGeo();
+/* 2.5 补丁链全量迁移:16/drawBigMapGeo -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
+  next();
   try{
     if(!mapOpen||planeAt()!=='main')return;
     const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!wrap)return;
@@ -18922,7 +18951,7 @@ drawBigMap=function(){
       info.textContent=(info.textContent||'')+' · 🌍大陆海洋 · 河流瀑布 · 史诗地貌地标';
     }
   }catch(e){}
-};
+},'16/drawBigMapGeo');
 /* 世界特效:河流流向/瀑布水雾/泉眼/地标名牌(世界坐标) */
 function drawGeoFx(t){
   if(!running||S.dead>0)return;
@@ -19083,10 +19112,10 @@ function geoBuiltNearFast(x,y){
 geoBuiltNear=geoBuiltNearFast;
 /* 大地图离屏缓存:同中心/缩放/迷雾不重绘 */
 let _mapCache={key:'',cv:null};
-const _drawBigMapPerf=drawBigMap;
-drawBigMap=function(){
+/* 2.5 补丁链全量迁移:17/drawBigMapPerf -> Wilds.wrap('drawBigMap') */
+Wilds.wrap('drawBigMap',function(next){
   const wrap=$('bigMap'),cv2=$('bigMapCv');
-  if(!wrap||!cv2||!mapOpen)return _drawBigMapPerf();
+  if(!wrap||!cv2||!mapOpen)return next();
   /* 缓存键用精确中心:旧版中心取整到 6 格,平移/缩放后复用旧图错位涂抹 */
   const key=[seed,mapScale.toFixed(3),mapCx.toFixed(2),mapCy.toFixed(2),
     mapFog?1:0,wrap.clientWidth,wrap.clientHeight,cv2.width,cv2.height,
@@ -19100,14 +19129,14 @@ drawBigMap=function(){
     c.drawImage(_mapCache.cv,0,0);
     return;
   }
-  _drawBigMapPerf();
+  next();
   try{
     if(!_mapCache.cv)_mapCache.cv=document.createElement('canvas');
     _mapCache.cv.width=cv2.width;_mapCache.cv.height=cv2.height;
     _mapCache.cv.getContext('2d').drawImage(cv2,0,0);
     _mapCache.key=key;
   }catch(e){}
-};
+},'17/drawBigMapPerf');
 /* 区块流式预取:环形优先级(前方优先),每帧 3.5ms 预算分片 */
 let _streamQ=[],_streamT=0;
 function streamChunks(dt){
@@ -19877,8 +19906,8 @@ function fluidTick(dt){
     }
   }
 }
-const _updateFluid=update;
-update=function(dt){_updateFluid(dt);try{fluidTick(dt);}catch(e){}};
+/* 2.5 补丁链全量迁移:21/updateFluid -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){next(dt);try{fluidTick(dt);}catch(e){}},'21/updateFluid');
 window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick,
   get prompted(){return _fluidPrompted;},get promptRealm(){return _fluidPromptRealm;}};
 
@@ -19898,7 +19927,7 @@ window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick,
       主世界管线本体见 16-geo-earth.js(空间索引+海洋连通+河口
       校验在该文件)。同种子地形保持一致:本层只改两界断崖处
       高度(旧存档建筑 baseH 锁定不受影响)。 */
-const TERRAIN_VER=['2.4 · 全 项 重 构 二','2.4 · REFORGE PHASE 2'];
+const TERRAIN_VER=['2.5 · 补 丁 链 全 迁','2.5 · PATCH CHAIN MIGRATED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=TERRAIN_VER[LANG==='en'?1:0];}catch(e){}
 
 /* ---- 两界高度场 Lipschitz 下包络 ---- */
@@ -20019,8 +20048,8 @@ function playerEmbedded(){
 
 /* ---- 飞行前瞻抬升:移动前扫描速度方向障碍,平滑升降不撞停 ---- */
 let _flyBase22=null;
-const _updateCap=update;
-update=function(dt){
+/* 2.5 补丁链全量迁移:22/updateCap -> Wilds.wrap('update') */
+Wilds.wrap('update',function(next,dt){
   try{
     const isFly=typeof flying!=='undefined'&&flying&&!S.dead;
     if(isFly&&!flyLanding){
@@ -20049,8 +20078,8 @@ update=function(dt){
       if(Math.abs(flyH-S.pz)<.02)S.pz=flyH;
     }else _flyBase22=null;
   }catch(e){window.__capErr=String(e&&e.stack||e);}
-  _updateCap(dt);
-};
+  next(dt);
+},'22/updateCap');
 window.__wilds.terrain={realmCapStats:()=>_realmCap.stats,
   realmCapGrid,playerEmbedded,
   version:TERRAIN_VER[0]};
@@ -20059,7 +20088,7 @@ window.__wilds.terrain={realmCapStats:()=>_realmCap.stats,
    数值表化(DPS/TTK 体检)/统一降级阶梯/触控布局容器化/
    联机客人怪平滑和解/补丁链清单。全部走 Wilds 钩子注册,
    不再重赋值核心函数。 */
-const REFORGE2_VER=['2.4 · 全 项 重 构 二','2.4 · REFORGE PHASE 2'];
+const REFORGE2_VER=['2.5 · 补 丁 链 全 迁','2.5 · PATCH CHAIN MIGRATED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=REFORGE2_VER[LANG==='en'?1:0];}catch(e){}
 
 /* ---- 数值表化:武器 DPS 与 Boss TTK 体检(数据来自实际伤害公式) ---- */
@@ -20143,12 +20172,23 @@ Wilds.on('update',dt=>{
   }catch(e){}
 },45);
 
-/* ---- 补丁链清单:剩余重赋值点计数(迁移进度可观测) ---- */
+/* ---- 补丁链清单:2.5 全量迁移完成,剩余为空 ----
+   update/render/drawBigMap/updateHud 全部 45 层历史包装
+   (11天气3/12角色2/13两界22/14位格飞行13/16地理1/17缓存1/
+   19建造1/21流体1/22地形1)已注册 Wilds.wrap 中间件链,
+   注册序=旧赋值序、最后注册最外层,顺序逐层等价;源码内
+   已无这四个核心函数的重赋值。layers 为运行时实际注册表。 */
 const PATCH_INVENTORY={
   migrated:['arch天气/传送门 update+render','geo特效/地标 update+render',
     'GPU合成 render(order90)','区块流式 update','pathfind流场/分层包装',
-    '23号模块全部系统'],
-  remaining:'13两界/14位格飞行等历史层 update/render/drawBigMap 包装仍在链上,行为顺序敏感,保留并以钩子顺序逐步替代',
+    '23号模块全部系统',
+    '11天气 update/render/updateHud','12角色 update/updateHud',
+    '13两界 update×9/render×8/drawBigMap×4/updateHud×1',
+    '14位格飞行 update×7/render×6','16地理 drawBigMap',
+    '17大地图缓存 drawBigMap','19建造 updateHud',
+    '21冥血琼浆 update','22地形飞行前瞻 update'],
+  remaining:[],
+  get layers(){return Wilds.chainInfo();},
 };
 
 Object.assign(window.__wilds,{
@@ -20166,10 +20206,10 @@ Object.assign(window.__wilds,{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.4 · 全 项 重 构 二','2.4 · REFORGE PHASE 2'];
+const BUILD_VER=['2.5 · 补 丁 链 全 迁','2.5 · PATCH CHAIN MIGRATED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.4'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
@@ -20456,9 +20496,9 @@ destroyAct=function(etx,ety){
    buildMode 重新同步高亮/aria,并保鲜鼠标瞄准预览(静止鼠标时
    touchTarget 不再 4 秒过期跳回朝向格;玩家移动使瞄准格变化时
    同样清吸附跟随屏幕瞄准点) */
-const _updateHudBuild=updateHud;
-updateHud=function(){
-  _updateHudBuild();
+/* 2.5 补丁链全量迁移:19/updateHudBuild -> Wilds.wrap('updateHud') */
+Wilds.wrap('updateHud',function(next){
+  next();
   syncBuildModeUI();
   if(buildMode!=='none'&&!combatState&&typeof mouseAim!=='undefined'&&mouseAim&&!isTouch){
     const aim=screenToTile(mouseAim.cx,mouseAim.cy);
@@ -20474,7 +20514,7 @@ updateHud=function(){
       touchTarget.t=performance.now(); /* 静止瞄准保鲜,不跳回朝向格 */
     }
   }
-};
+},'19/updateHudBuild');
 window.__wilds.build={snap:snapPlaceTile,predict:predictNextPlace,undo:undoBuild,
   /* 测试钩子绕过模式门控(非玩家输入),玩家路径一律门控 */
   place:(x,y)=>{buildBypass=true;try{placeSelected(x,y);}finally{buildBypass=false;}},
