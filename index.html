@@ -67,7 +67,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #app.land #toast{top:14%}
 .hud{position:absolute;pointer-events:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#stats{left:16px;top:16px;padding:10px 12px;width:min(224px,calc(100% - 170px));box-sizing:border-box;display:flex;flex-direction:column;gap:7px}
+#stats{z-index:20;left:16px;top:16px;padding:10px 12px;box-shadow:0 6px 22px rgba(0,0,0,.38);width:min(224px,calc(100% - 170px));box-sizing:border-box;display:flex;flex-direction:column;gap:7px}
 .bar{display:grid;grid-template-columns:2.4em 1fr 2.6em;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .bar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 .bar b{display:block;height:100%;width:100%;border-radius:4px;transition:width .15s}
@@ -87,7 +87,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #clock strong{color:var(--fg);font-weight:600}
 #inv{display:flex;flex-wrap:wrap;gap:5px}
 #inv span{font-size:12px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08);font-variant-numeric:tabular-nums;white-space:nowrap}
-#side{right:16px;top:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#side{z-index:20;right:16px;top:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #mini{width:110px;height:110px;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line);background:#000;display:block}
 #helpBtn,#muteBtn,#bagBtn,#mpBtn{pointer-events:auto;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 15px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .btns{display:flex;gap:8px}
@@ -102,7 +102,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 .rec:disabled{opacity:.4;cursor:default}
 .rec:hover:not(:disabled){border-color:var(--accent)}
 .rec:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#toast{left:50%;top:26%;transform:translate(-50%,0);padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;max-width:calc(100% - 32px);text-align:center}
+#toast{z-index:36;left:50%;top:26%;transform:translate(-50%,0);padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1}
 #hotbar{display:none}
 :root{--safe-bottom:env(safe-area-inset-bottom,0px);--safe-right:env(safe-area-inset-right,0px)}
@@ -245,7 +245,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #classWarn[hidden]{display:none}
 @media (max-width:560px){.classGrid{grid-template-columns:1fr}.classOpt.ci{font-size:30px}}
 /* boss entrance cutscene */
-#bossIntro{position:absolute;inset:0;z-index:46;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#fff;pointer-events:auto;cursor:pointer;overflow:hidden}
+#bossIntro{position:absolute;inset:0;z-index:46;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#fff;pointer-events:none;overflow:hidden}
 #bossIntro[hidden]{display:none!important}
 #bossIntro.sky{position:absolute;inset:0;opacity:.55}
 #bossIntro.bars{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
@@ -255,7 +255,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #bossIntro.elem{font-size:15px;letter-spacing:.55em;text-shadow:0 2px 10px #000}
 #bossIntro.bname{font-size:min(56px,11vw);font-weight:900;letter-spacing:.18em;text-shadow:0 4px 22px #000,0 0 44px rgba(255,180,60,.45);line-height:1.15}
 #bossIntro.sub2{font-size:min(17px,4.4vw);opacity:.95;text-shadow:0 2px 8px #000;line-height:1.7}
-#bossIntro.skip{position:absolute;z-index:3;right:16px;bottom:calc(12vh + 12px);padding:9px 18px;border-radius:999px;border:1.5px solid rgba(255,255,255,.65);background:rgba(0,0,0,.45);color:#fff;font:700 14px var(--font);cursor:pointer}
+#bossIntro .skip{pointer-events:auto;position:absolute;z-index:3;right:16px;bottom:calc(12vh + 12px);padding:9px 18px;border-radius:999px;border:1.5px solid rgba(255,255,255,.65);background:rgba(0,0,0,.45);color:#fff;font:700 14px var(--font);cursor:pointer}
 #bossIntro.shake.inner{animation:bossIn.7s cubic-bezier(.2,1.4,.4,1),bossShake.5s.55s}
 @keyframes bossShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-5px,-2px)}80%{transform:translate(4px,2px)}}
 .invBody{grid-template-columns:128px minmax(0,1fr)}
@@ -480,7 +480,7 @@ border:1px solid rgba(255,255,255,.10)}
       <button id="bigMapCenter" type="button">◎ 回到玩家</button>
       <span id="bigMapTitle"></span><span id="bigMapInfo"></span>
     </div>
-    <div id="bigMapLegend">拖动平移 · 滚轮/双指缩放 · 🏘️村庄 ⭐出生区 🏠房子 🏚️遗迹 🎁宝箱<br>地形:<span style="color:#7ec850">■草原</span> <span style="color:#3f7d33">■森林</span> <span style="color:#e8c877">■沙漠</span> <span style="color:#f2f6fa">■雪地</span> <span style="color:#9aa0a6">■高山</span> <span style="color:#5d7a45">■沼泽</span> <span style="color:#2f6fb3">■湖泊/海洋</span> <span style="color:#ecd9a0">■沙滩</span> <span style="color:#bfe9f7">■冰湖</span> <span style="color:#8fce6a">■绿洲</span><br>Boss固定领地:实线圈=已现身,虚线圈=领地位置(猎人处买讨伐地图后追踪)</div>
+    <div id="bigMapLegend">拖动平移 · 滚轮/双指缩放 · 🏘️村庄 🏠房子 🏚️遗迹 🎁宝箱<br>地形:<span style="color:#7ec850">■草原</span> <span style="color:#3f7d33">■森林</span> <span style="color:#e8c877">■沙漠</span> <span style="color:#f2f6fa">■雪地</span> <span style="color:#9aa0a6">■高山</span> <span style="color:#5d7a45">■沼泽</span> <span style="color:#2f6fb3">■湖泊/海洋</span> <span style="color:#ecd9a0">■沙滩</span> <span style="color:#bfe9f7">■冰湖</span> <span style="color:#8fce6a">■绿洲</span><br>Boss固定领地:实线圈=已现身,虚线圈=领地位置(猎人处买讨伐地图后追踪)</div>
   </div>
   <div id="deathOverlay" hidden style="position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.55);color:#fff;text-align:center">
     <div style="font-size:28px;font-weight:700">你倒下了……</div>
@@ -1785,7 +1785,10 @@ function load(){
     const j=localStorage.getItem(SAVE_KEY);
     if(!j)return false;
     const d=JSON.parse(j);
-    if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite))return false;
+    if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite)){
+      try{if(!localStorage.getItem(SAVE_KEY+'-backup'))localStorage.setItem(SAVE_KEY+'-backup',j);}catch(e){}
+      return false;}
+    if(Math.abs(d.px)>600000||Math.abs(d.py)>600000){d.px=0;d.py=0;}
     seed=d.seed;chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
     const b=baseState(d.seed,d.px,d.py);
     Object.assign(b,{mana:Number.isFinite(d.mana)?d.mana:undefined,robe:d.robe||0,shieldHp:d.shieldHp||0,shieldT:d.shieldT||0,swiftT:d.swiftT||0,healHotT:0,mage:d.mage||null,sx:Number.isFinite(d.sx)?d.sx:d.px,sy:Number.isFinite(d.sy)?d.sy:d.py,hp:d.hp,food:d.food,time:d.time,inv:Object.assign(b.inv,d.inv||{}),tools:Object.assign(b.tools,d.tools||{}),armor:d.armor||0,weapon:d.weapon||'melee',weapons:Object.assign(b.weapons,d.weapons||{}),ench:Object.assign(b.ench,d.ench||{}),boat:d.boat||null,onBoat:false,spells:d.spells||{},selSpell:d.selSpell||null,st:d.st||{},dep:d.dep||{},terr:d.terr||{},ach:d.ach||{},buffSpeed:d.buffSpeed||0,buffNight:d.buffNight||0,curseT:0,selArrow:d.selArrow||'arrow',huntMap:!!d.huntMap,explored:d.explored||{},invCat:['all','weapon','food','equip','block','material'].includes(d.invCat)?d.invCat:'all',
@@ -1820,7 +1823,9 @@ function load(){
     ensureDg();if(inDg()&&!Number.isFinite(S.dungeon.returnX)){S.dungeon.returnX=S.sx;S.dungeon.returnY=S.sy;}
  if(S.hp<=0)respawn(false);
     return true;
-  }catch(e){return false;}
+  }catch(e){try{const j=localStorage.getItem(SAVE_KEY);
+    if(j&&!localStorage.getItem(SAVE_KEY+'-backup'))localStorage.setItem(SAVE_KEY+'-backup',j);}catch(_){}
+    return false;}
 }
 /* 极致流畅版: saves are coalesced into idle time (JSON+localStorage of a
    mature world blocked the frame for tens of ms on phones, twice per
@@ -1886,7 +1891,7 @@ function toast(msg,ms){
   const t=$('toast');t.textContent=trText(msg);t.classList.toggle('nowrap',!!(ms&&ms<=1500));t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),ms||2200);
 }
-function floatText(x,y,txt,col){floats.push({x,y,txt:trText(txt),col:col||'#fff',t:1.1,max:1.1});}
+function floatText(x,y,txt,col){if(floats.length>40)floats.splice(0,floats.length-40);floats.push({x,y,txt:trText(txt),col:col||'#fff',t:1.1,max:1.1});}
 /* ---------- action animation + drop pickup fx ----------
    One small timer drives eat/place/open/sleep/enchant/craft/boat poses in
    drawPlayer; gains fly to the player as little item models instead of
@@ -1919,7 +1924,7 @@ function withGainFx(x,y,fn){
     }
   }
 }
-function addRing(x,y,r,col){ringsFx.push({x,y,t:0,dur:.45,r,col:col||'255,210,150'});}
+function addRing(x,y,r,col){if(ringsFx.length>24)ringsFx.shift();ringsFx.push({x,y,t:0,dur:.45,r,col:col||'255,210,150'});}
 const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书'],['redBrick','红砖'],['mossBrick','苔石砖'],['logBlock','原木'],['stoneSlab','石台阶'],['sandstone','沙岩'],['snowBlock','雪块'],['iceBlock','冰块'],['obsidian','黑曜石'],['clayBrick','粘土砖'],['woolRed','红羊毛'],['woolBlue','蓝羊毛'],['carpetRed','红地毯'],['ladder','梯子'],['magmaBlock','岩浆块'],['mushroomBlock','蘑菇块'],['clay','粘土'],['wool','羊毛'],['reed','芦苇'],['mushroom','蘑菇'],['flameCore','烈焰核心'],['barbHeart','蛮王之心'],['frostCore','极寒核心'],['omenCore','厄兆核心'],['bomb','炸弹'],['potionHp','生命药水'],['potionSpeed','速度药水'],['potionNight','夜视药水'],['totemFlame','烈焰图腾'],['totemBarb','蛮王图腾'],['totemFrost','极寒图腾'],['totemOmen','厄兆图腾'],['earthCore','大地核心'],['bookEarth','土法术书'],['bookPoison','毒法术书'],['enchEarth','土附魔书'],['enchPoison','毒附魔书'],['arrowFire','火焰箭'],['arrowEarth','土箭'],['arrowFrost','冰箭'],['arrowPoison','毒箭'],['huntMap','讨伐地图'],['seedWheat','麦种'],['wheat','小麦'],['bread','面包'],['mineKey','矿洞钥匙'],['magicCrystal','魔法水晶'],['infShard','无尽碎片'],['mineHeart','矿主之心'],['batWing','蝙蝠翅膀']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
@@ -4793,7 +4798,9 @@ window.addEventListener('keydown',e=>{
   if(!running)return;
   const mpOv=$('mpOverlay');
   if(mpOv&&!mpOv.hidden){if(e.code==='Escape'){mpOv.hidden=true;e.stopImmediatePropagation();}return;}
-  if(mapOpen&&!['KeyN','Escape','KeyH','KeyM'].includes(e.code))return;
+  if(mapOpen&&!['KeyN','Escape','KeyH','KeyM'].includes(e.code)){
+    if(e.code==='KeyF'&&typeof nearPortal==='function'&&nearPortal()){closeBigMap();interactNearest();}
+    return;}
   K[e.code]=true;
   if(e.ctrlKey&&e.code==='KeyZ'&&!e.repeat){e.preventDefault();undoBuild();return;}
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
@@ -8098,12 +8105,14 @@ function drawBigMap(){
   const c=cv2.getContext('2d');
  if(dgFloorNow()){const el=$('bigMapTitle');if(el)el.textContent='⛏️ 地下城 · 第'+dgFloorNow()+'层(已探索区域)';}
   c.setTransform(dpr,0,0,dpr,0,0);
-  c.fillStyle='#0c130d';c.fillRect(0,0,w,h);
+  c.fillStyle='#16283f';c.fillRect(0,0,w,h); /* 界外深海底色,不拉伸 */
   const sc=mapScale,step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
   const x0=Math.floor(mapCx-w/2/sc)-2,x1=Math.ceil(mapCx+w/2/sc)+2;
   const y0=Math.floor(mapCy-h/2/sc)-2,y1=Math.ceil(mapCy+h/2/sc)+2;
   const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
-  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+  const _smooth=step>=6&&typeof window.__geoSmoothMap==='function'
+    &&window.__geoSmoothMap(c,w,h,mapCx,mapCy,sc,mapFog,isExplored);
+  for(let y=_smooth?y1+1:y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
     const px=toX(x),py=toY(y);
     if(mapFog&&!isExplored(x,y)){
       c.fillStyle=((x>>2)+(y>>2))%2?'#131a13':'#10160f';
@@ -8154,7 +8163,7 @@ function drawBigMap(){
       if(mapFog&&!isExplored(hx,hy))continue;
       c.font='16px sans-serif';c.textAlign='center';
       c.fillText('🏠',toX(hx),toY(hy));
-      c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(trText(hs.label||'房子'),toX(hx),toY(hy)+14);
+      if(sc>=2){c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(trText(hs.label||'房子'),toX(hx),toY(hy)+14);}
     }
   }catch(_){}
   // ruins + treasure
@@ -8163,6 +8172,7 @@ function drawBigMap(){
     const info=ruinInfo(rx,ry);if(!info)continue;
     if(info.cx<x0||info.cx>x1||info.cy<y0||info.cy>y1)continue;
     if(mapFog&&!isExplored(info.cx,info.cy))continue;
+    if(sc<0.8)continue; /* 缩小地图不堆遗迹图标 */
     c.font='16px sans-serif';c.textAlign='center';
     c.fillText('🏚️',toX(info.cx),toY(info.cy));
     const tx=info.x0+(info.w>>1),ty=info.y0+info.d-3;
@@ -8172,22 +8182,16 @@ function drawBigMap(){
   // spawn safe zone + village
   {
     const lay=layout();
-    const sxp=toX(lay.sx),syp=toY(lay.sy);
-    if(sxp>-80&&sxp<w+80&&syp>-80&&syp<h+80){
-      c.strokeStyle='rgba(120,255,170,.85)';c.lineWidth=2;c.setLineDash([6,5]);
-      c.beginPath();c.arc(sxp,syp,SPAWN_R*sc,0,6.283);c.stroke();c.setLineDash([]);
-      c.font='17px sans-serif';c.textAlign='center';c.fillText('⭐',sxp,syp+6);
-      c.fillStyle='#c8ffd8';c.font='700 11px sans-serif';
-    }
+    /* 出生安全区是隐藏特性:大地图也不画圈线/星标 */
     const vxp=toX(lay.village.cx),vyp=toY(lay.village.cy);
     if(vxp>-60&&vxp<w+60&&vyp>-60&&vyp<h+60){
       c.font='19px sans-serif';c.textAlign='center';c.fillText('🏘️',vxp,vyp+6);
       c.fillStyle='#ffe9b8';c.font='700 11px sans-serif';
-      c.fillText(trText('村庄(铁匠·农民·猎人)'),vxp,vyp+24);
+      if(sc>=1.15)c.fillText(trText('村庄(铁匠·农民·猎人)'),vxp,vyp+24);
     }
   }
   // NPCs & fires
-  for(const n of npcs){c.font='14px sans-serif';c.textAlign='center';
+  for(const n of sc<1.15?[]:npcs){c.font='14px sans-serif';c.textAlign='center';
     c.fillText(NPC_DEFS[n.kind]?NPC_DEFS[n.kind].icon:'🧺',toX(n.x),toY(n.y));}
   // bosses
   for(const kind of Object.keys(BOSS_DEFS)){
@@ -8210,7 +8214,7 @@ function drawBigMap(){
     c.font='19px sans-serif';c.textAlign='center';
     c.fillText(def.icon,px,py+6);
     c.fillStyle='#fff';c.font='700 11px sans-serif';
-    c.fillText(trText(def.name+' 固定领地'+(questState(kind)==='active'?' ⚔️讨伐中':tg.alive?' (被动)':'')+' '+Math.round(Math.hypot(tg.x-S.px,tg.y-S.py))+'格'),px,py+30);
+    if(sc>=1.15)c.fillText(trText(def.name+' 固定领地'+(questState(kind)==='active'?' ⚔️讨伐中':tg.alive?' (被动)':'')+' '+Math.round(Math.hypot(tg.x-S.px,tg.y-S.py))+'格'),px,py+30);
   }
   // player
   const px=toX(S.px),py=toY(S.py);
@@ -8304,7 +8308,7 @@ function frame(now){
     if(deathWatch>3.6){deathWatch=0;try{respawn();}catch(e){S.dead=0;S.hp=maxHp();S.food=100;S.px=S.sx;S.py=S.sy;clearInventory();updateHud();save();}}
   }else deathWatch=0;
   try{
-    if(running&&((!invOpen&&!chestOpen&&!mapOpen&&!bossIntroOpen)||S.dead>0))update(dt);
+    if(running&&((!invOpen&&!chestOpen&&!mapOpen)||S.dead>0))update(dt); /* Boss出场动画不暂停战斗,否则攻击冷却冻结打一下就不能再打 */
     if(mapOpen){mapDrawT-=dt;if(mapDrawT<=0){mapDrawT=.15;drawBigMap();}}
     const covered=!$('titleScreen').hidden||!$('cutscene').hidden;
     if(!covered){
@@ -9270,7 +9274,7 @@ maybeBossIntro=function(kind){
         bossNightmare:['🌑 天象骤暗,星辰熄灭','🌑 The sky darkens, stars go out']}[kind];
       if(wx)sub.innerHTML+='<br><small>'+L(wx[0],wx[1])+'</small>';
     }
-    clearTimeout(bossIntroTimer);bossIntroTimer=setTimeout(hideBossIntro,4200);
+    clearTimeout(bossIntroTimer);bossIntroTimer=setTimeout(hideBossIntro,1800);
   }
   return shown;
 };
@@ -11948,7 +11952,8 @@ function nearPortal(){
 const _interactNearest0=interactNearest;
 interactNearest=function(){
   const pk=nearPortal();
-  if(pk){realmTeleport(pk);return true;}
+  if(pk){try{if(mapOpen)closeBigMap();if(invOpen)closeInvMenu();if(chestOpen)closeChestPanel();}catch(e){}
+    realmTeleport(pk);return true;}
   return _interactNearest0();
 };
 /* weather chip shows the current plane's own ambience */
@@ -16769,7 +16774,7 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
    梯度溯源入海入湖(支流溪流/瀑布/三角洲/泉眼)、纬度+海拔+距海+
    洋流+雨影气候场决定生物群系与天气概率。旧存档建筑/地形修改保留,
    玩家位置安全迁移。特效仍为世界坐标。 */
-const GEO_VER=['2.1 · 智 能 建 造 与 地 球 世 界','2.1 · SMART BUILD & LIVING PLANET'];
+const GEO_VER=['2.1.2 · 全 面 修 复','2.1.2 · FULL FIX PASS'];
 try{const tv=$('titleVer');if(tv)tv.textContent=GEO_VER[LANG==='en'?1:0];}catch(e){}
 const GEO_BIOMES=[
  [52,140,74,'🌴雨林'],[168,180,168,'🍂苔原'],[176,128,88,'🏜️峡谷岩'],
@@ -16807,6 +16812,12 @@ const geoLerp=(a,b,t)=>a+(b-a)*t;
    4) 地点防重合:Poisson disk 蓝噪声候选 + 最小间距/占地半径互斥
       校验(地标/村庄/Boss 领地/出生点),不合规重新选址。 */
 const GEO_GRID={step:6,x0:-954,y0:-804,gw:319,gh:269};
+/* 世界边界:网格外是深海。旧版 geoGridSample 把越界坐标 clamp 到边缘,
+   大地图缩小时边缘像素被横向/纵向复制成条带(用户截图 bug);界外统一
+   返回深海,遗迹/房子也不再在界外生成。 */
+function geoInWorld(x,y){const{step,x0,y0,gw,gh}=GEO_GRID;
+  return x>=x0&&y>=y0&&x<=x0+(gw-1)*step&&y<=y0+(gh-1)*step;}
+const GEO_OCEAN=[0,-3,-.6,4,.5,3];
 let geoGrid=null,geoGridSeed=null,geoFlow=null;
 function geoRng(s){let a=s>>>0;return()=>{a=(a*1664525+1013904223)>>>0;return a/4294967296;};}
 /* 板块系统(地球式结构,原创变化):种子决定大陆块数/形状/走向,
@@ -17356,6 +17367,7 @@ function geoSpacing(){
 }
 /* 单格地理场:[biome,height,elev,temp,precip,water] */
 function geoField(x,y){
+  if(!geoInWorld(x,y))return GEO_OCEAN;
   geoInit();
   const k=geoKey(x,y);
   let f=geoCache.get(k);
@@ -17628,6 +17640,75 @@ const _loadGeo=load;
 load=function(){const r=_loadGeo();if(r)geoMigratePlayer();return r;};
 const _newWorldGeo=newWorld;
 newWorld=function(){_newWorldGeo();geoSeed=null;geoInit();geoBuildLandmarkParts();};
+
+/* 大地图平滑渲染:连续高程/气候场逐像素采样+山体阴影+水深渐变,
+   替代粗色块;界外深海不拉伸,迷雾按探索暗化,河流叠加描线。 */
+let _smoothCv=null;
+window.__geoSmoothMap=function(c,w,h,cx,cy,sc,fog,isExp){
+  try{
+    if(typeof planeAt==='function'&&planeAt()!=='main')return false;
+    geoInit();
+    const DS=2,pw=Math.max(2,Math.ceil(w/DS)),ph=Math.max(2,Math.ceil(h/DS));
+    if(!_smoothCv)_smoothCv=document.createElement('canvas');
+    if(_smoothCv.width!==pw||_smoothCv.height!==ph){_smoothCv.width=pw;_smoothCv.height=ph;}
+    const scx=_smoothCv.getContext('2d');
+    const img=scx.createImageData(pw,ph),d=img.data;
+    const mix=(a,b,t)=>a+(b-a)*t;
+    for(let j=0;j<ph;j++)for(let i=0;i<pw;i++){
+      const x=cx+((i+.5)*DS-w/2)/sc,y=cy+((j+.5)*DS-h/2)/sc;
+      const o=(j*pw+i)*4;
+      let r,g,b;
+      if(!geoInWorld(x,y)){r=18;g=38;b=66;}
+      else{
+        const e=geoGridSample(geoGrid.H,x,y),cont=geoGridSample(geoGrid.C,x,y);
+        const temp=27.5-Math.abs(y-geoEquatorY)*.030
+          +(geoGridSample(geoGrid.TP,x,y)-.5)*6-Math.max(0,e)*16.5;
+        const precip=.16+geoGridSample(geoGrid.HU,x,y)*.78;
+        const eE=geoGridSample(geoGrid.H,x+7,y),eS=geoGridSample(geoGrid.H,x,y+7);
+        const shade=geoClamp(1-(eE-e)*2.6-(eS-e)*1.7,.62,1.3);
+        if(e<.015){ /* 海洋:水深渐变+暖海浅滩泛青 */
+          const t=geoClamp((e+.22)/.235,0,1);
+          r=mix(13,64,t*t);g=mix(34,128,t);b=mix(72,178,t);
+          if(temp>21&&e>-.045){r=mix(r,72,.4);g=mix(g,196,.4);b=mix(b,190,.35);}
+          if(temp<-6&&e>-.06){r=196;g=224;b=238;}
+        }else if(e<.045&&cont<.42){r=228;g=210;b=156;}
+        else{
+          /* 陆地:干湿/冷暖连续混色 */
+          let lr,lg,lb;
+          if(precip<.24&&temp>13){lr=216;lg=178;lb=106;}        /* 沙漠 */
+          else if(precip<.38){lr=168;lg=172;lb=104;}            /* 草原 */
+          else if(precip<.58){lr=96;lg=158;lb=78;}              /* 林地 */
+          else{lr=52;lg=128;lb=70;}                             /* 雨林 */
+          if(temp<2){lr=mix(lr,150,.55);lg=mix(lg,158,.55);lb=mix(lb,140,.55);}
+          const rock=geoClamp((e-.52)/.34,0,1);
+          lr=mix(lr,138,rock);lg=mix(lg,136,rock);lb=mix(lb,132,rock);
+          const snow=geoClamp((e-1.08)/.16+(temp<-5?.25:0),0,1);
+          lr=mix(lr,242,snow);lg=mix(lg,246,snow);lb=mix(lb,250,snow);
+          r=lr*shade;g=lg*shade;b=lb*shade;
+        }
+      }
+      if(fog&&!isExp(x,y)){r=r*.16+8;g=g*.16+13;b=b*.16+10;}
+      d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+    }
+    scx.putImageData(img,0,0);
+    c.save();c.imageSmoothingEnabled=true;
+    c.drawImage(_smoothCv,0,0,w,h);
+    /* 河流描线(世界坐标) */
+    c.strokeStyle='rgba(110,190,235,.75)';c.lineWidth=Math.max(1,sc*.55);
+    c.lineCap='round';c.beginPath();
+    for(const rp of geoRiverPaths){
+      let pen=false;
+      for(const p of rp.path){
+        const px=w/2+(p.x+.5-cx)*sc,py=h/2+(p.y+.5-cy)*sc;
+        if(px<-30||px>w+30||py<-30||py>h+30){pen=false;continue;}
+        if(fog&&!isExp(p.x,p.y)){pen=false;continue;}
+        if(!pen){c.moveTo(px,py);pen=true;}else c.lineTo(px,py);
+      }
+    }
+    c.stroke();c.restore();
+    return true;
+  }catch(e){window.__smoothErr=String(e&&e.stack||e);return false;}
+};
 /* 大地图:等高线色阶线 + 地标标记 + 河流高亮 */
 const _drawBigMapGeo=drawBigMap;
 drawBigMap=function(){
@@ -17643,8 +17724,8 @@ drawBigMap=function(){
     const x0=Math.floor(mapCx-w/2/sc)-2,x1=Math.ceil(mapCx+w/2/sc)+2;
     const y0=Math.floor(mapCy-h/2/sc)-2,y1=Math.ceil(mapCy+h/2/sc)+2;
     const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
-    c.strokeStyle='rgba(60,45,30,.4)';c.lineWidth=1;c.beginPath();
-    for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+    c.strokeStyle='rgba(60,45,30,.22)';c.lineWidth=1;c.beginPath();
+    for(let y=step>=6?y1+1:y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
       if(mapFog&&!isExplored(x,y))continue;
       const _hAt=(a,b2)=>step>=2?geoCoarse(a,b2)[1]:getH(a,b2);
       const hh=_hAt(x,y);
@@ -17660,6 +17741,7 @@ drawBigMap=function(){
       if(mapFog&&!isExplored(L.x,L.y))continue;
       c.fillStyle='#ffd65c';c.beginPath();c.arc(px,py,5,0,6.283);c.fill();
       c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=1.6;c.stroke();
+      if(sc<1.15)continue; /* 缩小地图只留标记点,标签防重叠 */
       c.font='700 12px serif';c.fillStyle='#fff';
       c.shadowColor='rgba(0,0,0,.85)';c.shadowBlur=4;
       c.fillText(L.name,px,py-10);c.shadowBlur=0;
@@ -17717,6 +17799,7 @@ update=function(dt){
   try{geoBuildLandmarkParts();}catch(e){}
 };
 function geoCoarse(x,y){
+  if(!geoInWorld(x,y))return[0,-3];
   geoInit();
   const e=geoGridSample(geoGrid.H,x,y),cont=geoGridSample(geoGrid.C,x,y);
   const temp=27.5-Math.abs(y-geoEquatorY)*.030
@@ -17828,11 +17911,13 @@ const _drawBigMapPerf=drawBigMap;
 drawBigMap=function(){
   const wrap=$('bigMap'),cv2=$('bigMapCv');
   if(!wrap||!cv2||!mapOpen)return _drawBigMapPerf();
-  const key=[seed,mapScale.toFixed(2),Math.round(mapCx/6),Math.round(mapCy/6),
-    mapFog?1:0,wrap.clientWidth,wrap.clientHeight,
-    Math.round(S.px/10),Math.round(S.py/10),
-    S.explored?Object.keys(S.explored).length>>6:0].join('|');
-  if(_mapCache.key===key&&_mapCache.cv){
+  /* 缓存键用精确中心:旧版中心取整到 6 格,平移/缩放后复用旧图错位涂抹 */
+  const key=[seed,mapScale.toFixed(3),mapCx.toFixed(2),mapCy.toFixed(2),
+    mapFog?1:0,wrap.clientWidth,wrap.clientHeight,cv2.width,cv2.height,
+    Math.round(S.px),Math.round(S.py),S.huntMap?1:0,
+    S.explored?Object.keys(S.explored).length:0,
+    S.st?Object.keys(S.st).length:0].join('|');
+  if(_mapCache.key===key&&_mapCache.cv&&_mapCache.cv.width===cv2.width&&_mapCache.cv.height===cv2.height){
     const c=cv2.getContext('2d');
     const dpr=Math.min(window.devicePixelRatio||1,2.5);
     c.setTransform(1,0,0,1,0,0);
@@ -17903,11 +17988,11 @@ const GPUFX={ok:false,scale:.85,frames:0,enabled:true};
     app.appendChild(glCv);
     const gl=glCv.getContext('webgl',{alpha:false,antialias:false,
       preserveDrawingBuffer:false});
-    if(!gl)return;
+    if(!gl){glCv.remove();return;}
     const vs=`attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
     const fs=`precision mediump float;varying vec2 v;
       uniform sampler2D tex;uniform vec2 res;uniform float time;
-      uniform float dayF;uniform float sharp;
+      uniform float dayF;uniform float sharp;uniform vec2 woff;
       void main(){
         vec2 uv=vec2(v.x,1.-v.y);
         vec2 px=1./res;
@@ -17935,7 +18020,8 @@ const GPUFX={ok:false,scale:.85,frames:0,enabled:true};
         /* 自发光:高饱和亮色(冥灯/圣光/熔岩)辉光增强 */
         c+=c*smoothstep(.5,.95,lum0)*smoothstep(.25,.6,sat)*.45;
         /* 程序化材质颗粒:毛发/石纹/布料微纹理,像素阶梯量化保清晰 */
-        float grain=fract(sin(dot(floor(v*res/2.),vec2(12.9898,78.233)))*43758.5453);
+        /* 材质颗粒锚定世界坐标:woff=世界原点投影偏移,移动时纹理留在地面 */
+        float grain=fract(sin(dot(floor((vec2(v.x*res.x,(1.-v.y)*res.y)-woff)/2.),vec2(12.9898,78.233)))*43758.5453);
         c*= .96+grain*.07;
         float lum=dot(c,vec3(.299,.587,.114));
         c=mix(vec3(lum),c,1.12);                  /* 饱和度 */
@@ -17954,10 +18040,10 @@ const GPUFX={ok:false,scale:.85,frames:0,enabled:true};
       gl.shaderSource(o,src);gl.compileShader(o);
       if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))return null;return o;}
     const vsh=sh(gl.VERTEX_SHADER,vs),fsh=sh(gl.FRAGMENT_SHADER,fs);
-    if(!vsh||!fsh)return;
+    if(!vsh||!fsh){glCv.remove();return;}
     const prog=gl.createProgram();
     gl.attachShader(prog,vsh);gl.attachShader(prog,fsh);gl.linkProgram(prog);
-    if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;
+    if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){glCv.remove();return;}
     gl.useProgram(prog);
     const buf=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -17973,15 +18059,21 @@ const GPUFX={ok:false,scale:.85,frames:0,enabled:true};
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     GPUFX.gl=gl;GPUFX.cv=glCv;GPUFX.prog=prog;GPUFX.ok=true;
+    glCv.addEventListener('webglcontextlost',e=>{e.preventDefault();GPUFX.ok=false;GPUFX.enabled=false;glCv.style.display='none';});
     GPUFX.u={res:gl.getUniformLocation(prog,'res'),
       time:gl.getUniformLocation(prog,'time'),
       dayF:gl.getUniformLocation(prog,'dayF'),
-      sharp:gl.getUniformLocation(prog,'sharp')};
+      sharp:gl.getUniformLocation(prog,'sharp'),
+      woff:gl.getUniformLocation(prog,'woff')};
   }catch(e){GPUFX.ok=false;}
 })();
 function drawGpuFx(t){
-  if(!GPUFX.ok||!GPUFX.enabled||!running)return;
-  if(PERF.level>=2)return;                        /* 极速档关后处理保帧 */
+  /* 不绘制时必须隐藏画布:不透明黑层盖屏=黑屏(极速档/上下文丢失/未开局) */
+  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=2){
+    if(GPUFX.cv&&GPUFX.cv.style.display!=='none')GPUFX.cv.style.display='none';
+    return;
+  }
+  if(GPUFX.cv.style.display==='none')GPUFX.cv.style.display='';
   const gl=GPUFX.gl,cvEl=document.getElementById('view');
   /* 动态内部分辨率:帧时间富余升清晰,不足降分辨率保流畅 */
   if(++GPUFX.frames%50===0){
@@ -18001,8 +18093,13 @@ function drawGpuFx(t){
     try{const di=dayInfo();dayF=Math.max(0,Math.min(1,1-di.dark*1.15));}catch(e){}
     gl.uniform1f(GPUFX.u.dayF,dayF);
     gl.uniform1f(GPUFX.u.sharp,GPUFX.scale<.95?1.15:.55);
+    /* 世界原点(0,0)的等轴投影偏移:颗粒纹理锚定世界,不跟屏/不跟玩家 */
+    const _iw=TS*.82,_ih=TS*.41;
+    gl.uniform2f(GPUFX.u.woff,
+      (W/2+(S.py-S.px)*_iw)*GPUFX.scale,
+      (H/2-(S.px+S.py)*_ih)*GPUFX.scale);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  }catch(e){GPUFX.enabled=false;}
+  }catch(e){GPUFX.enabled=false;if(GPUFX.cv)GPUFX.cv.style.display='none';}
 }
 const _renderPerf=render;
 render=function(t){_renderPerf(t);try{drawGpuFx(t);}catch(e){}};
@@ -18012,6 +18109,14 @@ window.__wilds.perf={gpu:GPUFX,streamQueue:()=>_streamQ.length,
   setMapScale:v=>{mapScale=v;},getMapScale:()=>mapScale,
   drawMapMs:()=>{const t0=performance.now();drawBigMap();return performance.now()-t0;},
   mapCache:()=>_mapCache.key,builtNear:geoBuiltNearFast};
+
+/* 黑屏看门狗:GPU层异常/淡出层残留时强制恢复画面 */
+setInterval(()=>{try{
+  const g=document.getElementById('gpuFx');
+  if(g&&(!GPUFX.ok||!GPUFX.enabled||PERF.level>=2))g.style.display='none';
+  const f=document.getElementById('respawnFade');
+  if(f&&!f.hidden&&Date.now()-(f._shownAt||0)>1500)f.hidden=true;
+}catch(e){}},1500);
 
 /* ================= 2.1 实体材质图集:程序化 albedo/normal/rough/emissive =================
    每类材质(毛发/鳞片/树皮/石纹/金属/布料/羽毛/叶片/骨骼/水晶/熔岩/
@@ -18106,6 +18211,16 @@ poly=function(pts,col){
     if(x1-x0<TS*.55||y1-y0<TS*.3)return;
     const type=matForColor(col);if(!type)return;
     const pat=matPattern(type);if(!pat)return;
+    /* 图案锚定世界坐标:CanvasPattern 默认以屏幕为原点,玩家移动时纹理
+       像贴在屏幕上跟随;按世界原点投影偏移图案相位,纹理留在地面。 */
+    try{
+      if(pat.setTransform&&typeof DOMMatrix!=='undefined'){
+        const _iw=TS*.82,_ih=TS*.41;
+        const ox=W/2+(S.py-S.px)*_iw,oy=H/2-(S.px+S.py)*_ih;
+        pat.setTransform(new DOMMatrix().translate(
+          ((ox%64)+64)%64,((oy%64)+64)%64));
+      }
+    }catch(e){}
     ctx.save();
     ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.clip();
     ctx.globalAlpha=.15;ctx.globalCompositeOperation='overlay';
@@ -18124,7 +18239,7 @@ window.__wilds.materials={atlas:MAT_ATLAS,types:MAT_TYPES,forColor:matForColor,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.1 · 智 能 建 造 与 地 球 世 界','2.1 · SMART BUILD & LIVING PLANET'];
+const BUILD_VER=['2.1.2 · 全 面 修 复','2.1.2 · FULL FIX PASS'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
 setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
 setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.1')&&!tv.textContent.includes('测试模式'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},1200);
