@@ -4,7 +4,7 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**3.0 · 方块注册与方块树**（2026-12-22）
+当前版本：**3.1 · 生成重构**（2026-12-22）
 
 ## 玩法概览
 
@@ -35,6 +35,11 @@
 | 上下马 / 船 | K / G | 弧形按钮 |
 
 底部菜单只有四个：放置、破坏、制作、背包。界面极简，不挡视野；游戏不给攻略，未获得的物品不剧透——探索的乐趣留给玩家。
+
+## 版本亮点（3.1）
+- 生成重构：新方块不再叠在地形上——旧地形生成时按地理规则把一部分地形格换成新方块材质，那一格本身就是新方块，高度/图层/光照/碰撞与周围地形完全一致，无浮片、无瓷砖网格、无平台厚度。
+- 云层去框降透明抬高，漂移连续平滑（加速度上限、相机高度同步），天气切换不突跳。
+- 红蘑菇密度大幅下调，草原零星、潮湿林下/沼泽为主；雪地与沙漠之间有苔原/草原过渡带，不再硬贴。
 
 ## 版本亮点（3.0）
 
@@ -67,7 +72,7 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **3.0 · Block Registry & Block Trees** (2026-12-22)
+Current version: **3.1 · Worldgen Rebuild** (2026-12-22)
 
 ## Overview
 
@@ -86,6 +91,11 @@ Current version: **3.0 · Block Registry & Block Trees** (2026-12-22)
 ## Controls
 
 WASD move · Left-click attack/gather · Bottom-menu Place/Break modes then right-click · Space jump (hold to fly) · E inventory · C crafting · F interact · K mount · G boat. Touch controls with a floating joystick on mobile. The HUD stays minimal, there is no tutorial, and undiscovered items are never spoiled — exploration is yours.
+
+## What's new in 3.1
+- Worldgen rebuild: new blocks are no longer layered over terrain — during terrain generation some terrain tiles simply become the new block material, same height/layer/lighting/collision as neighbouring terrain. No floating slabs, tile grids or platform thickness.
+- Softer, higher, frameless clouds with continuous drift (acceleration cap, camera-height sync); no jumps on weather change.
+- Far fewer red mushrooms; snow and desert now meet through tundra/steppe transition bands.
 
 ## What's new in 3.0
 
