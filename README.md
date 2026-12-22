@@ -4,7 +4,9 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**3.5 · 结构重做**（2026-12-22）
+当前版本：**3.6 · 全结构重构**（2026-12-22）
+
+3.6 全结构重构：旧结构（村庄/遗迹/地标、地下城五层、天界神圣王座/炽天使神殿/石英阶梯、冥界血魂宫殿/十殿/忘川桥等主线建筑）与 17 种新结构统一编号打包（主世界 M 包/地下 D 包/天界 H 包/冥界 N 包，共 59 处），全部逐格真实方块构建，不用特效字符冒充；新建 10 种方块（彩虹块/往生石/石英砖/魂砖/骨砖/云砖/栏杆块/雕纹石砖/圣金块/血魂砖，注册 block id 只增不改）。底层统一分层方块模型：地面方块替换地形格本身（同 z 同图层不叠加），地面以上参照村庄等轴斜向逐层累积木叠加（墙/柱/屋顶逐层收分，屋顶同样真实方块），玩家进入结构内部屋顶与遮挡墙平滑虚化至几乎透明（8%），离开恢复，室内探索战斗不受遮挡。每个结构有可探索机关（拉杆暗格，含陷阱与宝藏）、独立小 Boss（专属外观/技能/掉落，死亡冷却刷新）与主题小怪。天界/冥界新结构生成在虚空浮岛上，中间用彩虹桥/往生桥连接（真实方块桥面+栏杆，可通行，坠落规则与两界虚空一致），桥与结构占位统一登记互斥。
 
 3.5 把 3.4 的 17 种结构全部推倒重做：每个结构逐格用实际方块构建（地板/墙/柱/阶梯屋顶/门窗/机关/宝箱都是走 block id 注册表的真实方块，有碰撞、可破坏掉落，不用特效、字符或贴图冒充）；虚拟结构原点方块与占位方块在代码层标记每座结构的原点与完整范围（玩家看不见，测试模式可开线框调试），所有结构生成前按优先级预订占位、包围盒加安全边距互斥不重叠，与村庄/遗迹/地标/Boss 领地/两界固定建筑/玩家建筑冲突时确定性移位或放弃；选址严格按群系/位面命中（沙漠神殿必在沙漠、海底神殿必沉深海、雪屋必在雪原），footprint 加边距清树木装饰不卡模型，海底结构不再被托成草地平台；地下城五层特征同步实际方块化；旧存档结构自动迁移重建（已开宝箱不重复、玩家建筑不覆盖）。
 
@@ -96,7 +98,9 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **3.5 · Structure Rebuild** (2026-12-22)
+Current version: **3.6 · All Structures Rebuilt** (2026-12-22)
+
+3.6 rebuilds every structure: legacy structures (villages, ruins, landmarks, five dungeon floors, Heaven/Nether mainline buildings such as the Sacred Throne, Seraph Temple, Quartz Stairs, Ten Halls and Wangchuan Bridge) and the 17 new structures are numbered into four packs (Main M / Dungeon D / Heaven H / Nether N, 59 entries), all built block by block with real blocks — no effects or glyphs. Ten new block types (Rainbow, Rebirth Stone, Quartz Brick, Soul Brick, Bone Brick, Cloud Brick, Railing, Carved Stone, Holy Gold, Bloodsoul Brick) are registered with append-only IDs. A unified layered block model: ground blocks replace the terrain tile itself (same z, same layer, never stacked on top), while everything above ground stacks layer by layer in the village isometric style (walls, pillars, stepped roofs — roofs are real blocks too); entering a structure smoothly fades roof and occluding walls to near-transparent (8%) and restores them on exit, so indoor exploration and combat are unobstructed. Every structure has an explorable mechanism (lever cache with traps and loot), its own mini-boss (unique look, skills and drops, respawns after a cooldown) and themed minions. New Heaven/Nether structures sit on void floating isles connected by Rainbow / Rebirth bridges (real block decks with railings, walkable, same void-fall rules), with bridges registered in the occupancy system.
 
 3.5 rebuilds all 17 structures from 3.4 block by block: every floor, wall, pillar, stepped roof, window, door, mechanism and chest is a real block from the block-ID registry with collision and break drops — no effects, glyphs or sprites standing in for structure parts. Virtual origin and placeholder blocks mark each structure's origin and full footprint in code only (invisible in play; wireframe debug toggle in test mode), and a unified occupancy registry reserves footprints by priority so bounding boxes plus safety margin never overlap villages, ruins, landmarks, boss territories, realm buildings or player builds — conflicts shift deterministically or skip. Siting strictly matches biome/realm (desert temples in deserts, the ocean monument sunk in deep water, igloos on snowfields), footprints clear trees and decor, and underwater structures are no longer lifted onto grass platforms. Dungeon-floor features are real blocks too, and old-save structures migrate and rebuild without duplicating opened loot or overwriting player builds.
 

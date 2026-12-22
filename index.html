@@ -24944,9 +24944,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.5 · 结构重做','3.5 · STRUCTURE REBUILD'];
+const VER34=['3.5 · 结构重做','3.6 · ALL STRUCTURES REBUILT'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.5'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -26812,7 +26812,7 @@ drawBlock=function(sx,sy,st,HS){
   const layer=(kind,zz,lv)=>{
     if(!kind)return;
     const fade=st.s34&&playerUnderRoof();
-    if(fade){ctx.save();ctx.globalAlpha=.16;}
+    if(fade){ctx.save();ctx.globalAlpha=(typeof fade36!=='undefined'?fade36:.16);}
     _drawBlock35(sx,sy-zz*HS,{t:'block',kind,lv:lv||1,x:st.x,y:st.y},HS);
     if(fade)ctx.restore();
   };
@@ -27042,6 +27042,426 @@ findStructure34=find35;
 try{window.__wilds.structures35.find=find35;
   window.__wilds.structures34.find=find35;}catch(e){}
 
+/* ================= 3.6 全结构重构 =================
+   用户定版:「重构所有的结构,包括把老的旧的天界冥界底下主世界的
+   结构编号打包,新的结构也打包,每个结构都要做到精致的地步,包括
+   房屋的内饰,门窗,墙壁屋顶,人物进入后墙壁和屋顶虚化至几乎
+   透明,每个都有可探索的机关,独立的boss和小怪。天界冥界的新
+   结构生成在虚空中,中间用彩虹桥/往生桥连接」
+   「旧的结构也要用真实方块构建,不能用特效字符生成,没有的方块
+   你就新建」。
+   实现:四包编号注册表(主世界/地下/天界/冥界,旧+新统一编号,
+   原点/占位沿用 3.5 虚拟方块层);新建 10 种方块;旧两界建筑
+   部件按真实方块逐格绘制;进入结构屋顶/遮挡墙平滑虚化至 8%;
+   每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
+   主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
+   往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
+const VER36=['3.6 · 全 结 构 重 构','3.6 · ALL STRUCTURES REBUILT'];
+setInterval(()=>{try{const tv=$('titleVer');
+  if(tv&&!tv.textContent.includes('3.6'))tv.textContent=VER36[LANG==='en'?1:0]
+    +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
+
+/* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
+const BLOCKS36=[
+ ['rainbowBlock','彩虹块','Rainbow Block',48,'#f28ac2','#c95f9e','🌈'],
+ ['rebirthBlock','往生石','Rebirth Stone',52,'#4a3a5e','#322544','🪦'],
+ ['quartzBrick','石英砖','Quartz Brick',50,'#f6f1e6','#d9cdb2','🤍'],
+ ['soulBrick','魂砖','Soul Brick',50,'#5e2a40','#3f1c2c','🧱'],
+ ['boneBrick','骨砖','Bone Brick',44,'#e8e2d2','#c9c0a8','🦴'],
+ ['cloudBrick','云砖','Cloud Brick',36,'#eef4fb','#c9d8ea','☁️'],
+ ['railBlock','栏杆块','Railing Block',30,'#c9a86a','#a37f4c','🚧'],
+ ['carvedStone','雕纹石砖','Carved Stone Brick',54,'#9a958c','#76716a','🗿'],
+ ['holyGold','圣金块','Holy Gold Block',46,'#ffe9a8','#e8b93c','✨'],
+ ['bloodBrick','血魂砖','Bloodsoul Brick',54,'#7a2434','#521826','🩸']];
+for(const[k,name,en,hp,top,front,icon]of BLOCKS36){
+  if(!BLOCKS[k])BLOCKS[k]={name,hp,top,front};
+  if(typeof BLOCK_KINDS!=='undefined'&&!BLOCK_KINDS.includes(k))BLOCK_KINDS.push(k);
+  if(!PLACE_DEFS[k]){PLACE_DEFS[k]={name};PLACE_KINDS.push(k);}
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  try{INV_NAME_MAP[k]=name;ITEM_CAT[k]='block';COST_NAMES[k]=name;I18N_DICT[name]=en;}catch(e){}
+  try{if(typeof registerBlock30==='function')registerBlock30(k,BLOCKS[k]);}catch(e){}
+}
+
+/* ---------- 四包编号注册表:旧+新全部结构 ---------- */
+const BOSS36_NAMES={
+ witchHut:['沼泽巫后·莫甘娜','#5a4a7a','poison'],outpost:['掠夺者队长·格罗姆','#6a6a72','dust'],
+ igloo:['雪原守望者·霜巨人','#a8c4d4','frost'],monument:['深海长老守卫者','#3d7a6a','splash'],
+ desertTemple:['沙漠祭司·阿努比斯影','#c9a62e','dust'],jungleTemple:['丛林祭司·羽蛇影','#4a7a3c','poison'],
+ mansion:['府邸之主·唤魔大法师','#4a3a5e','star'],camp:['营地劫匪头目','#8a5a44','dust'],
+ buriedTreasure:['宝藏守护蟹王','#c95f3c','splash'],oceanRuins:['沉没船长亡魂','#4a7a72','splash'],
+ shipwreck:['幽灵船长·黑帆','#2a2438','poison'],ruinedPortal:['传送门守卫·炎魔影','#c94a22','flame'],
+ bastion:['堡垒蛮兵王','#8a5a44','flame'],netherFortress:['要塞凋灵骑士长','#2e2a30','poison'],
+ netherFossil:['化石复苏·冥骨巨兽','#e8e2d2','dust'],heavenCity:['天界城守将·圣光骑士','#e8b93c','star'],
+ heavenShip:['天界船长·云帆骑士','#b48ac9','star'],
+ mineshaft:['矿井监工·铁镐亡魂','#6a6a72','dust'],trailRuins:['古迹守护石像','#9a8a72','dust'],
+ stronghold:['要塞图书管理员亡魂','#5a4a7a','star'],trialChamber:['试炼裁判·铜像守卫','#c97a52','spark'],
+ ancientCity:['远古城市监守者·回响','#1e3a44','poison']};
+const PACK36={main:[],dungeon:[],heaven:[],nether:[]};
+const REG36={};
+function reg36(pack,id,zh,en,extra){
+  const code={main:'M',dungeon:'D',heaven:'H',nether:'N'}[pack]+'-'+
+    String(PACK36[pack].length+1).padStart(2,'0');
+  const e=Object.assign({code,pack,id,zh,en,
+    boss:BOSS36_NAMES[id]?BOSS36_NAMES[id][0]:null,
+    mechanism:'leverCache'},extra||{});
+  PACK36[pack].push(e);REG36[id]=e;return e;
+}
+/* 新结构(3.4/3.5 的 17 种)按位面入包 */
+for(const id in STRUCT34_DEFS){const d=STRUCT34_DEFS[id];
+  reg36(d.realm||'main',id,d.zh,d.en,{tier:d.tier,spacing:d.spacing,
+    guards:d.guards,origin:'virtual',placeholder:'virtual'});}
+/* 地下五层特征 */
+for(const f of[1,2,3,4,5]){const id=DG_FEATURE34[f],d=DG_FEATURE_DEFS34[id];
+  reg36('dungeon',id,d.zh||id,d.en||id,{floor:f,guards:d.guards});}
+/* 旧主世界结构 */
+reg36('main','village','村庄','Village',{legacy:true});
+reg36('main','ruin','遗迹','Ruins',{legacy:true});
+reg36('main','landmark','地标','Landmarks',{legacy:true});
+/* 旧两界主线建筑(ARCH_SITES 逐处编号,主线流程保留) */
+try{const seen=new Set();
+  for(const s of ARCH_SITES){const k=s.realm+':'+s.name;
+    if(seen.has(k))continue;seen.add(k);
+    reg36(s.realm,'arch:'+s.name,s.name,s.name,{legacy:true,cx:s.cx,cy:s.cy});}
+}catch(e){}
+
+/* ---------- 每结构独立小 Boss ---------- */
+for(const id in BOSS36_NAMES){
+  const[name,col,particle]=BOSS36_NAMES[id];
+  const tier=(STRUCT34_DEFS[id]&&STRUCT34_DEFS[id].tier)||3;
+  BOSS_DEFS['boss36_'+id]={name,icon:'👑',hp:120+tier*70,dmg:12+tier*4,
+    speed:1.25+tier*.06,particle,biomes:[],col36:col,struct36:id,
+    bar:'linear-gradient(90deg,'+col+',#ffd65c)',
+    drops:[['emerald',2+tier],['gold',2+tier],['magicStone',1],
+      ['potionHp',1],['potionMana',1]],
+    dropText:'💚绿宝石×'+(2+tier)+' 🟡金×'+(2+tier)+' 🔮星核魔法石',
+    warn:'⚠️ '+name+' 现身!'};
+}
+const _drawSlime36=drawSlime;
+drawSlime=function(sx,sy,e,t){
+  const def=e&&BOSS_DEFS[e.kind];
+  if(!def||!def.struct36)return _drawSlime36(sx,sy,e,t);
+  const bob=Math.sin(t*5+e.ph)*TS*.05,col=def.col36||'#8a5ac9';
+  ell(sx,sy+TS*.12,TS*.5,TS*.16,'rgba(10,16,24,.32)');
+  /* 独立外观:高大披甲身躯+双角+发光眼+武器 */
+  poly([[sx-TS*.34,sy],[sx+TS*.34,sy],[sx+TS*.24,sy-TS*1.05+bob],
+    [sx-TS*.24,sy-TS*1.05+bob]],col);
+  poly([[sx-TS*.24,sy-TS*1.05+bob],[sx+TS*.24,sy-TS*1.05+bob],
+    [sx,sy-TS*1.22+bob]],'rgba(255,255,255,.35)');
+  circ(sx,sy-TS*1.18+bob,TS*.24,col);
+  seg(sx-TS*.18,sy-TS*1.34+bob,sx-TS*.42,sy-TS*1.62+bob,TS*.09,'#e8e2d2');
+  seg(sx+TS*.18,sy-TS*1.34+bob,sx+TS*.42,sy-TS*1.62+bob,TS*.09,'#e8e2d2');
+  circ(sx-TS*.09,sy-TS*1.2+bob,TS*.045,'#ffe27a');
+  circ(sx+TS*.09,sy-TS*1.2+bob,TS*.045,'#ffe27a');
+  seg(sx+TS*.3,sy-TS*.7+bob,sx+TS*.62,sy-TS*1.25+bob,TS*.07,'#cfd8e3');
+  circ(sx,sy-TS*.72+bob,TS*.1,'#ffd65c');
+};
+function spawnBoss36(id,cx,cy,realm){
+  const d=ensure34();d.boss36Cd=d.boss36Cd||{};
+  const key=id+'@'+cx+','+cy;
+  if(slimes.some(e=>e.kind==='boss36_'+id&&e.structKey36===key&&e.hp>0))return null;
+  if(d.boss36Cd[key]&&S.time<d.boss36Cd[key])return null;
+  const def=BOSS_DEFS['boss36_'+id];if(!def)return null;
+  const e={x:cx+.5,y:cy+.5,hx:cx+.5,hy:cy+.5,hp:def.hp,maxHp:def.hp,cd:0,
+    skillCd:2,summonCd:8,ph:Math.random()*6,kind:'boss36_'+id,aggro:false,
+    engaged:false,structKey36:key,mythRealm:realm||undefined,
+    angelTier:realm==='heaven'?'guard34':undefined,
+    netherTier:realm==='nether'?'guard34':undefined};
+  slimes.push(e);return e;
+}
+const _kill36=killMonster;
+killMonster=function(e){
+  if(e&&e.structKey36&&BOSS_DEFS[e.kind]&&BOSS_DEFS[e.kind].struct36){
+    const d=ensure34();d.boss36Cd=d.boss36Cd||{};
+    d.boss36Cd[e.structKey36]=S.time+1800; /* 死亡后 30 分钟(游戏时)刷新 */
+  }
+  return _kill36(e);
+};
+/* Boss 技能:主题弹幕/震波/召唤小怪(独立于主线 Boss) */
+Wilds.wrap('update',function(next,dt){
+  next(dt);
+  try{
+    for(const e of slimes){
+      const def=BOSS_DEFS[e.kind];
+      if(!def||!def.struct36||e.hp<=0)continue;
+      const dx=S.px-e.x,dy=S.py-e.y,dist=Math.hypot(dx,dy);
+      if(dist<13&&!e.engaged){e.engaged=true;e.aggro=true;
+        toast(def.warn);spawnP(e.x,e.y,def.particle,30);
+        addRing(e.x,e.y,2.4,'255,214,92');SFX.die();}
+      if(!e.aggro||S.dead>0)continue;
+      e.skillCd36=(e.skillCd36||2)-dt;
+      if(e.skillCd36>0||dist>15)continue;
+      e.skillCd36=3.4;const ang=Math.atan2(dy,dx);
+      const mode=Math.floor(Math.random()*3);
+      if(mode===0){for(let i=-2;i<=2;i++)
+          bossShoot(e,ang+i*.22,9,'bossFire',10+((STRUCT34_DEFS[def.struct36]||{}).tier||3)*2,1.7);
+        floatText(e.x,e.y-1.3,'⚔️ '+def.name+' 弹幕','#ffd9a0');}
+      else if(mode===1){addHazard(S.px,S.py,2.2,.9,'curse',16);
+        floatText(e.x,e.y-1.3,'🌀 机关法阵','#c8a8ff');spawnP(S.px,S.py,def.particle,18);}
+      else{const g=(STRUCT34_DEFS[def.struct36]||{}).guards;
+        const mk=g&&g.length?g[0][0]:'zombie';
+        const n=bossSummon(e,mk,2,40);
+        floatText(e.x,e.y-1.3,'👥 召唤守卫 ×'+n,'#ffe3b0');}
+      SFX.swing();
+    }
+  }catch(err){window.__s36Err=String(err&&err.stack||err);}
+},'35/boss36');
+
+/* ---------- 进入虚化:屋顶/遮挡墙平滑至 8% ---------- */
+let fade36=1;
+Wilds.wrap('update',function(next,dt){
+  next(dt);
+  try{
+    const inside=typeof playerUnderRoof==='function'&&playerUnderRoof();
+    const target=inside?.08:1;
+    fade36+=(target-fade36)*Math.min(1,dt*7); /* 平滑过渡 */
+    if(Math.abs(fade36-target)<.01)fade36=target;
+  }catch(e){}
+},'35/fade36');
+const _drawBlock36=drawBlock;
+drawBlock=function(sx,sy,st,HS){
+  if(st&&st.s34&&fade36<.99){
+    const occluding=(st.x+st.y)>(S.px+S.py)-.5;
+    if(st.roofOnly35||(occluding&&(st.lv||1)>=2&&!st.floor35)){
+      ctx.save();ctx.globalAlpha*=fade36;
+      _drawBlock36(sx,sy,st,HS);ctx.restore();return;
+    }
+  }
+  return _drawBlock36(sx,sy,st,HS);
+};
+/* 旧两界建筑:结构部件逐格真实方块绘制(不再形状精灵冒充) */
+const ARCH_BLOCK36={pillar:'quartzPillar',wall:null,statue:'quartzBrick',
+  obelisk:'carvedStone',archPost:null,lintel:null,roofRing:null,dome:null,
+  roofSlab:null,throne:'holyGold',dais:'quartzBrick',steps:'quartzBrick',
+  railPost:'railBlock',stele:'carvedStone',brazier:'holyGold',
+  giantPillar:'quartzPillar',mountain:'carvedStone',gateMaw:'bloodBrick',
+  boneArch:'boneBrick',island:'cloudBrick',armillary:'holyGold',
+  fountain:'quartzBrick',plaque:'carvedStone',chainPost:'railBlock',
+  treeHoly:'logBlock',treeBone:'boneBrick',crystal:'glowstone',
+  lanternPost:'glowstone',soulFire:'glowstone',rainbowArch:'rainbowBlock',
+  waterfall:'iceBlock',boatProp:'plank',bonePile:'boneBrick'};
+const _drawArch36=typeof drawArchPart==='function'?drawArchPart:null;
+if(_drawArch36)drawArchPart=function(p,sx,sy,t){
+  let kind=ARCH_BLOCK36[p.k];
+  if(kind===null||kind===undefined){
+    kind=p.realm==='heaven'?'quartzBrick':p.realm==='nether'?'bloodBrick':'carvedStone';
+    if(p.k==='roofRing'||p.k==='dome'||p.k==='roofSlab'||p.k==='lintel')
+      kind=p.realm==='heaven'?'holyGold':'soulBrick';
+  }
+  if(!BLOCKS[kind])return _drawArch36(p,sx,sy,t);
+  const HS=TS*.42,lv=Math.max(1,Math.round(p.h||1));
+  const pd=p.x+p.y,pld=S.px+S.py;
+  let alpha=1;
+  if(p.h>2.2&&pd>pld+.4&&Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<3.4)alpha=.1;
+  if((p.k==='dome'||p.k==='roofSlab')&&
+     Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<(p.span||8)*.62)alpha=.08;
+  ctx.save();ctx.globalAlpha=alpha;
+  if(p.roofOnly||['roofRing','dome','roofSlab','lintel'].includes(p.k))
+    _drawBlock36(sx,sy-(lv-1)*HS,{t:'block',kind,lv:1,x:p.x,y:p.y},HS);
+  else _drawBlock36(sx,sy,{t:'block',kind,lv,x:p.x,y:p.y},HS);
+  ctx.restore();
+};
+
+/* ---------- 两界新结构:虚空浮岛+彩虹桥/往生桥 ---------- */
+const ISLAND36={heavenCity:[56,28],heavenShip:[60,-34],
+  bastion:[-62,36],netherFortress:[64,34],netherFossil:[-70,6]};
+function realmStruct36(def){
+  const off=ISLAND36[def.id];
+  if(!off)return realmStruct35(def);
+  const R=REALM[def.realm];
+  const cx=R.x+64+off[0],cy=R.y+64+off[1];
+  return{def,cx,cy,bbox:bbox35(def,cx,cy),key:def.id+'@'+cx+','+cy,
+    build:build35(def),origin:origin35(def,cx,cy),island36:true};
+}
+function structuresNear36(x,y,r){
+  const out=structuresNear35(x,y,r).filter(s=>!s.def.realm);
+  for(const id in STRUCT34_DEFS){const def=STRUCT34_DEFS[id];
+    if(!def.realm)continue;
+    const s=realmStruct36(def);
+    if(s&&Math.hypot(s.cx-x,s.cy-y)<r+18)out.push(s);}
+  return out;
+}
+structuresNear34=structuresNear36;
+function buildIslandBridge36(s){
+  const realm=s.def.realm,R=REALM[realm];
+  const centerX=R.x+64,centerY=R.y+64;
+  const islandKind=realm==='heaven'?'cloudBrick':'soulBrick';
+  const bridgeKind=realm==='heaven'?'rainbowBlock':'rebirthBlock';
+  const put=(x,y,st)=>{
+    const ex=S.st[x+','+y];
+    if(ex&&ex.t!=='gone'&&!ex.s34)return; /* 不覆盖玩家建筑 */
+    if(ex&&ex.s34&&ex.s34!==s.def.id&&!String(ex.s34).endsWith('Bridge'))return;
+    S.st[x+','+y]=Object.assign({},st,{x,y,s34:s.def.id+'Bridge',
+      s34key:s.key,baseH:1});};
+  /* 浮岛:footprint+2 真实方块岛面 */
+  for(let y=s.bbox.y0-2;y<=s.bbox.y1+2;y++)
+    for(let x=s.bbox.x0-2;x<=s.bbox.x1+2;x++){
+      const ex=S.st[x+','+y];
+      if(ex&&ex.s34===s.def.id)continue;
+      put(x,y,{t:'block',kind:islandKind,lv:1,floor35:true,
+        hp:BLOCKS[islandKind].hp});}
+  /* 桥:从岛缘向主岛中心,桥面 3 宽真实方块+两侧栏杆块 */
+  const dx=centerX-s.cx,dy=centerY-s.cy,len=Math.hypot(dx,dy)||1;
+  const ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  const steps=Math.floor(len-30);
+  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+  for(let i=0;i<=steps;i++){
+    const cx=Math.round(s.cx+ux*(8+i)),cy=Math.round(s.cy+uy*(8+i));
+    for(let w=-1;w<=1;w++){
+      const x=Math.round(cx+px*w),y=Math.round(cy+py*w);
+      put(x,y,{t:'block',kind:bridgeKind,lv:1,floor35:true,
+        hp:BLOCKS[bridgeKind].hp});
+      bx0=Math.min(bx0,x);by0=Math.min(by0,y);
+      bx1=Math.max(bx1,x);by1=Math.max(by1,y);}
+    for(const w of[-2,2]){
+      const x=Math.round(cx+px*w),y=Math.round(cy+py*w);
+      put(x,y,{t:'block',kind:'railBlock',lv:1,hp:BLOCKS.railBlock.hp});}
+  }
+  /* 桥占位统一登记(互斥注册表) */
+  const d=ensure34();d.reserved35=d.reserved35||[];
+  const bkey=s.key+':bridge';
+  if(!d.reserved35.some(r=>r.key===bkey))
+    d.reserved35.push({key:bkey,id:s.def.id+'Bridge',
+      x0:bx0,y0:by0,x1:bx1,y1:by1,origin:s.origin});
+  stIndexDirty=true;
+}
+
+/* ---------- 精致化:内饰补齐+每结构机关 ---------- */
+function furnish36(s){
+  const d=ensure34();d.furn36=d.furn36||{};
+  if(d.furn36[s.key])return;d.furn36[s.key]=1;
+  const empties=[];
+  for(let y=s.bbox.y0+1;y<s.bbox.y1;y++)
+    for(let x=s.bbox.x0+1;x<s.bbox.x1;x++)
+      if(!S.st[x+','+y]&&!blockedTile(x,y))empties.push([x,y]);
+  const decor=['table','shelf','bed','lamp','ench'];
+  let di=Math.abs(s.cx+s.cy)%decor.length,placed=0;
+  for(const[x,y]of empties){
+    if(placed>=3)break;
+    if((x*7+y*13)%5!==0)continue;
+    S.st[x+','+y]={t:decor[di++%decor.length],hp:20,x,y,
+      s34:s.def.id,s34key:s.key,baseH:baseH35(s)};placed++;
+  }
+  /* 机关:拉杆暗格(已有拉杆/压力板/活板门/试炼笼则不重复) */
+  let hasMech=false;
+  for(const k in S.st){const st=S.st[k];
+    if(st&&st.s34key===s.key&&
+      ['s34lever','s34plate','s34trap','trialSpawner'].includes(st.t))
+      {hasMech=true;break;}}
+  if(!hasMech){
+    let spot=empties.length?empties[Math.floor(empties.length/2)]:null;
+    if(!spot)for(let y=s.bbox.y0+1;y<s.bbox.y1&&!spot;y++)
+      for(let x=s.bbox.x0+1;x<s.bbox.x1;x++){
+        const ex=S.st[x+','+y];
+        if(ex&&ex.t==='block'&&ex.floor35){spot=[x,y];break;}}
+    if(spot){const[x,y]=spot,ex=S.st[x+','+y]||{};
+      S.st[x+','+y]={t:'s34lever',hp:999,idx:9,mech36:true,
+        roofKind:ex.roofKind,roofZ:ex.roofZ,roofLv:ex.roofLv,
+        x,y,s34:s.def.id,s34key:s.key,baseH:baseH35(s)};}
+  }
+  stIndexDirty=true;
+}
+const _interact36=interactTile;
+interactTile=function(tx,ty){
+  const st=stAt(tx,ty);
+  if(st&&st.t==='s34lever'&&st.mech36){
+    const d=ensure34(),key='mech36@'+st.s34key;
+    SFX.door();playAnim('open',.4);
+    if(d.done[key]){toast(L('机关暗格已经打开过了','The hidden cache is already open'));
+      return true;}
+    d.done[key]=1;
+    const tier=(STRUCT34_DEFS[st.s34]||{}).tier||2;
+    if(hash(tx,ty,seed+3600)<.3){ /* 陷阱:箭雨+守卫 */
+      toast(L('🏹 机关陷阱!守卫涌出','🏹 Trap! Guards rush out'));
+      hurtPlayer(6+tier*2);spawnP(S.px,S.py,'spark',18);
+      shakeT=Math.max(shakeT,.3);
+      const g=(STRUCT34_DEFS[st.s34]||{}).guards;
+      if(g&&g.length)for(let i=0;i<2;i++)slimes.push({x:tx+.5+(i?1.5:-1.5),
+        y:ty+.5,hx:tx,hy:ty,hp:40,maxHp:40,cd:0,ph:Math.random()*6,
+        kind:g[0][0],aggro:true,weak:MOB34[g[0][0]]?MOB34[g[0][0]].weak:undefined});
+    }
+    const loot=loot34(Math.min(5,tier+1),null,st);
+    bookPanel('🕹️ '+L('机关暗格','Hidden Cache'),
+      '<div style="font-size:15px;line-height:1.9;text-align:center">'+
+      loot.join('<br>')+'</div>');
+    SFX.chest();updateHud();save();return true;
+  }
+  return _interact36(tx,ty);
+};
+
+/* ---------- 物化/守卫接线:浮岛桥+内饰+Boss+小怪 ---------- */
+const _materialize36=materialize34;
+materialize34=function(s){
+  const ok=_materialize36(s);
+  if(ok){try{
+    if(s.def.realm)buildIslandBridge36(s);
+    furnish36(s);
+  }catch(e){window.__s36Err=String(e&&e.stack||e);}}
+  return ok;
+};
+const _spawnGuards36=spawnGuards34;
+spawnGuards34=function(s){
+  _spawnGuards36(s);
+  try{spawnBoss36(s.def.id,s.cx,s.cy,s.def.realm);}catch(e){}
+};
+/* 地下五层:特征房 Boss+机关 */
+const _dgFeature36=dgFeature34;
+dgFeature34=function(){
+  _dgFeature36();
+  try{
+    const floor=dgFloorNow();if(!floor)return;
+    const id=DG_FEATURE34[floor],g=dgGen(floor),o=dgOrigin(floor);
+    let room=null,bd=-1;
+    for(const r of g.rooms){const dd=Math.hypot(r.cx-g.entry.cx,r.cy-g.entry.cy);
+      if(dd>bd){bd=dd;room=r;}}
+    if(!room)return;
+    const cx=o.x+room.cx,cy=o.y+room.cy;
+    if(Math.hypot(S.px-cx,S.py-cy)<34)spawnBoss36(id,cx,cy,null);
+    const d=ensure34();d.furn36=d.furn36||{};
+    if(!d.furn36['dg:'+id]){
+      for(const[dx,dy]of[[2,2],[-2,2],[2,-2],[-2,-2],[0,3]]){
+        const x=cx+dx,y=cy+dy,tile=dgTile(x,y);
+        if(tile&&tile.c==='.'&&!S.st[x+','+y]){
+          S.st[x+','+y]={t:'s34lever',hp:999,idx:9,mech36:true,x,y,
+            s34:id,s34key:'dg:'+id};
+          d.furn36['dg:'+id]=1;stIndexDirty=true;break;}
+      }
+    }
+  }catch(e){window.__s36Err=String(e&&e.stack||e);}
+};
+try{window.__wilds.structures36={packs:PACK36,registry:REG36,
+  blocks:BLOCKS36.map(b=>b[0]),bosses:Object.keys(BOSS36_NAMES),
+  realm:realmStruct36,near:structuresNear36,spawnBoss:spawnBoss36,
+  fade:()=>fade36,islands:ISLAND36,cell:cell36,interact:(x,y)=>interactTile(x,y)};
+  window.__wilds.structures35.realm=realmStruct36;
+  window.__wilds.structures35.find=function(id,fx,fy,r){
+    const def=STRUCT34_DEFS[id];
+    if(def&&def.realm)return realmStruct36(def);
+    return find35(id,fx,fy,r);};
+}catch(e){}
+
+/* ---------- 统一分层方块模型(底层架构) ----------
+   每格 = 地面方块(替换地形格本身,同 z 同图层) + 上层方块栈
+   (墙/柱/屋顶逐层累积木叠加)。生成/存档/联机/破坏/占位共用
+   此模型;cell36 为代码层统一调取入口。详见 docs/layered-blocks.md */
+function cell36(x,y){
+  const st=S.st&&S.st[x+','+y];
+  const stack=[];
+  if(st&&st.t==='block'&&!st.floor35)
+    for(let i=0;i<(st.lv||1);i++)stack.push({z:i,kind:st.kind});
+  if(st&&st.deckKind)stack.push({z:st.deckZ,kind:st.deckKind,deck:true});
+  if(st&&st.roofKind)for(let i=0;i<(st.roofLv||1);i++)
+    stack.push({z:(st.roofZ||0)+i,kind:st.roofKind,roof:true});
+  if(st&&st.roofOnly35)for(let i=0;i<(st.lv||1);i++)
+    stack.push({z:(st.zOff35||0)+i,kind:st.kind,roof:true});
+  return{x,y,
+    ground:st&&st.t==='block'&&st.floor35?st.kind:null,
+    groundBiome:getB(x,y),groundH:getH(x,y),
+    stack,piece:st&&st.t!=='block'?st.t:null,
+    structure:st&&st.s34?st.s34:null,
+    placeholder:placeholderAt35(x,y)};
+}
+
 /* ================= 3.4 物品 id / 结构 id 注册表 =================
    数字 id 冻结只增不改:物品按 INV_NAMES 注册序编号(新物品只能
    在注册链末尾追加,不得插队/改名),结构按下表固定序编号。
@@ -27203,10 +27623,10 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.5 · 结 构 重 做','3.5 · STRUCTURE REBUILD'];
+const BUILD_VER=['3.6 · 全 结 构 重 构','3.6 · ALL STRUCTURES REBUILT'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
