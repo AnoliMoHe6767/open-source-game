@@ -847,7 +847,12 @@ function biomeAtE(x,y,e){
   const m=fbm(x/36+300,y/36+300,seed+101);
   if(e<.37)return 0;
   if(e<.42)return 1;
-  if(e<.455)return 2;
+  if(e<.455){ /* 3.1 沙滩只紧邻水体,内陆低地归草原/沼泽 */
+    let nearW=false;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])
+      if(elevationAt(x+dx,y+dy)<.42){nearW=true;break;}
+    if(nearW)return 2;
+  }
   if(e>.70&&fbm(x/30-700,y/30+500,seed+211)>.60)return 11;
   if(e>.76)return 6;
   if(e>.66)return 5;
@@ -19126,7 +19131,7 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
     else if(clim.temp<-6){b=11;h=0;water=3;}
     else{b=1;h=-1;water=3;}
   }
-  else if(e<.04&&geoNearWater(x,y,2,.015)){b=2;h=0;}           /* 沙滩只在海岸/湖岸/河岸:内陆低地不出沙滩 */
+  else if(e<.032&&geoNearWater(x,y,1,.015)){b=2;h=0;}          /* 3.1 沙滩只紧邻水体一圈:内陆禁止海滩 */
   else{
     h=hFromE(e);
     /* 群系交界生态过渡带:温湿判定叠低频平滑噪声偏移,边界成
@@ -19143,7 +19148,7 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
     else if(e<.09&&T>19&&P>.42&&geoNearWater(x,y))b=GEO_B_MANGROVE;/* 红树林只在暖海岸 */
     else if(karstLm||(erosion<.34&&e>.3&&e<.8&&P>.32&&P<.72))b=GEO_B_KARST;
     else if(P<.13&&T>16&&e<.3&&slope<.08)b=GEO_B_SALT;   /* 内陆盐滩 */
-    else if(P<.20&&T>14)b=hash(x,y,seed+11601)<.10?10:7; /* 沙漠/绿洲 */
+    else if(P<.20&&T>14)b=(hash(x,y,seed+11601)<.10&&geoNearWater(x,y,8,.02))?10:7; /* 绿洲须近水,内陆无绿洲海滩感 */
     else if(P<.32&&T>15&&e>.16&&fbm(x/46+300,y/46-200,seed+11602)>.52)b=GEO_B_DANXIA; /* 丹霞 */
     else if(P<.30&&T>16&&e>.18)b=GEO_B_CANYON;           /* 干旱峡谷岩 */
     else if(e<.11&&P>.58&&slope<.14&&T>0)b=9;            /* 沼泽:低洼平坦近水,高山/陡坡不出 */
@@ -19251,7 +19256,7 @@ objFor=function(b,x,y){
   if(b===GEO_B_TUNDRA){const r=hash(x,y,seed+3);
     return r<.03?2:r<.055?4:r<.06?9:0;}
   if(b===GEO_B_CANYON||b===GEO_B_KARST){const r=hash(x,y,seed+3);
-    return r<.09?2:r<.115?6:r<.118?7:r<.13?12:0;}
+    return r<.09?2:r<.115?6:r<.118?7:0; /* 峡谷/石林无冰晶 */}
   if(b===GEO_B_ASH){const r=hash(x,y,seed+3);return r<.05?2:r<.065?5:0;}
   if(b===GEO_B_MIRROR){const r=hash(x,y,seed+3);return r<.05?4:r<.08?8:0;}
   if(b===GEO_B_MANGROVE){const r=hash(x,y,seed+3);return r<.16?10:r<.24?8:r<.255?9:0;}
@@ -22465,8 +22470,8 @@ function natural26KindMain(b,x,y){
       return s<.4?'mycelium':s<.7?'mud':s<.9?'mossBlock':'slimeBlock';
     case 30: /* 苔原:灰化土 + 浮冰 */
       return s<.65?'podzol':'packedIce';
-    case 10: /* 绿洲:陶瓦/干草窄带 */
-      return s<.3?'terracotta':s>.82?'hayBlock':null;
+    case 10: /* 绿洲水边地貌本体不替换 */
+      return null;
     case 40: /* 稀树草原:干草/陶瓦窄带,余下保持草原 */
       return s>.55&&s<.78?'hayBlock':s>.93?'terracotta':null;
     default:return null; /* 水/沙滩/空地等无绑定地形不生成 */
@@ -22499,12 +22504,49 @@ function natural26KindRealm(realm,x,y){
    运行内保留;hp 被打到 <=0 且未物化时下次查询写墓碑正式消失。
    种子变更清空;上限防内存膨胀。 */
 const _natural26Cache=new Map();let _natural26Seed=null;
+/* 3.1 生成顺序:地貌→固定结构占位→普通地形格才换新方块。
+   固有结构/地貌 footprint 内禁止替换(优先级最低)。 */
+function natural26Reserved(x,y){
+  try{
+    if(typeof ARCH!=='undefined'&&ARCH.get(x+','+y))return true;
+    const realm=(typeof realmAt==='function')?realmAt(x,y):null;
+    if(realm){
+      const b=getB(x,y);
+      /* 两界固定区(圣道/广场/宫殿地坪/桥面/殿宇 17/22/23/27/28 等)
+         不替换,只允许野外拼花区 */
+      if(![15,16,18,19,20,24,25,26].includes(b))return true;
+      return false;
+    }
+    if(typeof dgLoc==='function'&&dgLoc(x,y))return false; /* 地下城另有门控 */
+    if(typeof overrideBiome==='function'&&overrideBiome(x,y)!==null)return true;
+    if(typeof villagePiece==='function'&&villagePiece(x,y))return true;
+    if(typeof ruinPiece==='function'&&ruinPiece(x,y))return true;
+    if(typeof geoLandmarks!=='undefined'&&Array.isArray(geoLandmarks))
+      for(const L of geoLandmarks)
+        if(Math.hypot(x-L.x,y-L.y)<(L.r||10))return true;
+    if(typeof geoRivers!=='undefined'&&typeof geoKey==='function'){
+      if(geoRivers.has(geoKey(x,y)))return true;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])
+        if(geoRivers.has(geoKey(x+dx,y+dy)))return true; /* 河岸本体不覆盖 */
+    }
+    const b=getB(x,y);
+    if(b<2||b===2)return true; /* 水体/海岸线沙滩本体不替换 */
+    if(typeof portalPos==='function'){
+      for(const k of['heaven','nether']){
+        const p=portalPos(k);
+        if(p&&Math.hypot(x-p.x,y-p.y)<=3)return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
 function naturalBlockAt(x,y){
   if(!Number.isInteger(x)||!Number.isInteger(y))return null;
   /* 热路径:簇场门控先行,簇外(约 95% 面积)直接返回,无散落单块 */
   const cf=natural26ClusterF(x,y);
   if(cf<NATURAL26_CLUSTER_THR)return null;
   if(S.st&&S.st[x+','+y])return null; /* 已有结构/墓碑 gone:不再生 */
+  if(natural26Reserved(x,y))return null; /* 固定结构/地貌优先,新方块不顶替 */
   let kind=null;
   const dg=(typeof dgLoc==='function')?dgLoc(x,y):null;
   if(dg){
@@ -22540,7 +22582,7 @@ function naturalBlockAt(x,y){
       try{if(typeof inSpawnZone==='function'&&inSpawnZone(x+.5,y+.5))return null;}catch(e){}
       try{if(typeof inVillage==='function'&&inVillage(x+.5,y+.5,12))return null;}catch(e){}
       try{const t=(typeof territoryAt==='function')?territoryAt(x,y):null;
-        if(t&&t.d<12)return null;}catch(e){} /* Boss 领地中央保持开阔 */
+        if(t&&t.d<17)return null;}catch(e){} /* Boss 领地/竞技场不替换 */
       kind=natural26KindMain(getB(x,y),x,y);
       if(!kind)return null; /* 无绑定地形不生成 */
     }
