@@ -9500,8 +9500,8 @@ document.head.appendChild(chipStyle);
 function updateWxChip(){
 const d=WX[wxKind],se=SEASONS[seasonIdx()];
 chip.textContent=d.icon+' '+L(d.zh,d.en)+' · '+L(se[0],se[1]);
-chip.title=L('天气影响战斗:雨火-30%雷+30%弓程-20% · 雪冰+30%移速-15% · 沙尘土+30%命中-25% · 雾发现距离减半潜行更强 · 晴神圣/自然+20%并回血',
-'Weather effects: rain Fire-30% Lightning+30% bow range-20% · snow Frost+30% speed-15% · sandstorm Earth+30% hit-25% · fog detection halved, stealth stronger · sunny Holy/Nature+20% + regen');}
+chip.title=L('天气影响战斗:雨火-30%雷+30%弓程-20% · 雪冰+30%移速-15% · 沙尘土+30%命中-25% · 雾发现距离减半潜行更强 · 晴神圣/自然+20%并回血 · 晴夜星尘夜幕:流星期间回魔,落下的星尘可拾取',
+'Weather effects: rain Fire-30% Lightning+30% bow range-20% · snow Frost+30% speed-15% · sandstorm Earth+30% hit-25% · fog detection halved, stealth stronger · sunny Holy/Nature+20% + regen · clear nights: stardust meteors restore mana, fallen stardust can be picked up');}
 /* ---------- volume sliders in settings ---------- */
 (function(){
 const box=document.querySelector('.audio');if(!box)return;
@@ -9624,6 +9624,92 @@ div.innerHTML='<small>'+L('属性:'+ELEM_ICON[def]+elemName(def)+' · 弱点 '+w
 'Element: '+ELEM_ICON[def]+elemName(def)+' · Weak to '+weakTo(def).map(e=>ELEM_ICON[e]+elemName(e)).join('/')+' ×1.5')+'</small>';
 sub.appendChild(div);}}
 return shown;};
+
+/* ---------- 星尘夜幕 / Stardust Night (clear-night meteors) ----------
+   Main plane + sunny + dark>.55 only. Transient state (no save field,
+   old saves untouched): a meteor streaks by every ~14-26s, mana slowly
+   returns while its blessing lasts, and ~45% leave a fallen stardust
+   near the player to walk over (+18 mana, or +8 hp when mana is full). */
+let starT=7+Math.random()*8,starBlessT=0;
+const meteors=[],starDrops=[];
+const starField=[];for(let i=0;i<70;i++)starField.push({x:Math.random(),y:Math.random()*.85,r:.7+Math.random()*1.5,ph:Math.random()*6.28});
+const starNightOk=()=>planeAt()==='main'&&wxKind==='sunny'&&dayInfo().dark>.55;
+function spawnMeteor(forceDrop){
+const dir=Math.random()<.5?-1:1;
+meteors.push({x:.2+Math.random()*.6,y:.04+Math.random()*.22,
+vx:dir*(.26+Math.random()*.16),vy:.2+Math.random()*.12,
+t:0,dur:.85+Math.random()*.35,drop:!!forceDrop||Math.random()<.45});
+starBlessT=Math.max(starBlessT,6);
+floatText(S.px,S.py-1.1,L('✨ 星尘夜幕','✨ Stardust Night'),'#cfe6ff');
+try{T('amb',1568,.3,'sine',.045,0,{slide:2093});}catch(e){}}
+function dropStardust(){
+if(starDrops.length>=3)return;
+let bx=S.px,by=S.py;
+for(let i=0;i<8;i++){const a=Math.random()*6.2832,d=2.2+Math.random()*1.8;
+const x=S.px+Math.cos(a)*d,y=S.py+Math.sin(a)*d;
+if(getB(Math.floor(x),Math.floor(y))>=2){bx=x;by=y;break;}}
+starDrops.push({x:bx,y:by,t:25,ph:Math.random()*6.28,sp:0});
+spawnP(bx,by,'star',14);addRing(bx,by,1.1,'170,205,255');}
+function updateStardust(dt){
+const ok=starNightOk();
+if(ok){starT-=dt;
+if(starT<=0){starT=14+Math.random()*12;if(meteors.length<2)spawnMeteor(false);}}
+else starT=Math.max(starT,5);
+for(let i=meteors.length-1;i>=0;i--){const m=meteors[i];m.t+=dt;
+if(m.t>=m.dur){meteors.splice(i,1);if(ok&&m.drop)dropStardust();}}
+if(starBlessT>0){starBlessT=Math.max(0,starBlessT-dt);
+if(ok)S.mana=Math.min(maxMana(),(S.mana||0)+1.6*dt);}
+for(let i=starDrops.length-1;i>=0;i--){const d=starDrops[i];d.t-=dt;d.sp+=dt;
+if(d.sp>.45){d.sp=0;spawnP(d.x,d.y,'star',2);}
+if(d.t<=0){starDrops.splice(i,1);continue;}
+if(Math.hypot(d.x-S.px,d.y-S.py)<1.15){starDrops.splice(i,1);
+if((S.mana||0)<maxMana()-1){S.mana=Math.min(maxMana(),(S.mana||0)+18);
+floatText(S.px,S.py-.9,L('✨ 星尘 +18 魔法','✨ Stardust +18 mana'),'#cfe6ff');}
+else{S.hp=Math.min(maxHp(),S.hp+8);
+floatText(S.px,S.py-.9,L('✨ 星尘 +8 生命','✨ Stardust +8 hp'),'#cfe6ff');}
+spawnP(S.px,S.py,'star',16);addRing(S.px,S.py,1.3,'170,205,255');
+try{T('amb',1319,.25,'sine',.06);T('amb',1760,.3,'sine',.05,.07);}catch(e){}
+updateHud();}}}
+function drawStardust(t,isoX,isoY){
+if(planeAt()!=='main'||wxKind!=='sunny')return;
+const dark=dayInfo().dark;if(dark<=.35)return;
+const a=Math.min(1,(dark-.35)/.65);
+/* sparse twinkling star sparkles over the clear night */
+ctx.fillStyle='#dfeaff';
+for(const s of starField){
+ctx.globalAlpha=a*(.25+.55*(.5+.5*Math.sin(t*2.2+s.ph)));
+ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,6.283);ctx.fill();}
+ctx.globalAlpha=1;
+/* fallen stardust: ground micro-glow + bobbing four-point star */
+for(const d of starDrops){
+const cx=isoX(d.x,d.y),cy=isoY(d.x,d.y,getH(Math.floor(d.x),Math.floor(d.y)));
+if(cx<-TS*2||cx>W+TS*2||cy<-TS*2||cy>H+TS*2)continue;
+const pulse=.75+.25*Math.sin(t*4+d.ph),fade=Math.min(1,d.t/2);
+softEllipse(cx,cy,TS*1.05*pulse,TS*.46*pulse,'150,195,255',.30*a*fade);
+const bob=Math.sin(t*3+d.ph)*TS*.07,sy=cy-TS*.34+bob,r=TS*.20*pulse;
+ctx.save();ctx.globalAlpha=fade;ctx.fillStyle='#eaf4ff';
+ctx.shadowColor='rgba(160,205,255,.95)';ctx.shadowBlur=12;
+ctx.beginPath();
+ctx.moveTo(cx,sy-r*1.7);ctx.quadraticCurveTo(cx,sy,cx+r*1.7,sy);
+ctx.quadraticCurveTo(cx,sy,cx,sy+r*1.7);ctx.quadraticCurveTo(cx,sy,cx-r*1.7,sy);
+ctx.quadraticCurveTo(cx,sy,cx,sy-r*1.7);ctx.fill();ctx.restore();}
+/* meteors: gradient tail + glowing head */
+for(const m of meteors){
+const k=m.t/m.dur,hx=(m.x+m.vx*m.t)*W,hy=(m.y+m.vy*m.t)*H;
+const vl=Math.hypot(m.vx,m.vy)||1,tl=TS*(2.6+1.6*Math.sin(k*Math.PI));
+const tx=hx-m.vx/vl*tl,ty=hy-m.vy/vl*tl;
+const fade=Math.sin(Math.min(1,k)*Math.PI);
+const g=ctx.createLinearGradient(tx,ty,hx,hy);
+g.addColorStop(0,'rgba(160,205,255,0)');
+g.addColorStop(.7,'rgba(190,225,255,'+(.55*fade*a)+')');
+g.addColorStop(1,'rgba(255,255,255,'+(.95*fade*a)+')');
+ctx.save();ctx.strokeStyle=g;ctx.lineWidth=2.6;ctx.lineCap='round';
+ctx.shadowColor='rgba(160,205,255,.9)';ctx.shadowBlur=10;
+ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(hx,hy);ctx.stroke();
+ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.5*fade*a;
+const rr=TS*.55;ctx.drawImage(glowSprite(),hx-rr,hy-rr,rr*2,rr*2);
+ctx.globalAlpha=fade*a;ctx.fillStyle='#fff';
+ctx.beginPath();ctx.arc(hx,hy,2.6,0,6.283);ctx.fill();ctx.restore();}}
 /* ---------- weather tick inside update ---------- */
 let placeBounce=null;
 const _update=update;
@@ -9640,7 +9726,8 @@ if(!playerCollide(nx,ny)){S.px=nx;S.py=ny;}}
 wxBlend=Math.min(1,wxBlend+dt/4);
 if(S.time>=wxUntil)setWeather(pickWeather(),true);
 /* sunny regen (holy/nature blessing) */
-if(wxKind==='sunny'&&S.hp<maxHp()&&S.food>15)S.hp=Math.min(maxHp(),S.hp+dt*.4);
+if(wxKind==='sunny'&&dayInfo().dark<.35&&S.hp<maxHp()&&S.food>15)S.hp=Math.min(maxHp(),S.hp+dt*.4); /* 晴天回血只在白天;晴夜改走星尘夜幕回魔 */
+updateStardust(dt);
 /* fog: detection halved, crouch stealth much stronger */
 if(wxKind==='fog'){
 const range=crouching?2.2:6;
@@ -9688,12 +9775,26 @@ rg.addColorStop(0,'rgba(255,190,90,.40)');rg.addColorStop(.55,'rgba(255,140,50,.
 g.fillStyle=rg;g.fillRect(0,0,256,256);
 _glowCv=c;return c;
 }
+const WX_TINT={cloudy:'rgba(120,135,150,.13)',rain:'rgba(70,100,140,.20)',storm:'rgba(40,55,90,.30)',snow:'rgba(210,230,250,.16)',sand:'rgba(205,160,80,.24)',fog:'rgba(200,212,205,.30)'};
 const _render=render;
+/* soft ellipse via a cached radial sprite per colour: fog/cloudy used to
+   allocate up to 16 radial gradients per frame; now one sprite per colour
+   is built once and stretched (same stops: 0 / .65*.45 / 1, alpha via
+   globalAlpha), so the effect is unchanged with no per-frame gradient. */
+const _softSprites={};
+function softSprite(col){
+  let c=_softSprites[col];if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d');
+  const rg=g.createRadialGradient(64,64,5,64,64,64);
+  rg.addColorStop(0,'rgba('+col+',1)');rg.addColorStop(.65,'rgba('+col+',.45)');
+  rg.addColorStop(1,'rgba('+col+',0)');
+  g.fillStyle=rg;g.fillRect(0,0,128,128);
+  _softSprites[col]=c;return c;}
 function softEllipse(cx,cy,rx,ry,col,a){
-  ctx.save();ctx.translate(cx,cy);ctx.scale(1,ry/rx);
-  const g=ctx.createRadialGradient(0,0,rx*.08,0,0,rx);
-  g.addColorStop(0,'rgba('+col+','+a+')');g.addColorStop(.65,'rgba('+col+','+(a*.45)+')');g.addColorStop(1,'rgba('+col+',0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,6.283);ctx.fill();ctx.restore();
+  ctx.save();ctx.globalAlpha=a;
+  ctx.drawImage(softSprite(col),cx-rx,cy-ry,rx*2,ry*2);
+  ctx.restore();
 }
 render=function(t){
 _render(t);
@@ -9702,7 +9803,7 @@ const IW=TS*.82,IH=TS*.41,HS=TS*.42;
 const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;window.isoX=isoX;
 const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-(h||0)*HS;
 ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
-const alpha=.35+.65*wxBlend;
+const alpha=.35+.65*wxBlend;const darkNow=dayInfo().dark;
 /* ambient tile animation near the player (range scales with quality) */
 const R=PERF.level>=2?6:PERF.level===1?8:11;
 let wxGrass=null;
@@ -9722,7 +9823,7 @@ if(typeof Path2D!=='undefined'){if(!wxGrass)wxGrass=new Path2D();
 for(let gi=PERF.level===1?0:-1;gi<=(PERF.level===1?0:1);gi++){
 wxGrass.moveTo(cx+gi*5,cy+TS*.05);
 wxGrass.quadraticCurveTo(cx+gi*5+sway*.5,cy-TS*.08,cx+gi*5+sway,cy-TS*.17);}}
-else{ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-dayInfo().dark*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';
+else{ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-darkNow*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';
 for(let gi=PERF.level===1?0:-1;gi<=(PERF.level===1?0:1);gi++){ctx.beginPath();
 ctx.moveTo(cx+gi*5,cy+TS*.05);
 ctx.quadraticCurveTo(cx+gi*5+sway*.5,cy-TS*.08,cx+gi*5+sway,cy-TS*.17);ctx.stroke();}}}
@@ -9740,7 +9841,7 @@ const p=((t*.8+h*3)%1);
 ctx.fillStyle='rgba(255,'+(140+Math.floor(80*p))+',40,'+(.85*(1-p))+')';
 ctx.beginPath();ctx.arc(cx+Math.sin(h*50)*TS*.14,cy-TS*.22-p*TS*.3,TS*(.035+p*.05),0,6.283);ctx.fill();
 ctx.globalAlpha=.8;ctx.drawImage(glowSprite(),cx-TS*1.3,cy-TS*1.5,TS*2.6,TS*2.6);ctx.globalAlpha=1;}}
-if(wxGrass){ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-dayInfo().dark*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';ctx.stroke(wxGrass);}
+if(wxGrass){ctx.strokeStyle='rgba(150,220,150,'+(.34*(1-darkNow*.75))+')';ctx.lineWidth=2;ctx.lineCap='round';ctx.stroke(wxGrass);}
 /* drop pickup: floating + rotating icon */
 for(const d of dropsFx){if(d.t<0)continue;
 const p=Math.min(1,d.t/d.dur);
@@ -9760,8 +9861,7 @@ ctx.beginPath();ctx.ellipse(cx,cy-bounce,TS*(.35+p*.45),TS*(.15+p*.19),0,0,6.283
 ctx.fillStyle='rgba(255,240,200,'+(.5*(1-p))+')';
 ctx.beginPath();ctx.arc(cx,cy-TS*.35-bounce,TS*.09,0,6.283);ctx.fill();}
 /* weather particles + tint (transition blends in) */
-const tint={cloudy:'rgba(120,135,150,.13)',rain:'rgba(70,100,140,.20)',storm:'rgba(40,55,90,.30)',
-snow:'rgba(210,230,250,.16)',sand:'rgba(205,160,80,.24)',fog:'rgba(200,212,205,.30)'}[wxKind];
+const tint=WX_TINT[wxKind];
 const plane=planeAt();
 if(plane==='main'&&tint){ctx.globalAlpha=alpha;ctx.fillStyle=tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
 if(plane==='main'&&(wxKind==='rain'||wxKind==='storm')){
@@ -9782,15 +9882,15 @@ ctx.strokeStyle='rgba(232,196,120,'+(.5*alpha)+')';ctx.lineWidth=2;ctx.lineCap='
 for(let di=0;di<dn;di++){const d=drops[di];const xx=((d.x+t*.55*d.s)%1)*W,yy=((d.y+Math.sin(t*3+d.ph)*.01)%1)*H;
 ctx.moveTo(xx,yy);ctx.lineTo(xx+26*d.s,yy-3);}ctx.stroke();}}
 else if(plane==='main'&&wxKind==='fog'){
-const fogA=.085*alpha*(1-dayInfo().dark*.55);
+const fogA=.085*alpha*(1-darkNow*.55);
 for(let i=0;i<6;i++){const yy=H*(.14+i*.15)+Math.sin(t*.4+i*2)*12;
 const xx=((t*.018*(i%2?1:-1)+i*.23)%1.3)*W-W*.15;
 softEllipse(xx,yy,W*.20,H*.075,'225,235,228',fogA);}}
 else if(plane==='main'&&wxKind==='cloudy'){
 for(let i=0;i<5;i++){const xx=(((t*.012+i*.27)%1.3)-.15)*W,yy=H*(.06+i*.05);
-softEllipse(xx,yy,W*.13,H*.045,'235,240,245',.10*alpha*(1-dayInfo().dark*.6));
-softEllipse(xx+W*.07,yy+H*.02,W*.09,H*.038,'235,240,245',.08*alpha*(1-dayInfo().dark*.6));}}
-else if(plane==='main'&&wxKind==='sunny'&&dayInfo().dark<.3){
+softEllipse(xx,yy,W*.13,H*.045,'235,240,245',.10*alpha*(1-darkNow*.6));
+softEllipse(xx+W*.07,yy+H*.02,W*.09,H*.038,'235,240,245',.08*alpha*(1-darkNow*.6));}}
+else if(plane==='main'&&wxKind==='sunny'&&darkNow<.3){
 const g=ctx.createRadialGradient(W*.86,H*.08,10,W*.86,H*.08,W*.5);
 g.addColorStop(0,'rgba(255,240,180,'+(.30*alpha)+')');g.addColorStop(1,'rgba(255,240,180,0)');
 ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
@@ -9809,6 +9909,7 @@ ctx.beginPath();ctx.ellipse(cx,cy,TS*1.35*(1-p),TS*.58*(1-p),0,0,6.283);ctx.stro
 ctx.font='700 '+Math.round(TS*.55)+'px serif';ctx.textAlign='center';
 ctx.fillText('⚡',cx,cy-TS*.5);}
 if(plane==='main'&&boltFlash>0){ctx.fillStyle='rgba(240,248,255,'+(boltFlash*1.6)+')';ctx.fillRect(0,0,W,H);}
+drawStardust(t,isoX,isoY);
 ctx.restore();};
 /* ---------- mobile quick-switch bar ---------- */
 const qb=document.createElement('div');qb.id='quickBar';
@@ -9914,7 +10015,9 @@ $('titleVer').textContent=L(WX_VER[0],WX_VER[1]);
 refreshDesc();qbSig='';qbRefresh(true);};
 try{refreshDesc();}catch(e){}
 Object.assign(window.__wilds||{},{BEATS,MON_ELEM,counterMul,weakTo,damageMonster,applyLang,
-setWeather,pickWeather,wxWeights,wxElemMul,seasonIdx,qbList,qbSelect,sfx2,VOL});
+setWeather,pickWeather,wxWeights,wxElemMul,seasonIdx,qbList,qbSelect,sfx2,VOL,
+stardust:{spawn:()=>spawnMeteor(true),ok:starNightOk,
+state:()=>({meteors:meteors.length,drops:starDrops.map(d=>({x:d.x,y:d.y,t:d.t})),bless:starBlessT,timer:starT})}});
 Object.defineProperties(window.__wilds,{weather:{get:()=>wxKind},
 qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
 })();
@@ -9927,7 +10030,7 @@ qbPrev:{get:()=>qbPrev},qbCurRef:{get:()=>qbCurRef}});
    Bottom bar stays four buttons. All new copy is bilingual via L(). */
 (function(){
 'use strict';
-const CHAR_VER=['混 沌 位 格 版 · 极 简 界 面','CHAOS RANK · MINIMAL HUD'];
+const CHAR_VER=['混 沌 位 格 版 · 星 尘 夜 幕','CHAOS RANK · STARDUST NIGHT'];
 /* ---------- appearance data ---------- */
 const HAIR_STYLES=[['短发','Short'],['长发','Long'],['马尾','Ponytail'],['丸子头','Bun'],['卷发','Curly'],['刺猬头','Spiky'],['光头','Bald']];
 const OUTFIT_STYLES=[['冒险装','Adventurer'],['长袍装','Long coat'],['猎手装','Hunter'],['贵族装','Noble'],['裙装礼服','Dress'],['休闲装','Casual']];
