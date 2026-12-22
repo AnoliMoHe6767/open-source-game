@@ -24944,7 +24944,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.5 · 结构重做','3.6 · ALL STRUCTURES REBUILT'];
+const VER34=['3.6 · 全结构重构','3.6 · ALL STRUCTURES REBUILT'];
 setInterval(()=>{try{const tv=$('titleVer');
   if(tv&&!tv.textContent.includes('3.6'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
@@ -26178,9 +26178,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.5 · 结 构 重 做','3.5 · STRUCTURE REBUILD'];
+const VER35=['3.6 · 全 结 构 重 构','3.6 · ALL STRUCTURES REBUILT'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.5'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
