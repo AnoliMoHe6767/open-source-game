@@ -10523,6 +10523,9 @@ village(){[1047,784,1047].forEach((f,i)=>T('amb',f,.5,'sine',.12,i*.28));},
 counter(){T('combat',1568,.16,'square',.14,0,{slide:2093});N('combat',.14,.2,0,'highpass',4500,.7);},
 resist(){T('combat',330,.18,'triangle',.16,0,{slide:220});}};
 function setWeather(kind,announce){
+/* 地下城无天气:天气状态冻结(不切换/不播报/不发声/不写存档),
+   主世界天气原样保留,出洞后继续;测试面板在地下点天气亦无效 */
+try{if(typeof inDg==='function'&&inDg())return;}catch(e){}
 /* 天界/冥界永远晴天 */
 try{if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){kind='sunny';announce=false;}}catch(e){}
 if(!WX[kind])kind='sunny';
@@ -10597,7 +10600,7 @@ elem={staffFire:'fire',staffEarth:'earth',staffFrost:'frost',staffPoison:'poison
 if(!elem&&S.weapon==='whip'&&(S.weapons.whip||0)>=2)elem='fire';
 if(!elem&&S.weapon==='hammer'&&(S.weapons.hammer||0)>=3)elem='frost';
 const ench=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].filter(x=>x&&x.elem);
-if(wxKind==='sand'&&Math.random()<(['bow','gun','infbow'].includes(atkKind)?.25:.12)){
+if(wxKind==='sand'&&!(typeof inDg==='function'&&inDg())&&Math.random()<(['bow','gun','infbow'].includes(atkKind)?.25:.12)){
 floatText(e.x,e.y-.8,L('🏜️ 沙尘偏了!','🏜️ Sandstorm miss!'),'#e8c890');
 spawnP(e.x,e.y,'dust',6);return false;}
 let mul=1,note=null;
@@ -10810,7 +10813,9 @@ boltFlash=Math.max(0,boltFlash-dt);
 /* weather ambience + village bell */
 wxAmbT-=dt;
 if(wxAmbT<=0){wxAmbT=2.5+Math.random()*2;
-if(wxKind==='rain'||wxKind==='storm')N('weather',2.2,.16,0,'highpass',2000,.6);
+/* 地下城无天气音效(雨声/风沙/雪声不得漏进地下) */
+if(typeof inDg==='function'&&inDg()){}
+else if(wxKind==='rain'||wxKind==='storm')N('weather',2.2,.16,0,'highpass',2000,.6);
 else if(wxKind==='sand')N('weather',2.2,.2,0,'bandpass',500,.6,1400);
 else if(wxKind==='snow'&&Math.random()<.5)N('weather',1.8,.06,0,'highpass',6000,.6);}
 villageSfxT-=dt;
@@ -12923,13 +12928,16 @@ function mythTick(dt){
       const kind={bossFlame:'fire',boss:'earth',bossFrost:'frost',bossOmen:'poison',bossMine:'earth',bossNightmare:'shadow'}[boss.kind]||'earth';
       try{addHazard(boss.hx+Math.cos(a)*rr,boss.hy+Math.sin(a)*rr,2.2,1.6,kind,10);}catch(e){}}
   }
+  /* 天气衍生状态只在主世界推进:两界/地下无雷声/彩虹/积雪
+     (地下城无天气,进洞前的主世界雷暴不得在地下响雷) */
+  const _wxMainPlane=!here&&!dgLoc(Math.floor(S.px),Math.floor(S.py));
   /* delayed thunder after lightning flash */
-  if(WXS().bolt>.25&&!mythTick._th){mythTick._th=1;
+  if(_wxMainPlane&&WXS().bolt>.25&&!mythTick._th){mythTick._th=1;
     setTimeout(()=>{try{window.__thunder&&window.__thunder();}catch(e){}mythTick._th=0;},350+Math.random()*800);}
   /* rainbow timer after rain clears */
-  if((WXS().prev==='rain'||WXS().prev==='storm')&&WXS().kind==='sunny'&&WXS().blend<.2)mythTick._rb=26;
+  if(_wxMainPlane&&(WXS().prev==='rain'||WXS().prev==='storm')&&WXS().kind==='sunny'&&WXS().blend<.2)mythTick._rb=26;
   if(mythTick._rb>0)mythTick._rb-=dt;
-  if(WXS().kind==='snow')mythTick._snow=Math.min(1,(mythTick._snow||0)+dt*.02);
+  if(_wxMainPlane&&WXS().kind==='snow')mythTick._snow=Math.min(1,(mythTick._snow||0)+dt*.02);
   else mythTick._snow=Math.max(0,(mythTick._snow||0)-dt*.01);
 }
 /* 2.5 补丁链全量迁移:13/update0 -> Wilds.wrap('update') */
@@ -17674,6 +17682,70 @@ function wxDesired(){
     ||WX_PARTICLE_CONFIG[dayInfo().dark>.5?'night':'day'];
   return{k:cfg.k,n:cfg.n!==undefined?cfg.n:Math.round(base*cfg.mul),storm:cfg.storm};
 }
+/* ---- 2.6.2 两界/地下环境粒子绑定地形(不再以玩家为中心生成) ----
+   圣光微尘(mote)/冥灯游魂(wisp)/地下滴水(drip)旧版走粒子池:
+   在玩家半径 20 格内随机重生、漂移、超出 26 格回收到玩家身边,
+   走到哪跟到哪。现改确定性哈希晶格:每格晶格的锚点/高度/相位/
+   是否存在全由 (晶格坐标,世界种子) 哈希决定,只在锚点周围做
+   有界小幅摆动(±0.35 格),绝不漂移;玩家坐标只用于视口剔除
+   (收集半径内晶格),走开粒子留在原地、回来仍在同一锚点。
+   主世界天气粒子(雨雪沙雾叶萤火花粉)是天气覆盖,维持原池。 */
+const WX_ANCHORED={
+  mote:{sp:2.2,pres:.55,salt:29101,z0:.35,z1:3.4,sway:.32},
+  wisp:{sp:1.8,pres:.62,salt:29201,z0:.5,z1:2.9,sway:.38},
+  drip:{sp:3.0,pres:.5,salt:29301,z0:3.2,z1:4.6,sway:0}
+};
+let _wxAnchorCache={key:'',list:[]};
+function wxAnchorsFor(k,n){
+  const cfg=WX_ANCHORED[k];
+  const R=Math.max(14,Math.min(26,Math.hypot(W,H)/Math.max(1,TS*.82)*.62));
+  const tx=Math.floor(S.px),ty=Math.floor(S.py);
+  const key=k+'|'+seed+'|'+tx+'|'+ty+'|'+Math.round(R)+'|'+n;
+  if(_wxAnchorCache.key===key)return _wxAnchorCache.list;
+  const list=[];
+  const i0=Math.floor((S.px-R)/cfg.sp),i1=Math.ceil((S.px+R)/cfg.sp);
+  const j0=Math.floor((S.py-R)/cfg.sp),j1=Math.ceil((S.py+R)/cfg.sp);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const rank=hash(i,j,seed+cfg.salt);
+    if(rank>cfg.pres)continue;
+    const ax=(i+hash(i,j,seed+cfg.salt+1))*cfg.sp;
+    const ay=(j+hash(i,j,seed+cfg.salt+2))*cfg.sp;
+    if(Math.hypot(ax-S.px,ay-S.py)>R)continue;
+    const fx=Math.floor(ax),fy=Math.floor(ay);
+    /* 锚定地形:天界只在浮岛上(虚空无微尘)、冥界只在冥府内、
+       地下滴水只落在地下城地板/通道格上方(洞顶滴水) */
+    if(k==='mote'&&voidFactor('heaven',fx,fy)>1)continue;
+    if(k==='wisp'&&voidFactor('nether',fx,fy)>1.02)continue;
+    if(k==='drip'){const t=dgTile(fx,fy);if(!t||(t.c!=='.'&&t.c!=='R'))continue;}
+    list.push({ax,ay,rank,
+      ph:hash(i,j,seed+cfg.salt+3)*6.2832,
+      zh:cfg.z0+hash(i,j,seed+cfg.salt+4)*(cfg.z1-cfg.z0),
+      g:getH(fx,fy)});
+  }
+  list.sort((a,b)=>a.rank-b.rank); /* 超限按存在排名截断,稳定不跳 */
+  if(list.length>n)list.length=n;
+  _wxAnchorCache={key,list};
+  return list;
+}
+function wxAnchoredUpdate(want){
+  const cfg=WX_ANCHORED[want.k];
+  const list=wxAnchorsFor(want.k,want.n);
+  const t=S.time;
+  for(let i=0;i<WXP.length;i++){
+    const p=WXP[i],a=list[i];
+    if(!a){p.z=-99;p.k=want.k;continue;}
+    p.k=want.k;p.ph=a.ph;p.ax=a.ax;p.ay=a.ay;p.life=0;
+    if(want.k==='drip'){
+      /* 洞顶固定锚点周期滴落:相位由哈希定,落点永远同一格 */
+      const cyc=(t*.55+a.ph/6.2832)%1;
+      p.x=a.ax;p.y=a.ay;p.z=a.g+a.zh*(1-cyc*cyc);
+    }else{
+      p.x=a.ax+Math.sin(t*.7+a.ph)*cfg.sway;
+      p.y=a.ay+Math.cos(t*.58+a.ph*1.7)*cfg.sway;
+      p.z=a.g+a.zh+Math.sin(t*.9+a.ph*2.3)*.22;
+    }
+  }
+}
 function wxRespawn(p,k,anywhere){
   /* 2.3.1 天气全屏覆盖:旧版落地后只在离玩家 14~26 格的环带重生,
      角色周边一圈永远没雨没雪。现统一在以玩家为中心、半径 20 格的
@@ -17696,14 +17768,18 @@ function wxRespawn(p,k,anywhere){
 function wxUpdate(dt){
   if(!running)return;
   const want=wxDesired();
-  if(want.k!==wxKindNow){
+  if(WX_ANCHORED[want.k]){
+    /* 两界/地下环境粒子:地形锚定,不走玩家中心粒子池 */
+    wxKindNow=want.k;
+    wxAnchoredUpdate(want);
+  }else if(want.k!==wxKindNow){
     wxKindNow=want.k;
     for(let i=0;i<WXP.length;i++){
       if(i<want.n)wxRespawn(WXP[i],want.k,true);
       else WXP[i].z=-99;
     }
   }
-  for(let i=0;i<want.n&&i<WXP.length;i++){
+  for(let i=0;!WX_ANCHORED[want.k]&&i<want.n&&i<WXP.length;i++){
     const p=WXP[i];
     if(p.z<-50){wxRespawn(p,want.k,true);continue;}
     p.life+=dt;
@@ -17730,14 +17806,18 @@ function wxUpdate(dt){
     }
   }
   for(let i=want.n;i<WXP.length;i++)WXP[i].z=-99;
-  /* 彩虹锚点:固定世界坐标,移动时视差,不跟屏 */
-  if(typeof mythTick!=='undefined'&&mythTick._rb>0){
+  /* 彩虹锚点:固定世界坐标,移动时视差,不跟屏;只在主世界
+     (两界/地下无天气,不得残留彩虹/落雷锚点) */
+  const _wxMain=!realmAt(Math.floor(S.px),Math.floor(S.py))
+    &&!dgLoc(Math.floor(S.px),Math.floor(S.py));
+  if(_wxMain&&typeof mythTick!=='undefined'&&mythTick._rb>0){
     if(!wxRainbowAnchor||Math.hypot(wxRainbowAnchor.x-S.px,wxRainbowAnchor.y-S.py)>80)
       wxRainbowAnchor={x:S.px-16,y:S.py-16};
   }else wxRainbowAnchor=null;
   /* 落雷:记录世界落点,画世界坐标闪电柱(替代全屏闪光) */
   const ws=wxState();
-  if(ws.warn)wxLastBolt={x:ws.warn.x,y:ws.warn.y,t:0};
+  if(!_wxMain)wxLastBolt=null;
+  else if(ws.warn)wxLastBolt={x:ws.warn.x,y:ws.warn.y,t:0};
   else if(wxLastBolt&&wxBoltSeen<=0&&ws.bolt>0)wxLastBolt.t=0;
   if(wxLastBolt)wxLastBolt.t+=dt;
   wxBoltSeen=ws.bolt||0;
@@ -17880,8 +17960,9 @@ function drawWorldFx(t){
       archSoft(cx+TS*2,cy-TS*.5,TS*3.4,TS*1.3,'235,242,238',.16);
     });
   }
-  if(here==='heaven'){ /* 云海:浮岛边缘下方世界云团 */
-    latticeFx(13,t*.35,(wx,wy)=>{
+  if(here==='heaven'){ /* 云海:浮岛边缘下方云团,哈希晶格锚定地形
+     (2.6.2 去掉 t*.35 无界漂移:走开回来云团仍在原地) */
+    latticeFx(13,0,(wx,wy)=>{
       const cx=ix(wx,wy),cy=iy(wx,wy,-1.2);
       if(cx<-TS*6||cx>W+TS*6||cy<-TS*3||cy>H+TS*5)return;
       if(voidFactor('heaven',Math.floor(wx),Math.floor(wy))<.8)return;
@@ -18083,6 +18164,10 @@ window.__wilds.arch={parts:ARCH,sites:ARCH_SITES,partAt:archPartAt,
   visibleBoxes:()=>archVisibleBoxes().length,
   count:()=>ARCH.size,wxPool:WXP,wxKind:()=>wxKindNow,
   wxActive:()=>WXP.filter(p=>p.z>-50).length,
+  /* 2.6.2 验收:两界/地下环境粒子锚点(走开回来 ax/ay 不变) */
+  wxAnchors:()=>WXP.filter(p=>p.z>-50&&WX_ANCHORED[p.k])
+    .map(p=>({k:p.k,ax:+p.ax.toFixed(2),ay:+p.ay.toFixed(2),
+      x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2)})),
   getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y),
   zTop:(x,y)=>zTop(x,y),zSurf:(x,y)=>zSurf(x,y),
   version:ARCH_VER};
@@ -20883,17 +20968,17 @@ function celDirGradient(ang,elev,col,alpha,shadeCol,shadeAlpha){
   g.addColorStop(1,'rgba('+shadeCol+','+shadeAlpha+')');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
 }
-/* 世界锚定投影 + 出屏钳制到边缘内(钳制时缩小光晕,保留方向感) */
+/* 世界锚定投影:太阳锚定炽天使神殿上空、月亮锚定忘川上空,
+   2.6.2 去掉出屏钳制到屏幕边缘(旧版日月贴屏跟随玩家走);
+   本体只在锚点进入视口时绘制,走开留在原地、回来仍在。 */
 function celProject(realm,cx,cy,height){
   const R=REALM[realm],wx=R.x+64+cx+.5,wy=R.y+64+cy+.5;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42;
   const gx=W/2+((wx-S.px)-(wy-S.py))*IW;
   const gy=H/2+((wx-S.px)+(wy-S.py))*IH-(getH(Math.floor(wx),Math.floor(wy))-camHNow())*HS;
-  let sx=gx,sy=gy-height*HS;
-  const m=TS*1.9;
-  const clamped=sx<m||sx>W-m||sy<m||sy>H-m;
-  sx=celClamp(sx,m,Math.max(m,W-m));sy=celClamp(sy,m,Math.max(m,H-m));
-  return{sx,sy,gx,gy,wx,wy,clamped,halo:clamped?.55:1};
+  const sx=gx,sy=gy-height*HS;
+  const inView=sx>-TS*6&&sx<W+TS*6&&sy>-TS*6&&sy<H+TS*6;
+  return{sx,sy,gx,gy,wx,wy,clamped:false,inView,halo:1};
 }
 function celGroundGlow(p,col,alpha){
   if(p.gx<-TS*6||p.gx>W+TS*6||p.gy<-TS*6||p.gy>H+TS*6)return;
@@ -20907,6 +20992,7 @@ function celGroundGlow(p,col,alpha){
 function celDrawSun(t){
   const p=celProject('heaven',SUN_TEMPLE.cx,SUN_TEMPLE.cy,14);
   celGroundGlow(p,'255,200,90',.16);
+  if(!p.inView)return; /* 锚点出视口不画,不贴屏跟随 */
   ctx.save();ctx.globalCompositeOperation='lighter';
   const haloR=TS*4.6*p.halo;
   let g=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,haloR);
@@ -20936,6 +21022,7 @@ function celDrawSun(t){
 function celDrawMoon(t){
   const p=celProject('nether',MOON_BRIDGE.cx,MOON_BRIDGE.cy,13);
   celGroundGlow(p,'150,185,255',.12);
+  if(!p.inView)return; /* 锚点出视口不画,不贴屏跟随 */
   ctx.save();ctx.globalCompositeOperation='lighter';
   const haloR=TS*3.6*p.halo;
   let g=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,haloR);
@@ -22640,7 +22727,9 @@ try{
         if(di.dark>.03||dgF)
           darkA=dgF?Math.min(.92,.55+dgF*.08)*(S.buffNight>0?.45:1)
                    :di.dark*(S.buffNight>0?.28:.8);
-        const wk=(typeof wxState==='function')?wxState().kind:null;
+        /* 天气罩只在主世界:地下城/两界无天气,残留 wxKind 不得染色 */
+        const wk=(!dgF&&typeof planeAt==='function'&&planeAt()==='main'
+          &&typeof wxState==='function')?wxState().kind:null;
         if(wk==='rain'){wxA=.16;}
         else if(wk==='storm'){wxA=.24;wxCol='40,55,90';}
         else if(wk==='cloudy'){wxA=.10;wxCol='120,135,150';}
@@ -23715,6 +23804,441 @@ window.__wilds.clouds={
   }
 };
 
+/* ================= 2.6.2 地下萤石 + 发光苔藓 =================
+   执行顺序:manifest 中排在 19-smart-build 之前(父代理接线),
+   即 26/27/28 之后。不改存档结构:新物品走 (S.inv[k]||0),
+   自然生成虚拟方块不写存档,拆一半物化进 S.st、拆完写
+   'gone' 墓碑防再生(同 26 号自然方块),旧存档兼容。
+   - 生成:簇场(双层 vnoise)绑定地形——萤石嵌在贴地板的
+     岩壁格('#')、发光苔藓长在贴墙地板格('.'),成簇出现,
+     簇外零散落;避开入口 3 格、已有结构/矿石/水晶/26 号
+     自然方块占用格。
+   - 照明:render 后置层径向光晕 sprite(柔和渐变、'lighter'
+     叠加),光照半径约 5 格(等轴椭圆),脉动微弱;自然与
+     玩家放置的萤石/发光苔藓都发光(主世界夜里同样)。
+   - 采集:破坏得萤石/发光苔藓物品,可放置叠层。岩壁萤石
+     必须在本层拦截破坏——基础 destroyActInner 先判 dgTile
+     '#' 挖洞壁,不拦截会把萤石当普通洞壁挖掉。
+   - 地图:大地图地下城图 + 小地图标光点(萤石暖黄/苔藓青绿)。
+   - 验收:__wilds.dungeonGlow.find('glowstone') 返回当前层
+     最近萤石的世界/局部坐标;list(floor) 列整层;at(x,y) 查格。 */
+const GLOW29_DEFS=[
+  /* [kind, 中文名, English, hp, top, front, icon, desc, 光晕色] */
+  ['glowstone','萤石','Glowstone',26,'#f2c96a','#b98a3e','🟨',
+   '地下岩壁里的发光矿石,放置后照亮周围','255,196,92'],
+  ['glowMoss','发光苔藓','Glow Moss',12,'#4fae8a','#2e6e58','🌿',
+   '贴墙生长的发光苔藓,放置后照亮周围','110,240,190']
+];
+const GLOW29_KINDS=GLOW29_DEFS.map(d=>d[0]);
+const GLOW29_COL={};for(const d of GLOW29_DEFS)GLOW29_COL[d[0]]=d[8];
+for(const [k,name,en,hp,top,front,icon,desc] of GLOW29_DEFS){
+  if(!BLOCKS[k])BLOCKS[k]={name,hp,top,front};
+  if(typeof BLOCK_KINDS!=='undefined'&&!BLOCK_KINDS.includes(k))BLOCK_KINDS.push(k);
+  if(!PLACE_DEFS[k]){PLACE_DEFS[k]={name};PLACE_KINDS.push(k);}
+  if(!INV_NAMES.some(e=>e[0]===k))INV_NAMES.push([k,name]);
+  ITEM_ICONS[k]=icon;
+  try{if(typeof INV_NAME_MAP!=='undefined')INV_NAME_MAP[k]=name;}catch(e){}
+  try{if(typeof INV_DESC!=='undefined')INV_DESC[k]=desc;}catch(e){}
+  try{if(typeof ITEM_CAT!=='undefined')ITEM_CAT[k]='block';}catch(e){}
+  try{if(typeof COST_NAMES!=='undefined')COST_NAMES[k]=name;}catch(e){}
+}
+try{const _i18n29={};for(const d of GLOW29_DEFS)_i18n29[d[1]]=d[2];
+  Object.assign(I18N_DICT,_i18n29);}catch(e){}
+/* 旧存档兼容:新物品计数补 0(不改存档结构) */
+try{Wilds.on('update',()=>{
+  if(S&&S.inv)for(const k of GLOW29_KINDS)if(S.inv[k]===undefined)S.inv[k]=0;
+},29);}catch(e){}
+
+/* ---- 簇场生成:绑定岩壁/贴墙地板,成簇不散落 ---- */
+const GLOW29_CLUSTER_THR=.77; /* 实测 .68 每层 150+ 块过密;.77 约每层数簇 */
+function glow29ClusterF(x,y){
+  return vnoise(x/9,y/9,seed+29001)*.65+vnoise(x/4,y/4,seed+29007)*.35;
+}
+const _stAt29=stAt;   /* 含 26 号自然方块的完整 stAt */
+const _objAt29=objAt; /* 地下矿石/水晶/蘑菇占用判定 */
+const _glow29Cache=new Map();let _glow29Seed=null;
+function glow29NaturalAt(x,y){
+  if(!Number.isInteger(x)||!Number.isInteger(y))return null;
+  /* 热路径:簇场门控先行,簇外直接返回 */
+  const cf=glow29ClusterF(x,y);
+  if(cf<GLOW29_CLUSTER_THR)return null;
+  const dg=(typeof dgLoc==='function')?dgLoc(x,y):null;
+  if(!dg)return null;                       /* 只生地下城 */
+  if(S.st&&S.st[x+','+y])return null;       /* 已有结构/墓碑:不再生 */
+  const t=(typeof dgTile==='function')?dgTile(x,y):null;
+  if(!t)return null;
+  const g=t.g;
+  if(g&&g.entry&&Math.hypot(dg.lx-g.entry.cx,dg.ly-g.entry.cy)<=3)return null;
+  let kind=null;
+  if(t.c==='#'){
+    /* 萤石嵌岩壁:必须贴着地板/铁轨(露在通道边才看得见挖得到) */
+    let open=false;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const n=dgTile(x+dx,y+dy);
+      if(n&&(n.c==='.'||n.c==='R')){open=true;break;}
+    }
+    if(!open)return null;
+    kind='glowstone';
+  }else if(t.c==='.'){
+    /* 发光苔藓贴墙地板:不堵通道中央 */
+    let wall=false;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const n=dgTile(x+dx,y+dy);
+      if(n&&n.c==='#'){wall=true;break;}
+    }
+    if(!wall)return null;
+    kind='glowMoss';
+  }else return null;
+  /* 子场分带:部分簇偏纯萤石/纯苔藓,其余混生 */
+  const s=vnoise(x/6,y/6,seed+29013);
+  if(kind==='glowstone'&&s>.86)return null;
+  if(kind==='glowMoss'&&s<.14)return null;
+  if(_stAt29(x,y))return null;              /* 26 号/机关/宝箱占用 */
+  if(_objAt29(x,y))return null;             /* 矿石/水晶/蘑菇占用 */
+  /* 簇内相关密度:簇心成片、簇缘稀疏过渡 */
+  const kk=Math.min(1,(cf-GLOW29_CLUSTER_THR)/(1-GLOW29_CLUSTER_THR));
+  if(vnoise(x/2.2,y/2.2,seed+29019)<.66-.22*kk)return null;
+  let sup=0;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
+    if(glow29ClusterF(x+dx,y+dy)>=GLOW29_CLUSTER_THR)sup++;
+  if(sup<2)return null;                     /* 簇缘尖角不生成,防孤块 */
+  if(_glow29Seed!==seed){_glow29Seed=seed;_glow29Cache.clear();}
+  const ck=x+','+y;
+  let st=_glow29Cache.get(ck);
+  if(st&&st.kind!==kind)st=null;
+  if(st&&st.hp<=0){ /* 被怪物/爆炸打碎:写墓碑防再生 */
+    _glow29Cache.delete(ck);
+    if(S.st&&!S.st[ck]){S.st[ck]={t:'gone',x,y};
+      try{stIndexDirty=true;}catch(e){}}
+    return null;
+  }
+  if(!st){
+    st={t:'block',kind,lv:1,x,y,hp:BLOCKS[kind].hp,glow29:true,
+        baseH:getH(x,y)};
+    if(_glow29Cache.size>4000)_glow29Cache.clear();
+    _glow29Cache.set(ck,st);
+  }
+  return st;
+}
+/* 完整查询:含已物化/玩家放置的发光方块 */
+function glow29At(x,y){
+  const st=S.st&&S.st[x+','+y];
+  if(st)return (st.t==='block'&&GLOW29_KINDS.includes(st.kind))?st:null;
+  return glow29NaturalAt(x,y);
+}
+stAt=function(x,y){
+  const st=_stAt29(x,y);
+  if(st)return st;
+  return glow29NaturalAt(x,y);
+};
+/* 虚拟苔藓计入可站面(贴墙地板块,同 26 号);岩壁萤石本就
+   被洞壁阻挡,不额外抬高 */
+const _groundHAt29=groundHAt;
+groundHAt=function(x,y){
+  const h=_groundHAt29(x,y);
+  if(S.st&&S.st[x+','+y])return h;
+  const st=glow29NaturalAt(x,y);
+  return (st&&st.kind==='glowMoss')?h+(st.lv||1):h;
+};
+
+/* ---- 破坏:岩壁萤石拦截(防被当洞壁挖)+ 物化/墓碑 ---- */
+const _destroyActInner29=destroyActInner;
+destroyActInner=function(etx,ety){
+  if(invOpen||chestOpen||mapOpen)return _destroyActInner29(etx,ety);
+  let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+      ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+  if(etx===undefined){
+    const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+    let bestD=1.35,bx=null,by=null;
+    for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+      if(!stAt(x,y))continue;
+      const d=Math.hypot(x+.5-ax,y+.5-ay);
+      if(d<bestD){bestD=d;bx=x;by=y;}
+    }
+    if(bx!==null){tx=bx;ty=by;}
+  }
+  const k=tx+','+ty,st0=stAt(tx,ty);
+  if(st0&&st0.glow29){
+    const dgt=(typeof dgTile==='function')?dgTile(tx,ty):null;
+    if(dgt&&dgt.c==='#'){
+      /* 岩壁萤石全程拦截(含拆一半已物化的:否则第二击漏到
+         基础逻辑把洞壁挖穿) */
+      /* 岩壁萤石:自理破坏(基础逻辑会先挖洞壁),数值同方块破坏 */
+      S.swing=Math.max(S.swing,.24);swingDur=.24;atkKind=S.weapon;
+      playAnim('destroy',.3);spawnP(tx+.5,ty+.5,'dust',3);
+      const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword)
+        +(S.weapon==='hammer'?3:0);
+      st0.hp=(st0.hp===undefined?BLOCKS[st0.kind].hp:st0.hp)
+        -(10+bestTool*10);
+      shakes[k]=.22;SFX.wall();
+      if(st0.hp>0){
+        S.st[k]=st0; /* 物化:拆一半的 hp 随存档持久化 */
+        try{stIndexDirty=true;}catch(e){}
+        floatText(tx+.5,ty,'耐久 '+Math.max(0,st0.hp),'#ffd0c8');
+        return;
+      }
+      if((st0.lv||1)>1){ /* 叠在自然萤石上的层:拆一层,本体保留 */
+        st0.lv--;st0.hp=BLOCKS[st0.kind].hp;S.st[k]=st0;
+      }else{
+        _glow29Cache.delete(k);
+        S.st[k]={t:'gone',x:tx,y:ty}; /* 墓碑防再生,洞壁仍在 */
+      }
+      try{stIndexDirty=true;}catch(e){}
+      S.inv[st0.kind]=(S.inv[st0.kind]||0)+1;
+      floatText(tx+.5,ty,'拆掉了 +1 '+BLOCKS[st0.kind].name,'#ffd9a0');
+      spawnP(tx+.5,ty+.5,'star',8);
+      updateHud();save();return;
+    }
+    /* 贴墙苔藓:物化后走基础/26 号破坏链 */
+    S.st[k]=st0;
+    try{stIndexDirty=true;}catch(e){}
+  }
+  const r=_destroyActInner29(etx,ety);
+  if(S.st&&!S.st[k]&&glow29NaturalAt(tx,ty)){
+    /* 拆完最后一层(或拆掉压在候选格上的自建结构):墓碑防再生 */
+    S.st[k]={t:'gone',x:tx,y:ty};
+    _glow29Cache.delete(k);
+    try{stIndexDirty=true;}catch(e){}
+  }
+  return r;
+};
+/* ---- 放置:同种叠到虚拟发光方块上前先物化 ---- */
+const _placeBlock29=placeBlock;
+placeBlock=function(){
+  try{
+    const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),
+          ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),
+          k=tx+','+ty,st=stAt(tx,ty);
+    if(st&&st.glow29&&st.kind===selBlock&&S.st&&!S.st[k]){
+      const dgt=(typeof dgTile==='function')?dgTile(tx,ty):null;
+      if(!(dgt&&dgt.c==='#')){ /* 岩壁萤石不可叠,基础逻辑会拒绝 */
+        S.st[k]=st;
+        try{stIndexDirty=true;}catch(e){}
+      }
+    }
+  }catch(e){}
+  return _placeBlock29();
+};
+
+/* ---- 整层清单(地图光点/验收共用,按种子+层缓存) ---- */
+const _glow29FloorCache=new Map();
+function glow29List(floor){
+  const key=seed+':'+floor;
+  let list=_glow29FloorCache.get(key);
+  if(list)return list;
+  list=[];
+  const o=dgOrigin(floor);
+  for(let ly=0;ly<DG_SIZE;ly++)for(let lx=0;lx<DG_SIZE;lx++){
+    const x=o.x+lx,y=o.y+ly;
+    /* 扫描时绕过 S.st 墓碑过滤:清单是地形候选,绘制时再查墓碑 */
+    const cf=glow29ClusterF(x,y);
+    if(cf<GLOW29_CLUSTER_THR)continue;
+    const st=glow29NaturalAt(x,y);
+    if(st)list.push({x,y,lx,ly,kind:st.kind});
+    else if(S.st&&S.st[x+','+y]&&S.st[x+','+y].glow29)
+      list.push({x,y,lx,ly,kind:S.st[x+','+y].kind});
+  }
+  if(_glow29FloorCache.size>8)_glow29FloorCache.clear();
+  _glow29FloorCache.set(key,list);
+  return list;
+}
+function glow29Alive(p){ /* 墓碑/已拆的候选不再标光点 */
+  const st=S.st&&S.st[p.x+','+p.y];
+  if(st)return st.t==='block'&&st.kind===p.kind;
+  return true;
+}
+
+/* ---- 渲染后置:虚拟块本体 + 真实照明光晕(自然/放置都亮) ---- */
+const _glow29Sprites={};
+function glow29Sprite(col){
+  let c=_glow29Sprites[col];
+  if(!c){c=document.createElement('canvas');c.width=c.height=256;
+    const g=c.getContext('2d');
+    const rg=g.createRadialGradient(128,128,4,128,128,128);
+    rg.addColorStop(0,'rgba('+col+',.85)');
+    rg.addColorStop(.35,'rgba('+col+',.38)');
+    rg.addColorStop(.7,'rgba('+col+',.12)');
+    rg.addColorStop(1,'rgba('+col+',0)');
+    g.fillStyle=rg;g.fillRect(0,0,256,256);
+    _glow29Sprites[col]=c;}
+  return c;
+}
+function glow29Detail(st,cx,baseY,HS,t){
+  const iw=TS*.82,ih=TS*.41,ty=baseY-HS,kind=st.kind;
+  const dot=kind==='glowstone'?'rgba(255,236,170,.95)':'rgba(190,255,225,.95)';
+  for(let i=0;i<6;i++){
+    const a=hash(st.x,st.y,seed+29101+i)*6.283,
+          rr=hash(st.x,st.y,seed+29111+i)*iw*.62;
+    circ(cx+Math.cos(a)*rr,ty+Math.sin(a)*rr*.45,TS*.038,dot);
+  }
+  for(let i=0;i<5;i++){
+    const side=i%2?1:-1,
+      p=facePt(cx,ty,HS,iw,ih,side,
+        .15+hash(st.x,st.y,seed+29121+i)*.7,
+        .2+hash(st.x,st.y,seed+29131+i)*.65);
+    circ(p[0],p[1],TS*.034,dot);
+  }
+  const tw=.6+.4*Math.sin(t*2.2+st.x*1.9+st.y*1.3);
+  circ(cx,ty-HS*.12,TS*.07,'rgba(255,255,240,'+(.55+.35*tw)+')');
+}
+try{
+  Wilds.wrap('render',function(next,t){
+    next(t);
+    try{
+      if(!running||S.dead>0||typeof drawBlock!=='function')return;
+      if(!S||!Number.isFinite(S.px))return;
+      const HS=TS*.42,IW=TS*.82,IH=TS*.41;
+      const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
+      const isoY=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-((h||0)-camHNow())*HS;
+      const uC=S.px+S.py,vC=S.px-S.py;
+      const vR=(W/2+TS*6)/IW; /* 光晕半径约 5 格,收集范围外扩 */
+      const sum0=Math.ceil(uC-(H/2+TS*8)/IH),sum1=Math.floor(uC+(H/2+TS*6)/IH);
+      const virt=[],glows=[];
+      for(let sum=sum0;sum<=sum1;sum++){
+        const xa=Math.ceil((sum+vC-vR)/2),xb=Math.floor((sum+vC+vR)/2);
+        for(let x=xa;x<=xb;x++){
+          const y=sum-x;
+          const placed=S.st&&S.st[x+','+y];
+          if(placed){
+            if(placed.t==='block'&&GLOW29_KINDS.includes(placed.kind))
+              glows.push(placed);
+            continue;
+          }
+          const st=glow29NaturalAt(x,y); /* 簇场门控,簇外直接落空 */
+          if(st){virt.push(st);glows.push(st);}
+        }
+      }
+      /* 虚拟块本体(已物化/放置的由基础 render 画);发光体不罩
+         暗罩——它本身就是光源,夜里/地下保持明亮 */
+      virt.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+      for(const st of virt){
+        const sx=isoX(st.x+.5,st.y+.5)-TS/2,
+              sy=isoY(st.x+.5,st.y+.5,getH(st.x,st.y))-TS*.72;
+        if(sx<-TS*2||sx>W+TS||sy<-TS*3.5||sy>H+TS)continue;
+        try{drawBlock(sx,sy,st,HS);
+          glow29Detail(st,sx+TS*.5,sy+TS*.72,HS,t);}catch(e){}
+      }
+      /* 真实照明:径向光晕柔和渐变,半径约 5 格,脉动微弱;
+         按距玩家排序封顶 28 盏保帧率 */
+      glows.sort((a,b)=>
+        (Math.hypot(a.x+.5-S.px,a.y+.5-S.py)
+        -Math.hypot(b.x+.5-S.px,b.y+.5-S.py)));
+      ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+      ctx.globalCompositeOperation='lighter';
+      const n=Math.min(glows.length,28);
+      for(let i=0;i<n;i++){
+        const st=glows[i];
+        const cx=isoX(st.x+.5,st.y+.5);
+        const cy=isoY(st.x+.5,st.y+.5,
+          getH(st.x,st.y)+(st.lv||1)) - TS*.18;
+        const pulse=.88+.12*Math.sin(t*1.7+st.x*2.1+st.y*1.4);
+        const rx=TS*4.3*pulse,ry=TS*2.15*pulse;
+        if(cx<-rx||cx>W+rx||cy<-ry*1.6||cy>H+ry)continue;
+        ctx.globalAlpha=st.kind==='glowstone'?.34:.28;
+        ctx.drawImage(glow29Sprite(GLOW29_COL[st.kind]),
+          cx-rx,cy-ry,rx*2,ry*2);
+      }
+      ctx.globalAlpha=1;ctx.restore();
+    }catch(e){window.__glow29Err=String(e&&e.stack||e);
+      try{ctx.restore();}catch(_){}}
+  },'29/dungeonGlow');
+}catch(e){window.__glow29Err=String(e&&e.stack||e);}
+
+/* ---- 大地图地下城图光点 ---- */
+try{
+  Wilds.wrap('drawBigMap',function(next){
+    next();
+    try{
+      if(planeAt()!=='dungeon'||!mapOpen)return;
+      const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!wrap)return;
+      const w=wrap.clientWidth,h=wrap.clientHeight;
+      const c=cv2.getContext('2d');
+      const dpr=Math.min(window.devicePixelRatio||1,2.5);
+      c.setTransform(dpr,0,0,dpr,0,0);
+      const sc=Math.max(2,mapScale);
+      const toX=x=>w/2+(x-mapCx)*sc,toY=y=>h/2+(y-mapCy)*sc;
+      const r=Math.max(2.2,sc*.62);
+      for(const p of glow29List(dgFloorNow())){
+        if(!glow29Alive(p))continue;
+        const px=toX(p.x+.5),py=toY(p.y+.5);
+        if(px<-8||px>w+8||py<-8||py>h+8)continue;
+        c.fillStyle=p.kind==='glowstone'
+          ?'rgba(255,205,92,.95)':'rgba(110,240,190,.95)';
+        c.beginPath();c.arc(px,py,r,0,6.283);c.fill();
+        c.fillStyle='rgba(255,255,255,.9)';
+        c.beginPath();c.arc(px,py,r*.38,0,6.283);c.fill();
+      }
+      /* 玩家放置的发光块(当前层范围内)同样标光点 */
+      const o=dgOrigin(dgFloorNow());
+      for(const k in S.st){
+        const st=S.st[k];
+        if(!st||st.t!=='block'||!GLOW29_KINDS.includes(st.kind))continue;
+        if(st.x<o.x||st.x>=o.x+DG_SIZE||st.y<o.y||st.y>=o.y+DG_SIZE)continue;
+        const px=toX(st.x+.5),py=toY(st.y+.5);
+        if(px<-8||px>w+8||py<-8||py>h+8)continue;
+        c.fillStyle=st.kind==='glowstone'?'#ffcd5c':'#6ef0be';
+        c.beginPath();c.arc(px,py,r,0,6.283);c.fill();
+      }
+    }catch(e){}
+  },'29/dungeonGlowBigMap');
+}catch(e){}
+
+/* ---- 小地图光点(地下城自然簇 + 放置块) ---- */
+try{
+  const _renderMini29=renderMini;
+  renderMini=function(){
+    _renderMini29();
+    try{
+      if(!S||!Number.isFinite(S.px))return;
+      const cx=Math.floor(S.px)-27,cy=Math.floor(S.py)-27;
+      const dot=(x,y,kind)=>{
+        const i=x-cx,j=y-cy;
+        if(i<0||i>=55||j<0||j>=55)return;
+        mctx.fillStyle=kind==='glowstone'?'#ffcd5c':'#6ef0be';
+        mctx.fillRect(i,j,1,1);
+      };
+      if(typeof dgLoc==='function'&&dgLoc(Math.floor(S.px),Math.floor(S.py))){
+        for(const p of glow29List(dgFloorNow()))
+          if(glow29Alive(p))dot(p.x,p.y,p.kind);
+      }
+      for(const k in S.st){
+        const st=S.st[k];
+        if(st&&st.t==='block'&&GLOW29_KINDS.includes(st.kind))
+          dot(st.x,st.y,st.kind);
+      }
+    }catch(e){}
+  };
+}catch(e){}
+
+/* ---- 验收定位钩子 ---- */
+window.__wilds=window.__wilds||{};
+window.__wilds.dungeonGlow={
+  kinds:GLOW29_KINDS.slice(),
+  at:(x,y)=>glow29At(Math.floor(x),Math.floor(y)),
+  list:(floor)=>glow29List(floor||dgFloorNow()||1)
+    .filter(glow29Alive)
+    .map(p=>({x:p.x,y:p.y,lx:p.lx,ly:p.ly,kind:p.kind})),
+  find:(kind)=>{
+    const floor=dgFloorNow();
+    if(floor){
+      let best=null,bd=1e18;
+      for(const p of glow29List(floor)){
+        if(kind&&p.kind!==kind)continue;
+        if(!glow29Alive(p))continue;
+        const d=Math.hypot(p.x+.5-S.px,p.y+.5-S.py);
+        if(d<bd){bd=d;best=p;}
+      }
+      return best?{x:best.x,y:best.y,lx:best.lx,ly:best.ly,
+        floor,kind:best.kind,dist:+bd.toFixed(1)}:null;
+    }
+    /* 不在地下城:报第 1 层最近入口的候选,供传送验收 */
+    const list=glow29List(1).filter(p=>
+      (!kind||p.kind===kind)&&glow29Alive(p));
+    return list.length?{x:list[0].x,y:list[0].y,lx:list[0].lx,
+      ly:list[0].ly,floor:1,kind:list[0].kind,dist:null}:null;
+  }
+};
+
 /* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
    吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
    最合理落点(贴已有建筑对齐墙线/地板/同高层优先,距瞄准点近优先);
@@ -23723,10 +24247,10 @@ window.__wilds.clouds={
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['2.6.1 · 无 限 世 界 与 日 月','2.6.1 · INFINITE WORLD & CELESTIAL'];
+const BUILD_VER=['2.6.2 · 无 限 世 界 与 日 月','2.6.2 · INFINITE WORLD & CELESTIAL'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
 setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.6'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.6'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('2.6.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
