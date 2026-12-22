@@ -975,7 +975,10 @@ function ruinInfo(rx,ry){
       const hh=bh[1];if(hh<hMin)hMin=hh;if(hh>hMax)hMax=hh;
     }
     if(hMax-hMin>2)land=false;
-    if(land&&Math.hypot(cx,cy)>22)info={cx,cy,x0,y0,w,d,h:Math.max(0,Math.min(3,layoutTileMemo(cx,cy)[1]))};
+    if(land&&Math.hypot(cx,cy)>22){const cb=layoutTileMemo(cx,cy)[0];
+      info={cx,cy,x0,y0,w,d,h:Math.max(0,Math.min(3,layoutTileMemo(cx,cy)[1])),
+        integ:.45+hash(rx,ry,seed+782)*.55, /* 3.2 结构完整性分档 */
+        moss:(cb===7||cb===10)?0:(cb===9||cb===29||cb===35)?.75:.4};}
   }
   if(ruinCache.size>400){let n=0;for(const k of ruinCache.keys()){ruinCache.delete(k);if(++n>=120)break;}}
   ruinCache.set(key,info);return info;
@@ -984,21 +987,21 @@ function ruinPiece(x,y){
   const info=ruinInfo(Math.floor(x/64),Math.floor(y/64));if(!info)return null;
   const dx=x-info.x0,dy=y-info.y0;
   if(dx<0||dy<0||dx>=info.w||dy>=info.d)return null;
-  const mid=info.w>>1,r=hash(x,y,seed+790);
+  const mid=info.w>>1,r=hash(x,y,seed+790),integ=info.integ===undefined?.8:info.integ,mossR=info.moss===undefined?.4:info.moss;
   const roof=hash(x,y,seed+795)<.1?{}:{roof:'rroof',roofRow:dy,roofRows:info.d,vine:hash(x,y,seed+792)<.4};
   const withRoof=o=>Object.assign(o,roof);
   if(dx===1&&dy===2)return withRoof({t:'shelf',x,y,hp:20,ruin:true});
   if(dx===2&&dy===2)return withRoof({t:'ench',x,y,hp:20,ruin:true});
   if(dx===3&&dy===2&&info.w>7)return withRoof({t:'shelf',x,y,hp:20,ruin:true});
   if(dx===info.w-2&&dy===2)return withRoof({t:'treasure',x,y,hp:999,ruin:true});
-  if(dx===mid&&dy>=2)return withRoof({t:'rfloor',x,y,moss:r<.5,ruin:true}); // entrance corridor always clear
+  if(dx===mid&&dy>=2)return withRoof({t:'rfloor',x,y,moss:r<mossR,ruin:true}); // entrance corridor always clear
   const per=dx===0||dy===0||dx===info.w-1||dy===info.d-1;
   if(per){
-    if(dy===info.d-1&&dx===mid)return withRoof({t:'rfloor',x,y,moss:r<.5,ruin:true});
-    if(r<.18)return {t:'rfloor',x,y,rubble:true,moss:r<.1,ruin:true};
+    if(dy===info.d-1&&dx===mid)return withRoof({t:'rfloor',x,y,moss:r<mossR,ruin:true});
+    if(r>(integ*.82))return {t:'rfloor',x,y,rubble:true,moss:r<mossR*.5,ruin:true}; /* 完整性低→墙体缺口多,未生成处留原地形感 */
     return withRoof({t:'rwall',x,y,hp:60,broken:r<.55,vine:hash(x,y,seed+791)<.45,ruin:true});
   }
-  return withRoof({t:'rfloor',x,y,moss:hash(x,y,seed+793)<.4,rubble:hash(x,y,seed+794)<.12,ruin:true});
+  return withRoof({t:'rfloor',x,y,moss:hash(x,y,seed+793)<mossR,rubble:hash(x,y,seed+794)<(1-integ)*.5,ruin:true});
 }
 function stAt(x,y){
 const st=S.st&&S.st[x+','+y];
@@ -1667,6 +1670,10 @@ function layout(){
   }
   if(!village)village={cx:Math.round(sx+Math.cos(vAng)*27),cy:Math.round(sy+Math.sin(vAng)*27),dist:27,ang:vAng};
   village.h=Math.max(0,Math.min(3,layoutTileMemo(village.cx,village.cy)[1]));
+  /* 3.2 MC 村庄样式由群系固定:中心自然群系决定样式/材料/地基 */
+  {const cb=layoutTileMemo(village.cx,village.cy)[0];
+   village.style=(cb===7||cb===10||cb===31||cb===38)?'desert':(cb===6||cb===30||cb===39)?'snowy':
+     cb===40?'savanna':(cb===4||cb===41||cb===29)?'taiga':'plains';}
   village.pieces=new Map();village.walk=[];village.npcSpots={};
   buildVillage(village);
   /* --- four boss homes: seeded base angle, one per quadrant-ish sector --- */
@@ -1729,6 +1736,9 @@ function layout(){
   return layoutCache;
 }
 function buildVillage(v){
+  const style=v.style||'plains';
+  const wallKind=style==='desert'?'sand':style==='snowy'?'spruce':style==='savanna'?'acacia':style==='taiga'?'spruce':'wood';
+  const roofStyle=style;
   const set=(dx,dy,st)=>{st.x=v.cx+dx;st.y=v.cy+dy;st.village=true;v.pieces.set(st.x+','+st.y,st);};
   // roads: cross + plaza + house spurs
   for(let dx=-9;dx<=9;dx++)set(dx,0,{t:'road'});
@@ -1743,7 +1753,7 @@ function buildVillage(v){
       const per=x===x0||x===x1||y===y0||y===y1;
       // sealed pitched roof over the WHOLE house (walls + interior +
       // furniture), rendered as an overlay layer; fades when indoors
-      const roof={roof:roofT,roofRow:y-y0,roofRows:y1-y0+1,chimney:x===x0+1&&y===y0+1};
+      const roof={roof:roofT,roofRow:y-y0,roofRows:y1-y0+1,chimney:x===x0+1&&y===y0+1,roofStyle};
       if(x===doorX&&y===doorY)set(x,y,Object.assign({t:'door',open:false,hp:30},roof));
       else if(per)set(x,y,Object.assign({t:'vwall',kind:wallKind,hp:wallKind==='stone'?80:30},roof));
       else if(inside[x+','+y])set(x,y,Object.assign({},inside[x+','+y],roof));
@@ -1754,13 +1764,13 @@ function buildVillage(v){
   house(-8,-6,-4,-3,'stone','roofStone',-6,-3,
     {'-7,-5':{t:'furnace',hp:40},'-5,-5':{t:'table',hp:20},'-7,-4':{t:'lamp',hp:15},'-6,-4':{t:'vfloor'}});
   // farmer (wood, NE): bed + chest
-  house(4,-6,8,-3,'wood','roofWood',6,-3,
+  house(4,-6,8,-3,wallKind,'roofWood',6,-3,
     {'5,-5':{t:'bed',hp:20},'7,-5':{t:'chest',hp:30,storage:{}},'6,-4':{t:'vfloor'}});
   // hunter (wood, SW): table + chest, trophies by the door
-  house(-8,3,-4,6,'wood','roofWood',-6,3,
+  house(-8,3,-4,6,wallKind,'roofWood',-6,3,
     {'-7,5':{t:'table',hp:20},'-5,5':{t:'chest',hp:30,storage:{}},'-6,4':{t:'vfloor'}});
   // inn (wood, SE): beds for travellers, no resident NPC
-  house(4,3,8,6,'wood','roofWood',6,3,
+  house(4,3,8,6,wallKind,'roofWood',6,3,
     {'5,5':{t:'bed',hp:20},'7,5':{t:'bed',hp:20},'7,4':{t:'lamp',hp:15},'6,4':{t:'vfloor'}});
   // crop fields (farmer): north rows + south-west patch, fenced on the road side
   for(let dx=4;dx<=8;dx++)for(const dy of[-8,-7])set(dx,dy,{t:'crop',villageCrop:true});
@@ -1768,6 +1778,14 @@ function buildVillage(v){
   for(let dx=4;dx<=8;dx+=2)if(dx!==6)set(dx,-2,{t:'fence',hp:15}); // never fence the farmer's doorway
   // signpost by the well + hay bales (fence-textured) near the farm
   set(1,1,{t:'sign',hp:999});
+  /* 3.2 拼图模板池:房屋陈设按种子加权抽取(同存档确定),道路端终结件 */
+  {const pool=[['lamp',3],['chest',2],['fence',2],['sign',1]];
+   const pick=(hx,hy)=>{let r=hash(hx,hy,seed+9601)*8;for(const[t,w]of pool){if((r-=w)<0)return t;}return 'lamp';};
+   const extra=(dx,dy)=>{const t=pick(v.cx+dx,v.cy+dy);
+     set(dx,dy,t==='chest'?{t,hp:30,storage:{}}:t==='sign'?{t,hp:999}:{t,hp:15});};
+   extra(7,-4);extra(-5,4);extra(5,4); /* 农夫/猎人/旅店各一处池抽陈设,不占门与床 */
+   for(const[dx,dy]of[[-9,-1],[9,1],[-1,-8],[1,8]]) /* 道路终结件:干草垛/路标 */
+     if(!v.pieces.has((v.cx+dx)+','+(v.cy+dy)))set(dx,dy,hash(dx,dy,seed+9602)<.5?{t:'fence',hp:15}:{t:'sign',hp:999});}
   v.npcSpots={ // beside the door, never standing in the doorway
     blacksmith:{x:v.cx-7+.5,y:v.cy-2+.5},
     farmer:{x:v.cx+5+.5,y:v.cy-2+.5},
@@ -1810,7 +1828,7 @@ function territoryAt(x,y){
 function overrideBiome(x,y){
   const L=layout();if(!L)return null;
   const v=L.village;
-  if(Math.abs(x-v.cx)<=10&&Math.abs(y-v.cy)<=9)return 3;
+  if(Math.abs(x-v.cx)<=10&&Math.abs(y-v.cy)<=9)return v.style==='desert'?7:v.style==='snowy'?6:3; /* 3.2 地基材质随样式:沙/雪/草 */
   /* 2.6 安全区不局限草原:出生盘不再强制草/林,保留自然群系
      (雪地/沙漠边缘/沼泽/竹林等随机出生原貌呈现);出生点已选
      陆地且 3×3 无水,自然地形即安全,不需覆盖。 */
@@ -1903,6 +1921,9 @@ if(getB(x,y)===8)return 0;
   // 2.6 出生盘保留自然群系后仍清岩石/矿石,开局不被堵(树木保留)
   if(inSpawnZone(x+.5,y+.5)&&(o===2||o===6||o===7))o=0;
   if(o===0)return 0;
+  /* 3.2 地物不压结构:地标半径内清自然装饰(结构占位优先于地物) */
+  try{if(typeof geoLandmarks!=='undefined')for(const lm of geoLandmarks)
+    if(Math.abs(x-lm.x)<=lm.r&&Math.abs(y-lm.y)<=lm.r&&Math.hypot(x-lm.x,y-lm.y)<lm.r*.72)return 0;}catch(e){}
   if(stAt(x,y))return 0;
   const k=x+','+y,d=S.dep[k];
   if(d!==undefined){
@@ -7337,7 +7358,12 @@ function drawStation(sx,sy,st,t,HS){
     const ow=iw*1.1,oh=ih*1.1;
     const A=[cx,baseY-oh-liftAt(row-.5)],B=[cx+ow,baseY-liftAt(row)],
           C=[cx,baseY+oh-liftAt(row+.5)],D=[cx-ow,baseY-liftAt(row)];
-    const cols=stone?['#7d8894','#66727e','#8f9aa6','#5b6672']:ruin?['#8a6a4a','#75563a','#97754f','#64482e']:['#b05a3a','#96502f','#c06a42','#84452a'];
+    const cols=stone?['#7d8894','#66727e','#8f9aa6','#5b6672']:ruin?['#8a6a4a','#75563a','#97754f','#64482e']:
+      st.roofStyle==='desert'?['#d9c48f','#bfa873','#e6d49f','#ab975f']:
+      st.roofStyle==='snowy'?['#e8eef4','#c9d4de','#f4f8fc','#b4c2cf']:
+      st.roofStyle==='taiga'?['#6e4f33','#543a24','#7d5c3d','#46301c']:
+      st.roofStyle==='savanna'?['#c46a35','#a35527','#d47c42','#8c4620']:
+      ['#b05a3a','#96502f','#c06a42','#84452a']; /* 3.2 屋顶色随村庄样式 */
     const south=row>=mid;
     poly([A,B,C],south?cols[3]:cols[2]);
     poly([A,C,D],south?cols[1]:cols[0]);
@@ -7438,9 +7464,15 @@ function drawStation(sx,sy,st,t,HS){
     /* 3.1 地板/道路无描边框,与地形同图层 */
   }else if(st.t==='vwall'){
     const stone=st.kind==='stone',hh=HS*1.9;
-    isoCube(cx,baseY,hh,stone?'#a8adb3':'#c49a5e',stone?'#767c82':'#8a6238',stone?'#8f959c':'#a87c46',function(c2,ty,h,iw2,ih2){
-      for(let i=1;i<4;i++){faceLine(c2,ty,h,iw2,ih2,i/4,-1,stone?'rgba(60,64,70,.6)':'rgba(110,72,32,.6)',2);
-        faceLine(c2,ty,h,iw2,ih2,i/4,1,stone?'rgba(60,64,70,.6)':'rgba(110,72,32,.6)',2);}
+    /* 3.2 村庄墙体材料随群系样式:砂岩/云杉/金合欢/橡木/石 */
+    const WP={stone:['#a8adb3','#767c82','#8f959c','rgba(60,64,70,.6)'],
+      sand:['#e3d3a1','#c2ab72','#d5c088','rgba(140,115,60,.55)'],
+      spruce:['#8a6a4a','#5f4630','#75563a','rgba(50,34,18,.65)'],
+      acacia:['#c98a52','#9a6535','#b3793f','rgba(110,66,28,.6)'],
+      wood:['#c49a5e','#8a6238','#a87c46','rgba(110,72,32,.6)']}[st.kind]||['#c49a5e','#8a6238','#a87c46','rgba(110,72,32,.6)'];
+    isoCube(cx,baseY,hh,WP[0],WP[1],WP[2],function(c2,ty,h,iw2,ih2){
+      for(let i=1;i<4;i++){faceLine(c2,ty,h,iw2,ih2,i/4,-1,WP[3],2);
+        faceLine(c2,ty,h,iw2,ih2,i/4,1,WP[3],2);}
       if(!stone){seg(c2-iw2*.5,ty,c2-iw2*.5,ty+h,2.5,'rgba(90,55,25,.7)');
         seg(c2+iw2*.5,ty,c2+iw2*.5,ty+h,2.5,'rgba(90,55,25,.7)');}
       // little window with warm light on the front faces
@@ -8631,7 +8663,7 @@ function render(t){
      const a=stChunks.get(cx2*65536+cy2);if(!a)continue;
      for(const st of a)if(Math.abs(st.x-S.px)<=R&&Math.abs(st.y-S.py)<=R){
        ents.push({k:st.t,d:st.x+st.y+1+flatDepth(st),s:st});
-       if(st.roof&&st.t!==st.roof)ents.push({k:st.roof,d:st.x+st.y+1.9,s:{t:st.roof,x:st.x,y:st.y,roofRow:st.roofRow,roofRows:st.roofRows,chimney:st.chimney}});
+       if(st.roof&&st.t!==st.roof)ents.push({k:st.roof,d:st.x+st.y+1.9,s:{t:st.roof,x:st.x,y:st.y,roofRow:st.roofRow,roofRows:st.roofRows,chimney:st.chimney,roofStyle:st.roofStyle}});
      }
    }}
   const eSum1=Math.floor(uC+(H/2+TS*3.5)/IH);
@@ -19138,9 +19170,11 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
        宽约十余格的交错渐变带而非等值线硬切(返回的温湿仍为真值) */
     const T=clim.temp+(vnoise(x/26+410,y/26-260,seed+12031)-.5)*3.6; /* 3.1 生态过渡带加宽 */
     const P=geoClamp(clim.precip+(vnoise(x/22-330,y/22+190,seed+12032)-.5)*.17,0,1.15);
-    if(T<-7&&e>.25&&P>=.25)b=GEO_B_GLACIER;              /* 冰川冰盖(干冷高原归苔原,不与沙漠直贴) */
+    if(e<.10&&slope>.24&&geoNearWater(x,y,2,.015))b=5;   /* 3.2 石岸:山临海陡岸为石质,不生成沙滩 */
+    else if(T<-7&&e>.25&&P>=.25)b=GEO_B_GLACIER;              /* 冰川冰盖(干冷高原归苔原,不与沙漠直贴) */
     else if(T<-3&&P>=.30)b=6;                            /* 雪原:需足够降水 */
     else if(e>1.02&&T<4&&P>=.34)b=6;                     /* 雪峰:干旱高山不积雪 */
+    else if(e>1.28&&T<7)b=6;                             /* 3.2 雪线以上强制积雪,不出草地斑块 */
     else if(T<1.5)b=GEO_B_TUNDRA;                         /* 冷干过渡带:苔原/冷草原 */
     else if(volc>.45&&e>.3&&P<.55)b=GEO_B_ASH;           /* 火山灰原 */
     else if(slope>.36||e>.92)b=5;                        /* 悬崖/高山 */
@@ -24597,10 +24631,10 @@ window.__wilds.renderGraph=()=>RENDER_PASSES30.map(p=>({...p}));
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.1 · 生 成 重 构','3.1 · WORLDGEN REBUILD'];
+const BUILD_VER=['3.2 · 结 构 生 成','3.2 · STRUCTURE GENERATION'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
