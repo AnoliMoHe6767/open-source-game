@@ -1,8 +1,3 @@
-# 无尽荒野 Endless Wilds — 4.0 重制版 / Rebuild
-
-底层代码全部重做的新文件（模块化源码在 game-rebuild 构建为单文件）：分层方块世界、59 结构模板盖章、47 Boss 逐件绘制、外观定制接渲染、画质档位驱动渲染器、弓/远程真实弹道、地下矿石岩浆方块管线、旧存档（endless-wilds-v1）导入迁移、双语。旧版 3.6 内容玩法保留。
-EN: Full ground-up rebuild in a new file: layered block world, 59 structure templates, 47 individually drawn bosses, appearance rendering, quality tiers driving the renderer, real projectile ballistics, underground ore/lava blocks, legacy save import, bilingual UI.
-
 # 《无尽荒野》Endless Wilds
 
 一款在浏览器里直接游玩的开放世界生存游戏：等轴 3D 视角、无限大陆与海洋、昼夜天气、四季般的群系、建造与制作、职业与法术、四大 Boss、天界与冥界、五层地下城，还能与朋友联机。无需安装，打开网页即可开始探索。
