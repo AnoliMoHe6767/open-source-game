@@ -438,6 +438,19 @@ border:1px solid rgba(255,255,255,.10)}
 }
 #app.compact #stats{width:min(190px,calc(100% - 150px))}
 
+/* 3.6.5 手机畅玩:技能栏按钮不被 flex 压缩(旧版360宽压到35px),
+   超宽横滑;战斗标签上移避技能栏/跳跃键;横屏恢复 Boss 追踪箭头 */
+#skillBar{overflow-x:auto;scrollbar-width:none}
+#skillBar::-webkit-scrollbar{display:none}
+#skillBar button{flex:none}
+#combatTag{bottom:calc(122px + var(--safe-bottom))!important}
+#app.land #bossTrack{display:block!important}
+#app.land #combatTag{display:none!important}
+@media (pointer:coarse){
+#app:not(.land) #skillBar button{width:44px;height:44px}
+#app:not(.land) #skillBar button.grp{width:38px}
+}
+
 </style>
 
 <div id="app">
@@ -789,7 +802,7 @@ const chunks=new Map();
 const PERF={level:(typeof navigator!=='undefined'&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||''))?1:0,ema:16,slow:0,fast:0,frame:0};
 const FC={b:new Map(),h:new Map(),o:new Map(),s:new Map()};
 function fcClear(){FC.b.clear();FC.h.clear();FC.o.clear();FC.s.clear();}
-function fcKey(x,y){return (x+32768)*65536+(y+32768);}
+function fcKey(x,y){return x+','+y;} /* 3.6.5 旧数值键 y 差65536 撞键(两界坐标),改字符串键 */
 /* 0 deep,1 shallow,2 sand,3 grass,4 forest,5 mountain,6 snow,7 desert,8 destroyed,9 swamp,10 oasis,11 ice lake */
 const BASE=[[29,78,137],[59,130,184],[228,210,156],[106,168,79],[94,156,74],[140,144,150],[220,231,242],[217,179,106],[122,90,58],[74,96,58],[96,168,92],[178,222,238],[98,84,92],[58,56,62],[198,86,38]];
 /* precomputed ground palette: [biome][quantised light] -> colour string for
@@ -1987,6 +2000,20 @@ if(getB(x,y)===8)return 0;
   // 2.6 出生盘保留自然群系后仍清岩石/矿石,开局不被堵(树木保留)
   if(inSpawnZone(x+.5,y+.5)&&(o===2||o===6||o===7))o=0;
   if(o===0)return 0;
+  /* 3.6.5 物件与真实群系兼容审计:rawO 按旧版 chunk 群系生成,
+     getB 已是地理场群系,两者不一致时旧版会出现深水长树/浅水
+     植物进深水/沙漠长橡树/冰晶落草原等错位错乱。按真实群系
+     过滤:水体只留水生,陆地物件不进水,专属物件只在对应群系。 */
+  try{
+    const b=getB(x,y);
+    if(b<2||b===36){ if(o!==8||b===0)return 0; }        /* 深水无浅水植物:芦苇/海草只浅水,海带由海洋层另加 */
+    else if(o===8&&![2,9,10,35].includes(b))return 0;   /* 芦苇只水边/沼泽/绿洲/红树林 */
+    else if(o===5&&![7,40].includes(b))return 0;        /* 仙人掌只沙漠/稀树草原 */
+    else if(o===10&&![2,10,29,35].includes(b))return 0; /* 棕榈只海岸/绿洲/雨林/红树林 */
+    else if(o===12&&![6,11,30,39].includes(b))return 0; /* 冰晶只雪地/冰湖/冰川 */
+    else if(o===1&&[7,37,38].includes(b))return 0;      /* 沙漠/盐滩/峡谷不长橡树 */
+    else if((o===6||o===7)&&b===2)return 0;             /* 沙滩不出矿 */
+  }catch(e){}
   /* 3.2 地物不压结构:地标半径内清自然装饰(结构占位优先于地物) */
   try{if(typeof geoLandmarks!=='undefined')for(const lm of geoLandmarks)
     if(Math.abs(x-lm.x)<=lm.r&&Math.abs(y-lm.y)<=lm.r&&Math.hypot(x-lm.x,y-lm.y)<lm.r*.72)return 0;}catch(e){}
@@ -2496,7 +2523,7 @@ function withGainFx(x,y,fn){
   }
 }
 function addRing(x,y,r,col){if(ringsFx.length>24)ringsFx.shift();ringsFx.push({x,y,t:0,dur:.45,r,col:col||'255,210,150'});}
-const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书'],['redBrick','红砖'],['mossBrick','苔石砖'],['logBlock','原木'],['stoneSlab','石台阶'],['sandstone','沙岩'],['snowBlock','雪块'],['iceBlock','冰块'],['obsidian','黑曜石'],['clayBrick','粘土砖'],['woolRed','红羊毛'],['woolBlue','蓝羊毛'],['carpetRed','红地毯'],['ladder','梯子'],['magmaBlock','岩浆块'],['mushroomBlock','蘑菇块'],['clay','粘土'],['wool','羊毛'],['reed','芦苇'],['mushroom','蘑菇'],['flameCore','烈焰核心'],['barbHeart','蛮王之心'],['frostCore','极寒核心'],['omenCore','厄兆核心'],['bomb','炸弹'],['potionHp','生命药水'],['potionSpeed','速度药水'],['potionNight','夜视药水'],['totemFlame','烈焰图腾'],['totemBarb','蛮王图腾'],['totemFrost','极寒图腾'],['totemOmen','厄兆图腾'],['earthCore','大地核心'],['bookEarth','土法术书'],['bookPoison','毒法术书'],['enchEarth','土附魔书'],['enchPoison','毒附魔书'],['arrowFire','火焰箭'],['arrowEarth','土箭'],['arrowFrost','冰箭'],['arrowPoison','毒箭'],['huntMap','讨伐地图'],['seedWheat','麦种'],['wheat','小麦'],['bread','面包'],['mineKey','矿洞钥匙'],['magicCrystal','魔法水晶'],['infShard','无尽碎片'],['mineHeart','矿主之心'],['batWing','蝙蝠翅膀']];
+const INV_NAMES=[['wood','木材'],['stone','石头'],['berry','浆果'],['meat','鹿肉'],['iron','铁'],['grassBlock','草方块'],['dirt','泥土'],['sand','沙子'],['plank','木板'],['stoneBrick','石砖'],['glass','玻璃'],['stick','木棍'],['apple','苹果'],['coal','煤炭'],['gold','金'],['rawIron','粗铁'],['craftTable','制作台'],['furnace','熔炉'],['bed','床'],['steel','钢'],['diamond','钻石'],['infIngot','无尽锭'],['blastFurnace','高炉'],['magicStone','魔法石'],['string','蛛丝'],['bandage','绷带'],['arrow','箭'],['gunpowder','火药'],['bullet','子弹'],['enchantTable','附魔台'],['bookshelf','书架'],['torch','火把'],['fire','营火'],['wall','木墙'],['stoneWall','石墙'],['woodBoat','木船'],['steelBoat','钢铁船'],['chest','箱子'],['door','木门'],['roofWood','木屋顶'],['roofStone','石屋顶'],['window','窗户'],['lamp','灯'],['fence','栅栏'],['bookFire','火球术书'],['bookFrost','冰冻术书'],['bookHeal','治疗术书'],['bookBolt','闪电术书'],['enchSharp','锋利附魔书'],['enchFire','火焰附魔书'],['enchFrost','冰冻附魔书'],['enchVamp','吸血附魔书'],['enchThorns','荆棘附魔书'],['enchSwift','迅捷附魔书'],['redBrick','红砖'],['mossBrick','苔石砖'],['logBlock','原木'],['stoneSlab','石台阶'],['sandstone','沙岩'],['snowBlock','雪块'],['iceBlock','冰块'],['obsidian','黑曜石'],['clayBrick','粘土砖'],['woolRed','红羊毛'],['woolBlue','蓝羊毛'],['carpetRed','红地毯'],['ladder','梯子'],['magmaBlock','岩浆块'],['mushroomBlock','蘑菇块'],['clay','粘土'],['wool','羊毛'],['reed','芦苇'],['mushroom','蘑菇'],['flameCore','烈焰核心'],['barbHeart','蛮王之心'],['frostCore','极寒核心'],['omenCore','厄兆核心'],['bomb','炸弹'],['potionHp','生命药水'],['potionSpeed','速度药水'],['potionNight','夜视药水'],['totemFlame','烈焰图腾'],['totemBarb','蛮王图腾'],['totemFrost','极寒图腾'],['totemOmen','厄兆图腾'],['earthCore','大地核心'],['bookEarth','土法术书'],['bookPoison','毒法术书'],['enchEarth','土附魔书'],['enchPoison','毒附魔书'],['arrowFire','火焰箭'],['arrowEarth','土箭'],['arrowFrost','冰箭'],['arrowPoison','毒箭'],['huntMap','讨伐地图'],['seedWheat','麦种'],['wheat','小麦'],['bread','面包'],['mineKey','矿洞钥匙'],['magicCrystal','魔法水晶'],['infShard','无尽碎片'],['mineHeart','矿主之心'],['batWing','蝙蝠翅膀']];
 const TOOL_NAMES={axe:'斧',pick:'镐',sword:'剑'};
 const TOOL_TIERS=['未制作','石制','铁制','金制','钢制','钻石','无尽'];
 let hudT=0;
@@ -2677,6 +2704,8 @@ function respawn(showToast=true,skipHud){
   S.hp=maxHp();S.food=100;ensureMage();S.mana=maxMana();S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
   touchCrouch=false;crouching=false;lockTarget=null;btnDestroy=false;destroyTarget=null;combatState=false;buildMode='none';destroyMode=false;try{syncBuildModeUI();}catch(e){}
   clearInventory();
+  /* 3.6.5 死亡清零后补发职业起始武器:射手/法师旧版重生无武器软锁 */
+  try{if(!(typeof keepOnDeath==='function'&&keepOnDeath())&&S.cls&&typeof starterKit==='function')starterKit(S.cls);}catch(e){}
   slimes=[];
   if(!skipHud)updateHud();
   save();
@@ -3442,7 +3471,7 @@ function actInner(){try{useDur(S.weapon==='melee'?'sword':'weapon',1);}catch(e){
     if(!bt)for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
     if(bt)lockTarget=bt;
     if(!bt)for(let y=Math.floor(S.py-3);y<=S.py+3;y++)for(let x=Math.floor(S.px-3);x<=S.px+3;x++){
-      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||o>=20))continue;
+      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||(o>=20&&o<40)))continue;
       const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bt={x:x+.5,y:y+.5};}
     }
     if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
@@ -3515,7 +3544,7 @@ updateHud();return;
   const x0=Math.floor(S.px-2),x1=Math.floor(S.px+2),y0=Math.floor(S.py-2),y1=Math.floor(S.py+2);
   if(!best||best.k==='deer')for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const o=objAt(x,y);
-    if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||o>=20))continue;
+    if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||(o>=20&&o<40)))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
     if(d<bd&&facing(x+.5,y+.5,d)){bd=d;best={k:'obj',x,y,o};}
   }
@@ -3550,7 +3579,7 @@ updateHud();return;
     delete hits[k];S.inv.iceBlock=(S.inv.iceBlock||0)+2;S.dep[k]=S.time+600;SFX.rockBreak();
     floatText(best.x+.5,best.y,'+2 🧊 冰块','#aef3ff');spawnP(best.x+.5,best.y+.5,'frost',10);updateHud();return;
   }
- if(best.o>=20){
+ if(best.o>=20&&best.o<40){ /* 3.6.5 建筑部件 o>=40 不误当地下矿石 */
 const need=best.o===23?3:best.o===22?2:best.o===21?2:1;
 if(S.tools.pick<need){toast('⛏️ 这种矿石需要'+TOOL_TIERS[need]+'镐以上才能开采');return;}
 const maxHp=best.o===23?10:best.o===22?7:5;
@@ -3673,9 +3702,12 @@ function placeSelected(etx,ety){
 }
 function placeSelectedInner(){
   if(BLOCKS[selBlock])placeBlock();
-  else if(selBlock==='fire')craft(1);
-  else if(selBlock==='wall')craft(2);
-  else if(selBlock==='stoneWall')craft(3);
+  else if(selBlock==='fire'||selBlock==='wall'||selBlock==='stoneWall'){
+    /* 3.6.5 制作面板做出的营火/墙是物品,放置只消耗物品不重复扣料;
+       无物品时保持旧版现场材料建造。 */
+    if((S.inv[selBlock]||0)>0){if(place(selBlock)){S.inv[selBlock]--;updateHud();save();}}
+    else craft(selBlock==='fire'?1:selBlock==='wall'?2:3);
+  }
   else if(selBlock==='tnt')craft(4);
   else if(selBlock==='craftTable')placeStation('table');
   else if(selBlock==='furnace')placeStation('furnace');
@@ -3827,7 +3859,7 @@ addInv('magicStone',1+(Math.random()<.5?1:0),'魔法石');
   if(Math.random()<.5)addInv('arrow',12,'箭');else addInv('bullet',10,'子弹');
   if(Math.random()<.6)addInv('bandage',1,'绷带');
   const k=st.x+','+st.y;
-  S.st[k]={t:'treasure',x:st.x,y:st.y,opened:true,guardCd:st.guardCd||0,openAt:Date.now()};stIndexDirty=true; /* 替换遗迹宝箱对象:不标脏索引里没有它=开箱后宝箱消失 */
+  S.st[k]={t:'treasure',x:st.x,y:st.y,opened:true,guardCd:st.guardCd||0,openAt:Date.now(),s34:st.s34,s34key:st.s34key,loot34:st.loot34};stIndexDirty=true; /* 替换遗迹宝箱对象:不标脏索引里没有它=开箱后宝箱消失 */
   SFX.chest();vibrate(40);playAnim('open',.7);spawnP(st.x+.5,st.y+.5,'star',22);addRing(st.x+.5,st.y+.5,1.6,'255,214,92');
   floatText(st.x+.5,st.y-.4,'🎁 宝箱开了!','#ffd65c');
   bookPanel('🎁 遗迹宝箱','<p style="text-align:center;font-size:13px;margin:8px 0">金光闪闪,你获得了:</p><div style="font-size:15px;line-height:1.9;text-align:center">'+loot.join('<br>')+'</div><p style="text-align:center;font-size:12px;opacity:.75">空宝箱会留在这里</p>');
@@ -4986,6 +5018,9 @@ const RECIPES=[
   {id:'goldAxe',tool:'axe',tier:3,name:'金斧',cost:{stick:2,gold:3},desc:'砍树极快',req:'table'},
   {id:'goldPick',tool:'pick',tier:3,name:'金镐',cost:{stick:2,gold:3},desc:'凿石极快',req:'table'},
   {id:'goldSword',tool:'sword',tier:3,name:'金剑',cost:{stick:2,gold:4},desc:'攻击伤害 4',req:'table'},
+  {id:'campfire',give:['fire',1],name:'🔥 营火',cost:{wood:5,stone:3},desc:'放置后照明驱怪,附近慢慢回血(第一夜必备)'},
+  {id:'woodWall',give:['wall',1],name:'🧱 木墙',cost:{wood:3},desc:'放置挡怪'},
+  {id:'stoneWallR',give:['stoneWall',1],name:'🧱 石墙',cost:{stone:4},desc:'比木墙结实得多'},
   {id:'plank',give:['plank',4],name:'木板 ×4',cost:{wood:1},desc:'可放置的方块'},
   {id:'stick',give:['stick',4],name:'木棍 ×4',cost:{plank:2},desc:'做金工具'},
   {id:'stoneBrick',give:['stoneBrick',2],name:'石砖 ×2',cost:{stone:4},desc:'结实的方块',req:'table'},
@@ -6284,7 +6319,21 @@ function updatePostTicks(dt){
   try{boss36Tick(dt);}catch(e){window.__s36Err=String(e&&e.stack||e);}
   try{fade36Tick(dt);}catch(e){}
 }
+/* 3.6.4 补丁并入阶段3:update 前置段并入底层(34/36 迁移与
+   结构豁免)。按原前置执行序(注册序逆序)直调:362→361→37
+   迁移、结构豁免、35 迁移;各段原 try 守卫不变。位置在核心
+   updateCore 之前、结构生成后置 tick 之前,迁移清旧件后同帧
+   重建的语义不变;与链上其余前置段(14 位格等)的相对顺序
+   交换,迁移/豁免只动结构件与 mythRealm 标记,无可观察差异。 */
+function updatePreTicks(dt){
+  try{migrate362();}catch(e){}
+  try{migrate361();}catch(e){}
+  try{migrate37();}catch(e){}
+  structRealmExempt37();
+  try{migrate35();}catch(e){}
+}
 function update(dt){
+  updatePreTicks(dt);
   let err=null;
   try{updateCore(dt);}catch(e){err=e;}
   if(!err)updatePostTicks(dt);
@@ -8380,10 +8429,14 @@ function drawSprite(key,sx,sy,drawFn,big){
 function drawObjSprite(o,sx,sy,x,y,b){
   const variant=Math.floor(hash(x,y,seed+31)*6);
   const vx=variant*13+3,vy=variant*7+5;
+  /* 3.6.5 树种身份修复:精灵树种必须与真实坐标树种一致(掉落按
+     真实坐标算),旧版用变体假坐标定树种,砍伐抖动直绘时换种。
+     精灵键含真实树种,绘制传树种覆盖;形态仍走变体缓存。 */
+  const sp=(o===1&&typeof tree30Species==='function')?tree30Species(x,y,b):'';
   /* 2.7 方块树树叶动态:树精灵按 0.5s 时间桶分帧缓存,摆动不被定格 */
   const tb=o===1?'_t'+(Math.floor(performance.now()/500)%4):'';
-  drawSprite('o'+o+'_'+variant+'_'+b+tb+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>{
-    if(o===1)drawTree(ox,oy,vx,vy,b);
+  drawSprite('o'+o+'_'+variant+'_'+b+'_'+sp+tb+'_'+seed+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>{
+    if(o===1)drawTree(ox,oy,vx,vy,b,sp);
     else if(o===2)drawRock(ox,oy,vx,vy,b);
     else if(o===3)drawBush(ox,oy,vx,vy);
     else if(o===4)drawFlower(ox,oy,vx,vy);
@@ -8396,7 +8449,41 @@ function drawObjSprite(o,sx,sy,x,y,b){
    相邻格。旧版精灵菱形边缘 AA + _pxAlign 逐格像素取整,接缝露深色
    底形成黑色格纹摩尔纹;直绘外扩后相邻格互相覆盖,无缝无取整。
    约千格路径填充可接受,细节仍按 PERF 分级。 */
+/* 3.6.4 补丁并入阶段3:render 纯后置绘制层并入底层。
+   原基础 render 改名 renderCore;render 为底层入口,先跑核心,
+   再按原中间件注册序跑已并入的后置绘制(renderPostDraws)。
+   各段原 try 守卫/错误通道不变;无守卫段抛错时后续段不跑、
+   异常上抛,与旧链 next(t) 后置段语义一致。14 两段帧时
+   计量层(renderFps/renderSmooth)仍在链上,只写 DOM 不绘 canvas,
+   与后置绘制的相对顺序无可观察差异。13/renderQ、13/renderBlood
+   为首行 return 的停用 overlay,整段删除等价。 */
+function renderPostDraws(t){
+  renderPost11(t);
+  renderPost13Myth(t);
+  renderPost13Marks(t);
+  renderPost13Heaven(t);
+  renderPost13God(t);
+  renderPost13Void(t);
+  renderPost13Fix(t);
+  renderPost14Rank(t);
+  renderPost14Palace(t);
+  renderPost14Fly(t);
+  renderPost14Z(t);
+  renderPost24Celestial(t);
+  renderPost25Abyss(t);
+  renderPost27Interact(t);
+  renderPost28Clouds(t);
+  renderPost29Glow(t);
+  renderPost31Pt(t);
+  renderPost32Critters(t);
+  renderPost34Debug(t);
+  if(typeof interiorLight36==='function')interiorLight36(t); /* 3.6.5 室内补光 */
+}
 function render(t){
+  renderCore(t);
+  renderPostDraws(t);
+}
+function renderCore(t){
   const shX=shakeT>0?(Math.random()-.5)*shakeT*26:0,shY2=shakeT>0?(Math.random()-.5)*shakeT*18:0;
   ctx.setTransform(DPR,0,0,DPR,shX*DPR,shY2*DPR);
   const _planeNow=(typeof planeAt==='function')?planeAt():'main';
@@ -8888,7 +8975,10 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
     }else if(e.k==='o'){
       const sx=isoX(e.x+.5,e.y+.5)-TS/2,sy=isoY(e.x+.5,e.y+.5,getH(e.x,e.y))-TS*.72,b=getB(e.x,e.y);
       if(sx<-TS*2||sx>W+TS||sy<-TS*3.5||sy>H+TS)continue;
-      if(e.o>=1&&e.o<=7&&!shakes[e.x+','+e.y])drawObjSprite(e.o,sx,sy,e.x,e.y,b);
+      if(e.o>=1&&e.o<=7){/* 3.6.5 抖动也走同一精灵加偏移:旧版抖动切直绘,
+        树种/矿斑图案与静止精灵不一致,砍树挖矿种类交替变化 */
+        const _sh=shakes[e.x+','+e.y];
+        drawObjSprite(e.o,sx+(_sh?Math.sin(_sh*60)*2:0),sy,e.x,e.y,b);}
       else if(e.o===1)drawTree(sx,sy,e.x,e.y,b);
       else if(e.o===2)drawRock(sx,sy,e.x,e.y,b);
       else if(e.o===3)drawBush(sx,sy,e.x,e.y);
@@ -8920,7 +9010,7 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
       else if(playerUnderRoof()&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall'||(st.t==='block'&&st.s34))&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
-        ctx.save();ctx.globalAlpha=.32;drawStation(sx,sy,st,t,HS);ctx.restore(); // front wall fades indoors: no clipping over the player
+        ctx.save();ctx.globalAlpha=.12;drawStation(sx,sy,st,t,HS);ctx.restore(); // front wall fades indoors (3.6.5 .32->.12 更清晰): no clipping over the player
       }
  else drawStation(sx,sy,st,t,HS);
     }
@@ -9279,7 +9369,24 @@ renderMini=function(){
     mctx.fillStyle='#2f62c9';mctx.fillRect(27,27,1,1);
   }catch(e){}
 };
+/* 3.6.4 补丁并入阶段3:drawBigMap 缓存层内侧后置段并入底层。
+   原基础 drawBigMap 改名 drawBigMapCore;drawBigMap 为底层入口,
+   先跑核心再按原注册序跑内侧后置(bigMapPostInner:13 天界/
+   冥界/虚空信息、16 地标)。17 缓存层仍在链上包裹本入口,
+   缓存存入的仍是核心+内侧后置,24/29/32 外侧标记每帧重绘,
+   缓存语义与旧链一致。13/drawBigMap0(位面地图条件跳过)与
+   17/drawBigMapPerf(缓存命中跳过)为跳过型,留链上阶段4评估。 */
+function drawBigMapPostInner(){
+  bigMapPost13Heaven();
+  bigMapPost13Nether();
+  bigMapPost13Void();
+  bigMapPost16Geo();
+}
 function drawBigMap(){
+  drawBigMapCore();
+  drawBigMapPostInner();
+}
+function drawBigMapCore(){
   const cv2=$('bigMapCv');if(!cv2||!mapOpen)return;
   const wrap=$('bigMap');
   const w=wrap.clientWidth,h=wrap.clientHeight;
@@ -9535,7 +9642,7 @@ function frame(now){
       PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>(PERF.ema>38?120:240)&&PERF._cool<=0){
         PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=360;resize();}
     }else{PERF.slow=Math.max(0,PERF.slow-2);
-      if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&PERF.ema<13.5){
+      if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&PERF.ema<19 /* 3.6.5 60Hz 帧间隔约16.7ms,旧阈值13.5永不升档 */){
         if(++PERF.fast>600&&PERF._cool<=0){PERF.fast=0;PERF.level--;PERF._cool=360;resize();}
       }else PERF.fast=0;}
   }
@@ -9912,6 +10019,8 @@ function chooseClass(c){
     floatText(S.px,S.py-1.2,CLASS_DEFS[c].icon+' '+CLASS_DEFS[c].name,'#ffe9a8');
     spawnP(S.px,S.py,'star',30);SFX.chest();vibrate(40);
     updateHud();renderSkills();
+    if(S._villageHint){const _vh=S._villageHint;delete S._villageHint;
+      setTimeout(()=>toast(_vh),2600);}
     return;
   }
   // reclass mode
@@ -10093,10 +10202,10 @@ if(!S.cls){openClassPick('first');}
   const vdir=dirName(lay.village.cx-S.px,lay.village.cy-S.py);
   if(S.migratedSpawn){
     S.migratedSpawn=false;save();
-    setTimeout(()=>toast('🏘️ 村庄在'+vdir+'约'+vd+'格(铁匠/农民/猎人)'),600);
+    setTimeout(()=>{if(S.cls)toast('🏘️ 村庄在'+vdir+'约'+vd+'格(铁匠/农民/猎人)');else S._villageHint='🏘️ 村庄在'+vdir+'约'+vd+'格(铁匠/农民/猎人)';},600); /* 3.6.5 选职业界面不吞村庄方向 */
   }else if(S.freshWorld){
     S.freshWorld=false;save();
-    setTimeout(()=>toast('🏘️ 村庄在'+vdir+'约'+vd+'格:铁匠升级、农民卖种、猎人接讨伐任务'),600);
+    setTimeout(()=>{if(S.cls)toast('🏘️ 村庄在'+vdir+'约'+vd+'格:铁匠升级、农民卖种、猎人接讨伐任务');else S._villageHint='🏘️ 村庄在'+vdir+'约'+vd+'格:铁匠升级、农民卖种、猎人接讨伐任务';},600);
   }
 }
 startBtn.addEventListener('click',start);
@@ -11080,8 +11189,10 @@ function softEllipse(cx,cy,rx,ry,col,a){
   ctx.drawImage(softSprite(col),cx-rx,cy-ry,rx*2,ry*2);
   ctx.restore();
 }
-Wilds.wrap('render',function(next,t){
-next(t);
+/* 3.6.4 补丁并入阶段3:11/render 层已删,改具名 renderPost11,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost11(t){
+
 if(!running)return;
 const IW=TS*.82,IH=TS*.41,HS=TS*.42;
 const isoX=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;window.isoX=isoX;
@@ -11159,7 +11270,8 @@ ctx.font='700 '+Math.round(TS*.55)+'px serif';ctx.textAlign='center';
 ctx.fillText('⚡',cx,cy-TS*.5);}
 /* 落雷闪光改世界坐标雷柱(两界神殿层),无全屏闪 */
 drawStardust(t,isoX,isoY);
-ctx.restore();},'11/render');
+ctx.restore();}
+window.renderPost11=renderPost11; /* 本文件在 IIFE 内,导出供 08 底层入口直调 */
 /* ---------- mobile quick-switch bar ---------- */
 const qb=document.createElement('div');qb.id='quickBar';
 qb.innerHTML='<button id="qbCur" type="button" aria-label="current"></button><div id="qbScroll"></div><div id="qbTip" hidden></div>';
@@ -13181,8 +13293,10 @@ function mythGlow(){
   _mythGlow=c;return c;
 }
 /* 2.5 补丁链全量迁移:13/renderMyth -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/renderMyth 层已删,改具名 renderPost13Myth,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13Myth(t){
+  
   if(!running)return;
   /* overlay FX must never black the screen: an exception here used to
      skip the GPU composite, leaving an opaque black frame in realms */
@@ -13303,7 +13417,7 @@ Wilds.wrap('render',function(next,t){
     /* 阳光改世界坐标光束,无屏幕光晕 */}
   ctx.restore();
   }catch(e){window.__mythRenderErr=String(e&&e.stack||e);try{ctx.restore();}catch(_){}}
-},'13/renderMyth');
+}
 function nearPortal(){
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(here){const R=REALM[here];
@@ -14302,8 +14416,10 @@ drawSlime=function(sx,sy,e,t){
 };
 /* ---- landmark labels & effects overlay ---- */
 /* 2.5 补丁链全量迁移:13/render2 -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/render2 层已删,改具名 renderPost13Marks,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13Marks(t){
+  
   if(!running)return;
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(!here)return;
@@ -14325,7 +14441,7 @@ Wilds.wrap('render',function(next,t){
     ctx.shadowBlur=0;
   }
   ctx.restore();
-},'13/render2');
+}
 /* ---- per-frame: ensure bosses, set regen, final aura ---- */
 let realm2T=0;
 /* 2.5 补丁链全量迁移:13/update2 -> Wilds.wrap('update') */
@@ -14522,8 +14638,10 @@ drawSlime=function(sx,sy,e,t){
 };
 /* ---- heaven light: volumetric rays / cloud shadows / island shadows / starlight ---- */
 /* 2.5 补丁链全量迁移:13/renderH -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/renderH 层已删,改具名 renderPost13Heaven,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13Heaven(t){
+  
   if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM.heaven;
   const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
@@ -14547,11 +14665,13 @@ Wilds.wrap('render',function(next,t){
       ctx.beginPath();ctx.ellipse(sx,sy-TS*.4,TS*2.2,TS*1.05,0,0,6.283);ctx.stroke();}
   }
   ctx.restore();
-},'13/renderH');
+}
 /* big-map markers for court/throne */
 /* 2.5 补丁链全量迁移:13/drawBigMapH -> Wilds.wrap('drawBigMap') */
-Wilds.wrap('drawBigMap',function(next){
-  next();
+/* 3.6.4 补丁并入阶段3:13/drawBigMapH 层已删,改具名 bigMapPost13Heaven,
+   由 ui/09 drawBigMapPostInner 按原注册序直调(17 缓存层内侧,缓存语义不变)。 */
+function bigMapPost13Heaven(){
+  
   try{
     if(planeAt()!=='heaven'||!mapOpen)return;
     const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2)return;
@@ -14571,7 +14691,7 @@ Wilds.wrap('drawBigMap',function(next){
     if(info)info.textContent='天界庭三阶段:'+COURT_BOSSES.map((k,i)=>(courtStage()>i?'✅':'⬜')+BOSS_DEFS[k].name).join(' → ')
       +(throneUnlocked()?' · 神圣王座已开放':' · 通关后开放神圣王座');
   }catch(e){}
-},'13/drawBigMapH');
+}
 /* angel ranged holy bolts + conversion each frame */
 let heavenT=0;
 /* 2.5 补丁链全量迁移:13/updateH -> Wilds.wrap('update') */
@@ -14685,8 +14805,10 @@ drawSlime=function(sx,sy,e,t){
   return _drawSlimeGod(sx,sy,e,t);
 };
 /* 2.5 补丁链全量迁移:13/renderGod -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/renderGod 层已删,改具名 renderPost13God,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13God(t){
+  
   if(!angelRank()||chaosRank()||S.dead)return;
   try{
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -14702,7 +14824,7 @@ Wilds.wrap('render',function(next,t){
     ctx.strokeStyle='rgba(255,220,130,.95)';ctx.lineWidth=2.5;
     ctx.beginPath();ctx.ellipse(sx,sy-TS*1.06+bob,TS*.22,TS*.075,0,0,6.283);ctx.stroke();
   }catch(e){}
-},'13/renderGod');
+}
 let godT=0,godPromptT=0;
 /* 2.5 补丁链全量迁移:13/updateGod -> Wilds.wrap('update') */
 Wilds.wrap('update',function(next,dt){
@@ -14946,8 +15068,10 @@ Wilds.wrap('update',function(next,dt){
 },'13/updateN');
 /* big map: 十殿进度 */
 /* 2.5 补丁链全量迁移:13/drawBigMapN -> Wilds.wrap('drawBigMap') */
-Wilds.wrap('drawBigMap',function(next){
-  next();
+/* 3.6.4 补丁并入阶段3:13/drawBigMapN 层已删,改具名 bigMapPost13Nether,
+   由 ui/09 drawBigMapPostInner 按原注册序直调(17 缓存层内侧,缓存语义不变)。 */
+function bigMapPost13Nether(){
+  
   try{
     if(realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
     const info=$('bigMapInfo');
@@ -14955,7 +15079,7 @@ Wilds.wrap('drawBigMap',function(next){
       +(yamaStage()<10?' · 下一殿:'+YAMA_KINGS[yamaStage()][1]:' · 十殿已通关')
       +' · 🍵 孟婆在忘川渡口 · ⚖️ 判官在审判庭';
   }catch(e){}
-},'13/drawBigMapN');
+}
 window.__wilds.nether2={YAMA_KINGS,HELL_LAYERS,yamaStage,NETHER_MOBS,hellLayerAt,sealed,judgeDebuff};
 Object.assign(window.__wilds,{damageMonster,castSpell,useSkill});
 
@@ -15045,8 +15169,10 @@ Wilds.wrap('update',function(next,dt){
 },'13/updateFin');
 /* void visual: star sea / darkness vignette near boundary */
 /* 2.5 补丁链全量迁移:13/renderFin -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/renderFin 层已删,改具名 renderPost13Void,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13Void(t){
+  
   try{
     const r=realmAt(Math.floor(S.px),Math.floor(S.py));
     if(!r)return;
@@ -15059,11 +15185,13 @@ Wilds.wrap('render',function(next,t){
     ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
     /* 虚空星点改世界微尘,仅保留边缘警告暗角(UI) */
   }catch(e){}
-},'13/renderFin');
+}
 /* big map boundary note */
 /* 2.5 补丁链全量迁移:13/drawBigMapFin -> Wilds.wrap('drawBigMap') */
-Wilds.wrap('drawBigMap',function(next){
-  next();
+/* 3.6.4 补丁并入阶段3:13/drawBigMapFin 层已删,改具名 bigMapPost13Void,
+   由 ui/09 drawBigMapPostInner 按原注册序直调(17 缓存层内侧,缓存语义不变)。 */
+function bigMapPost13Void(){
+  
   try{
     const r=realmAt(Math.floor(S.px),Math.floor(S.py));
     if(!r)return;
@@ -15071,7 +15199,7 @@ Wilds.wrap('drawBigMap',function(next){
     if(info&&!info.textContent.includes('虚空'))
       info.textContent+=' · 🌀 区域有限,边界外是虚空';
   }catch(e){}
-},'13/drawBigMapFin');
+}
 window.__wilds.finite={REALM_BOUNDS,voidFactor,realmLocal};
 
 /* ================= 石英系列 + 天界庭石英宫殿 + 王座模型 ================= */
@@ -15111,149 +15239,7 @@ killMonster=function(e){
 };
 /* palace + throne rendering (overlay, roof translucent inside) */
 /* 2.5 补丁链全量迁移:13/renderQ -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
-  try{
-    return; /* 天界庭/王座已实体建筑化(两界神殿层),旧 overlay 宫殿停用 */
-    if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='heaven')return;
-    const IW=TS*.82,IH=TS*.41,HS=TS*.42,R=REALM.heaven;
-    const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
-    const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-((h||0)-camHNow())*HS;
-    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
-    const courtX=R.x+64,courtY=R.y+64-38;
-    const pcx=courtX-S.px,pcy=courtY-S.py;
-    if(Math.hypot(pcx,pcy)<34){
-      const inside=Math.hypot(pcx,pcy)<11;
-      const roofA=inside?.16:.92;
-      /* colonnade: quartz pillars around arena */
-      for(let i=0;i<12;i++){
-        const a=i/12*Math.PI*2;
-        const wx=courtX+Math.cos(a)*11.5,wy=courtY+Math.sin(a)*11.5;
-        const sx=ix(wx,wy),sy=iy(wx,wy,2);
-        if(sx<-60||sx>W+60||sy<-TS*6||sy>H+60)continue;
-        const front=Math.sin(a)>.25;
-        ctx.globalAlpha=front&&inside?.35:1;
-        ctx.fillStyle='#f6f1e6';
-        ctx.fillRect(sx-TS*.16,sy-TS*2.6,TS*.32,TS*2.6);
-        ctx.fillStyle='#ddd2bc';
-        ctx.fillRect(sx+TS*.04,sy-TS*2.6,TS*.12,TS*2.6);
-        ctx.fillStyle='#e8b93c';
-        ctx.fillRect(sx-TS*.24,sy-TS*2.78,TS*.48,TS*.18);
-        ctx.fillRect(sx-TS*.24,sy-TS*.18,TS*.48,TS*.18);
-        ctx.globalAlpha=1;
-      }
-      /* dome + pediment */
-      const cxp=ix(courtX,courtY),cyp=iy(courtX,courtY,2);
-      ctx.globalAlpha=roofA;
-      const dg=ctx.createLinearGradient(cxp,cyp-TS*5.4,cxp,cyp-TS*2.4);
-      dg.addColorStop(0,'#fffaf0');dg.addColorStop(.6,'#f0e4c8');dg.addColorStop(1,'#d8c49a');
-      ctx.fillStyle=dg;
-      ctx.beginPath();
-      ctx.ellipse(cxp,cyp-TS*2.7,TS*6.4,TS*2.5,0,Math.PI,6.283);
-      ctx.closePath();ctx.fill();
-      ctx.strokeStyle='rgba(232,185,60,.9)';ctx.lineWidth=2.5;
-      ctx.beginPath();ctx.ellipse(cxp,cyp-TS*2.7,TS*6.4,TS*2.5,0,Math.PI,6.283);ctx.stroke();
-      /* dome ribs + finial gem */
-      ctx.strokeStyle='rgba(200,170,110,.55)';ctx.lineWidth=1.6;
-      for(let i=-2;i<=2;i++){
-        ctx.beginPath();
-        ctx.ellipse(cxp+i*TS*2.2,cyp-TS*2.7,TS*1.1,TS*2.45,0,Math.PI,6.283);ctx.stroke();}
-      circ(cxp,cyp-TS*5.35,TS*.3,'#ffe9a8');
-      circ(cxp,cyp-TS*5.35,TS*.16,'#fffdf4');
-      ctx.globalAlpha=1;
-      /* great gate (south) */
-      const gx=ix(courtX,courtY+11.5),gy=iy(courtX,courtY+11.5,2);
-      if(gx>-80&&gx<W+80&&gy>-80&&gy<H+80){
-        ctx.globalAlpha=inside?.3:.95;
-        ctx.fillStyle='#efe6d2';
-        ctx.fillRect(gx-TS*1.5,gy-TS*3.1,TS*.42,TS*3.1);
-        ctx.fillRect(gx+TS*1.08,gy-TS*3.1,TS*.42,TS*3.1);
-        ctx.fillStyle='#e8b93c';
-        ctx.fillRect(gx-TS*1.7,gy-TS*3.45,TS*3.4,TS*.36);
-        ctx.beginPath();
-        ctx.moveTo(gx-TS*1.7,gy-TS*3.45);ctx.lineTo(gx,gy-TS*4.15);
-        ctx.lineTo(gx+TS*1.7,gy-TS*3.45);ctx.closePath();
-        ctx.fillStyle='#f6f1e6';ctx.fill();
-        circ(gx,gy-TS*3.62,TS*.2,'#c792ff');
-        ctx.globalAlpha=1;
-      }
-      if(inside){
-        ctx.font='700 '+Math.round(TS*.34)+'px serif';ctx.textAlign='center';
-        ctx.fillStyle='rgba(255,247,221,.92)';ctx.shadowColor='rgba(120,80,0,.8)';ctx.shadowBlur=5;
-        ctx.fillText('🏛️ 天界庭 · 石英宫殿',cxp,cyp-TS*5.9);ctx.shadowBlur=0;
-      }
-    }
-    /* throne model + light pillar + cloud sea */
-    const thX=R.x+64,thY=R.y+64-64;
-    if(Math.hypot(thX-S.px,thY-S.py)<36){
-      const sx=ix(thX,thY),sy=iy(thX,thY,3);
-      /* cloud sea ring */
-      for(let i=0;i<10;i++){
-        const a=i/10*Math.PI*2+t*.05;
-        const wx=thX+Math.cos(a)*10.5,wy=thY+Math.sin(a)*10.5;
-        const px=ix(wx,wy),py=iy(wx,wy,1.4)+Math.sin(t*1.3+i)*TS*.08;
-        const g=ctx.createRadialGradient(px,py,2,px,py,TS*1.7);
-        g.addColorStop(0,'rgba(255,252,244,.5)');g.addColorStop(1,'rgba(255,252,244,0)');
-        ctx.fillStyle=g;ctx.beginPath();
-        ctx.ellipse(px,py,TS*1.8,TS*.75,0,0,6.283);ctx.fill();
-      }
-      /* light pillar */
-      const lg=ctx.createLinearGradient(sx,sy-TS*7,sx,sy);
-      lg.addColorStop(0,'rgba(255,244,200,0)');
-      lg.addColorStop(.75,'rgba(255,240,180,.20)');
-      lg.addColorStop(1,'rgba(255,236,160,.34)');
-      ctx.fillStyle=lg;
-      ctx.beginPath();
-      ctx.moveTo(sx-TS*.55,sy);ctx.lineTo(sx-TS*1.15,sy-TS*7);
-      ctx.lineTo(sx+TS*1.15,sy-TS*7);ctx.lineTo(sx+TS*.55,sy);
-      ctx.closePath();ctx.fill();
-      /* high-back throne */
-      const bob=Math.sin(t*1.8)*TS*.04;
-      ctx.fillStyle='#f6f1e6';
-      ctx.beginPath();
-      ctx.moveTo(sx-TS*.85,sy+TS*.25+bob);
-      ctx.lineTo(sx-TS*.85,sy-TS*2.5+bob);
-      ctx.quadraticCurveTo(sx,sy-TS*3.6+bob,sx+TS*.85,sy-TS*2.5+bob);
-      ctx.lineTo(sx+TS*.85,sy+TS*.25+bob);
-      ctx.closePath();ctx.fill();
-      ctx.strokeStyle='#e8b93c';ctx.lineWidth=3;ctx.stroke();
-      ctx.fillStyle='#efe0f8';
-      ctx.beginPath();
-      ctx.moveTo(sx-TS*.58,sy+TS*.1+bob);
-      ctx.lineTo(sx-TS*.58,sy-TS*2.2+bob);
-      ctx.quadraticCurveTo(sx,sy-TS*3.05+bob,sx+TS*.58,sy-TS*2.2+bob);
-      ctx.lineTo(sx+TS*.58,sy+TS*.1+bob);
-      ctx.closePath();ctx.fill();
-      /* gems */
-      const gems=['#ff5a7a','#5ac8ff','#a8e063','#c792ff','#ffd65c'];
-      gems.forEach((c,i)=>{
-        const gx=sx+(i-2)*TS*.34,gy=sy-TS*(2.62-Math.abs(i-2)*.18)+bob;
-        circ(gx,gy,TS*.13,c);circ(gx-TS*.04,gy-TS*.04,TS*.045,'#fff');});
-      circ(sx,sy-TS*1.55+bob,TS*.3,'#ffe9a8');
-      circ(sx,sy-TS*1.55+bob,TS*.17,'#fffdf4');
-      /* armrests + seat + steps */
-      ctx.fillStyle='#ddd2bc';
-      ctx.fillRect(sx-TS*1.05,sy-TS*.55+bob,TS*.34,TS*.8);
-      ctx.fillRect(sx+TS*.71,sy-TS*.55+bob,TS*.34,TS*.8);
-      ctx.fillStyle='#e8b93c';
-      ctx.fillRect(sx-TS*1.08,sy-TS*.68+bob,TS*.4,TS*.14);
-      ctx.fillRect(sx+TS*.68,sy-TS*.68+bob,TS*.4,TS*.14);
-      ctx.fillStyle='#f2ead8';
-      ctx.fillRect(sx-TS*1.25,sy+TS*.28,TS*2.5,TS*.2);
-      ctx.fillStyle='#e2d6c0';
-      ctx.fillRect(sx-TS*1.55,sy+TS*.48,TS*3.1,TS*.2);
-      /* rising particles */
-      for(let i=0;i<22;i++){
-        const ph=((hash(i,53,seed)+t*.07*(1+(i%3)*.35))%1);
-        const px=sx+Math.sin(i*2.4+t*.8)*TS*1.5;
-        const py=sy-ph*TS*4.6;
-        ctx.fillStyle='rgba(255,240,180,'+(.75*(1-ph))+')';
-        ctx.beginPath();ctx.arc(px,py,1.5+(i%3),0,6.283);ctx.fill();
-      }
-    }
-    ctx.restore();
-  }catch(e){window.__quartzErr=String(e&&e.stack||e);}
-},'13/renderQ');
+/* 3.6.4 补丁并入阶段3:13/renderQ 为停用 overlay(首行 return),整段删除等价。 */
 window.__wilds.quartz={QUARTZ_ITEMS};
 Object.assign(window.__wilds,{placeBlock,selectPlace});
 
@@ -15344,65 +15330,7 @@ Wilds.wrap('update',function(next,dt){
 },'13/updateBlood');
 /* nether blood-soul palaces at boss halls */
 /* 2.5 补丁链全量迁移:13/renderBlood -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
-  try{
-    return; /* 十殿/冥殿已实体建筑化(两界神殿层),旧 overlay 宫殿停用 */
-    if(!running||realmAt(Math.floor(S.px),Math.floor(S.py))!=='nether')return;
-    const IW=TS*.82,IH=TS*.41,HS=TS*.42;
-    const ix=(x,y)=>W/2+((x-S.px)-(y-S.py))*IW;
-    const iy=(x,y,h)=>H/2+((x-S.px)+(y-S.py))*IH-((h||0)-camHNow())*HS;
-    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
-    for(const kind in REALM_BOSS_HOME){
-      if(REALM_BOSS_HOME[kind].realm!=='nether')continue;
-      const home=bossHome(kind);
-      if(Math.hypot(home.x-S.px,home.y-S.py)>34)continue;
-      const inside=Math.hypot(home.x-S.px,home.y-S.py)<11;
-      const hh=getH(Math.floor(home.x),Math.floor(home.y));
-      for(let i=0;i<10;i++){
-        const a=i/10*Math.PI*2;
-        const wx=home.x+Math.cos(a)*11,wy=home.y+Math.sin(a)*11;
-        const sx=ix(wx,wy),sy=iy(wx,wy,hh);
-        if(sx<-60||sx>W+60||sy<-TS*6||sy>H+60)continue;
-        ctx.globalAlpha=(Math.sin(a)>.25&&inside)?.35:1;
-        ctx.fillStyle='#4a1420';
-        ctx.fillRect(sx-TS*.17,sy-TS*2.7,TS*.34,TS*2.7);
-        ctx.fillStyle='#2c0a12';
-        ctx.fillRect(sx+TS*.05,sy-TS*2.7,TS*.12,TS*2.7);
-        ctx.fillStyle='#8a1f2e';
-        ctx.fillRect(sx-TS*.25,sy-TS*2.9,TS*.5,TS*.2);
-        ctx.fillRect(sx-TS*.25,sy-TS*.2,TS*.5,TS*.2);
-        /* hanging soul lantern */
-        const lx=sx,ly=sy-TS*2.2+Math.sin(t*2+i)*TS*.06;
-        const g=ctx.createRadialGradient(lx,ly,1,lx,ly,TS*.55);
-        g.addColorStop(0,'rgba(255,90,110,.75)');g.addColorStop(1,'rgba(255,60,80,0)');
-        ctx.fillStyle=g;ctx.beginPath();ctx.arc(lx,ly,TS*.55,0,6.283);ctx.fill();
-        circ(lx,ly,TS*.09,'#ffd8de');
-        ctx.globalAlpha=1;
-      }
-      const cxp=ix(home.x,home.y),cyp=iy(home.x,home.y,hh);
-      ctx.globalAlpha=inside?.15:.9;
-      const dg=ctx.createLinearGradient(cxp,cyp-TS*5.2,cxp,cyp-TS*2.4);
-      dg.addColorStop(0,'#3d1018');dg.addColorStop(.65,'#571824');dg.addColorStop(1,'#7a1f2e');
-      ctx.fillStyle=dg;
-      ctx.beginPath();
-      ctx.ellipse(cxp,cyp-TS*2.7,TS*6.1,TS*2.4,0,Math.PI,6.283);
-      ctx.closePath();ctx.fill();
-      ctx.strokeStyle='rgba(200,50,70,.85)';ctx.lineWidth=2.5;
-      ctx.beginPath();ctx.ellipse(cxp,cyp-TS*2.7,TS*6.1,TS*2.4,0,Math.PI,6.283);ctx.stroke();
-      circ(cxp,cyp-TS*5.15,TS*.28,'#ff5a6e');
-      circ(cxp,cyp-TS*5.15,TS*.14,'#ffd8de');
-      ctx.globalAlpha=1;
-      /* oppressive dark vignette inside */
-      if(inside){
-        const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);
-        vg.addColorStop(0,'rgba(20,0,6,0)');vg.addColorStop(1,'rgba(20,0,6,.42)');
-        ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
-      }
-    }
-    ctx.restore();
-  }catch(e){window.__bloodErr=String(e&&e.stack||e);}
-},'13/renderBlood');
+/* 3.6.4 补丁并入阶段3:13/renderBlood 为停用 overlay(首行 return),整段删除等价。 */
 window.__wilds.blood={BLOOD_ITEMS};
 
 
@@ -15436,8 +15364,10 @@ Wilds.wrap('update',function(next,dt){
 },'13/updateFix');
 /* landing FX ring: always drawn, forced, strong */
 /* 2.5 补丁链全量迁移:13/renderFix -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:13/renderFix 层已删,改具名 renderPost13Fix,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost13Fix(t){
+  
   try{
     if(!running)return;
     const here=realmAt(Math.floor(S.px),Math.floor(S.py));
@@ -15501,7 +15431,7 @@ Wilds.wrap('render',function(next,t){
     ctx.shadowBlur=0;
     ctx.restore();
   }catch(e){window.__fixErr=String(e&&e.stack||e);}
-},'13/renderFix');
+}
 window.__wilds.realmFix={};
 
 /* ================= 位面刷怪门控(根因修复:trySpawn 无位面门控) =================
@@ -15817,8 +15747,10 @@ drawSlime=function(sx,sy,e,t){
 };
 /* ---- player wings: nether dark / chaos split holy+dark ---- */
 /* 2.5 补丁链全量迁移:14/renderRank -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:14/renderRank 层已删,改具名 renderPost14Rank,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost14Rank(t){
+  
   try{portalDecor(t);}catch(e){window.__portalDecorErr=String(e&&e.stack||e);}
   if(S.dead||(!netherRank()&&!chaosRank()))return;
   try{
@@ -15845,7 +15777,7 @@ Wilds.wrap('render',function(next,t){
       ctx.beginPath();ctx.ellipse(sx,sy-TS*1.13+bob,TS*.17,TS*.06,0,0,6.283);ctx.stroke();
     }
   }catch(e){}
-},'14/renderRank');
+}
 /* ================= 飞行 (混沌位格) =================
    电脑:地面长按空格起飞 · 空中空格落地 · Shift加速 Ctrl减速 · ▲▼升降
    手机:🪽按钮开关,飞行中 ▲▼ 升降。飞行可越墙/高差/虚空,位面边界钳制不飞出。 */
@@ -16207,10 +16139,12 @@ function palaceFx(t){
   ctx.restore();
 }
 /* 2.5 补丁链全量迁移:14/renderPalace -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:14/renderPalace 层已删,改具名 renderPost14Palace,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost14Palace(t){
+  
   try{palaceFx(t);}catch(e){window.__palaceFxErr=String(e&&e.stack||e);}
-},'14/renderPalace');
+}
 /* --- 加载动画:场景切换保持加载,首帧就绪后淡出,超时兜底 --- */
 let loadEl=null,loadShownAt=0,loadTimer=null,loadRaf=0;
 function ensureLoadEl(){
@@ -16607,8 +16541,10 @@ toggleFly=function(force){
 };
 /* 飞行姿态绘制:双翼扇动/前倾/侧倾/光环呼吸(置顶层) */
 /* 2.5 补丁链全量迁移:14/renderFlyAnim -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:14/renderFlyAnim 层已删,改具名 renderPost14Fly,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost14Fly(t){
+  
   try{
     if(typeof flying==='undefined'||!flying||S.dead||!chaosRank())return;
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -16638,7 +16574,7 @@ Wilds.wrap('render',function(next,t){
     ctx.beginPath();ctx.ellipse(0,-TS*.78,TS*.24,TS*.08,0,0,6.283);ctx.stroke();
     ctx.restore();
   }catch(e){window.__flyAnimErr=String(e&&e.stack||e);}
-},'14/renderFlyAnim');
+}
 window.__wilds.flyAnim={get pose(){return _flyPose;}};
 /* keys help */
 try{
@@ -16984,8 +16920,10 @@ damageMonster=function(e,dmg){
 };
 /* 阴影随 Z:越高越淡越小,落点可读 */
 /* 2.5 补丁链全量迁移:14/renderZ -> Wilds.wrap('render') */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:14/renderZ 层已删,改具名 renderPost14Z,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost14Z(t){
+  
   try{
     if(!running||S.dead||(S.pz||0)<.15)return;
     const sx=window.isoX?window.isoX(S.px,S.py):W/2;
@@ -16996,7 +16934,7 @@ Wilds.wrap('render',function(next,t){
     ctx.beginPath();ctx.ellipse(sx,sy+TS*.12,TS*.34*k,TS*.15*k,0,0,6.283);ctx.fill();
     ctx.restore();
   }catch(e){}
-},'14/renderZ');
+}
 window.__wilds.move={camH:()=>camH,smoothGroundH};
 window.__wilds.zSys={zSurf,zTop,playerFeetZ,playerZ,entZ,zArrowBlocked,collide:(x,y)=>playerCollide(x,y),update:(dt)=>update(dt),tryJump:()=>tryJump(),toggleFly:(f)=>toggleFly(f),setFlyH:v=>{flyH=v;},
   get flying(){return typeof flying!=='undefined'&&flying;},
@@ -19852,8 +19790,10 @@ window.__geoSmoothMap=function(c,w,h,cx,cy,sc,fog,isExp){
 };
 /* 大地图:地标标记 + 河流高亮(无等高线条纹) */
 /* 2.5 补丁链全量迁移:16/drawBigMapGeo -> Wilds.wrap('drawBigMap') */
-Wilds.wrap('drawBigMap',function(next){
-  next();
+/* 3.6.4 补丁并入阶段3:16/drawBigMapGeo 层已删,改具名 bigMapPost16Geo,
+   由 ui/09 drawBigMapPostInner 按原注册序直调(17 缓存层内侧,缓存语义不变)。 */
+function bigMapPost16Geo(){
+  
   try{
     if(!mapOpen||planeAt()!=='main')return;
     const cv2=$('bigMapCv'),wrap=$('bigMap');if(!cv2||!wrap)return;
@@ -19882,7 +19822,7 @@ Wilds.wrap('drawBigMap',function(next){
     }
     /* 2.6.1 地图信息精简:不再追加长串地理说明 */
   }catch(e){}
-},'16/drawBigMapGeo');
+}
 /* 世界特效:河流流向/瀑布水雾/泉眼/地标名牌(世界坐标) */
 function drawGeoFx(t){
   if(!running||S.dead>0)return;
@@ -20089,14 +20029,17 @@ function streamChunks(dt){
     _streamT=.3;
     const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
     const fx=S.fx||0,fy=S.fy||0,q=[];
-    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+    /* 3.6.5 预取半径随视口/缩放:缩小时旧版±3区块盖不住屏幕边缘,
+       边缘同步生成=未加载区块/卡顿。按屏幕格数算半径封顶±5。 */
+    const _rad=Math.max(3,Math.min(5,Math.ceil(Math.max(W,H)/Math.max(24,TS)/16)+2));
+    for(let dy=-_rad;dy<=_rad;dy++)for(let dx=-_rad;dx<=_rad;dx++){
       const cx=pcx+dx,cy=pcy+dy;
       if(chunks.has((cx+32768)*65536+(cy+32768)))continue;
       const ahead=dx*fx+dy*fy;
       q.push([Math.hypot(dx,dy)-ahead*1.6,cx,cy]);
     }
     q.sort((a,b)=>a[0]-b[0]);
-    _streamQ=q.slice(0,28);
+    _streamQ=q.slice(0,44);
   }
   const t0=performance.now();
   while(_streamQ.length&&performance.now()-t0<3.5){
@@ -20252,7 +20195,7 @@ function drawGpuFx(t){
   GPUFX._still=_moved>.02?0:GPUFX._still+_dt;
   GPUFX._cool=Math.max(0,GPUFX._cool-_dt);
   if(PERF.ema>24)GPUFX._slow+=_dt;else GPUFX._slow=Math.max(0,GPUFX._slow-_dt*2);
-  if(PERF.ema<13.5)GPUFX._fast+=_dt;else GPUFX._fast=0;
+  if(PERF.ema<19)GPUFX._fast+=_dt; /* 3.6.5 同上:60Hz 可升回 */else GPUFX._fast=0;
   if(GPUFX._cool<=0){
     const _severe=PERF.ema>34&&GPUFX._slow>4;
     if(GPUFX.scale>.72&&((_severe)||(GPUFX._slow>2.5&&GPUFX._still>.6))){
@@ -21334,8 +21277,10 @@ function celDrawMoon(t){
 }
 
 /* ---- render 后置:主世界方向光 / 天界太阳 / 冥界月亮 ---- */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:24/celestialRender 层已删,改具名 renderPost24Celestial,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost24Celestial(t){
+  
   try{
     const st=celestialState();
     if(!running)return;
@@ -21358,7 +21303,7 @@ Wilds.wrap('render',function(next,t){
     }
     ctx.restore();
   }catch(e){window.__celestialErr='render:'+String(e&&e.stack||e);}
-},'24/celestialRender');
+}
 
 /* ---- update:日灼 / 月毒 / 炽天使陨落引导 ---- */
 let _celInSun=false,_celInMoon=false,_celBurnAcc=0,_celPoisonAcc=0,
@@ -22522,8 +22467,10 @@ function ab25DrawPrompt(P,t){
   ctx.fillText(txt,cx,cy-TS*1.25+bob);
   ctx.shadowBlur=0;
 }
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:25/abyssRender 层已删,改具名 renderPost25Abyss,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost25Abyss(t){
+  
   try{
     if(typeof running!=='undefined'&&!running)return;
     if(!Number.isFinite(S.px))return;
@@ -22536,7 +22483,7 @@ Wilds.wrap('render',function(next,t){
     ab25DrawPrompt(P,t);
     ctx.restore();
   }catch(e){window.__abyssErr='render:'+String(e&&e.stack||e);}
-},'25/abyssRender');
+}
 
 /* ---------- 验收暴露 ---------- */
 if(window.__wilds)window.__wilds.abyss={
@@ -23904,8 +23851,10 @@ function a27DrawOne(a,P,t){
   ctx.restore();
   return true;
 }
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:27/interactAnimRender 层已删,改具名 renderPost27Interact,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost27Interact(t){
+  
   try{
     if(!a27Anims.length)return;
     if(typeof running!=='undefined'&&!running)return;
@@ -23919,7 +23868,7 @@ Wilds.wrap('render',function(next,t){
       if(!a27DrawOne(a27Anims[i],P,t))a27Anims.splice(i,1);
     ctx.restore();
   }catch(e){try{ctx.restore();}catch(_){}}
-},'27/interactAnimRender');
+}
 
 /* ---------- 验收暴露 + 同步 __wilds 旧引用 ----------
    10/13 号曾把 openTrade/act/craftTool/realmTeleport 原函数
@@ -24206,16 +24155,16 @@ function cld28Draw(t){
   ctx.globalAlpha=1;
   ctx.restore();
 }
-try{
-  Wilds.wrap('render',function(next,t){
-    next(t);
+/* 3.6.4 补丁并入阶段3:28/clouds 层已删,改具名 renderPost28Clouds,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost28Clouds(t){
+    
     try{
       if(!running||S.dead>0)return;
       if(typeof mapOpen!=='undefined'&&mapOpen)return;
       cld28Draw(t);
     }catch(e){window.__cloud28Err=String(e&&e.stack||e);}
-  },'28/clouds');
-}catch(e){window.__cloud28Err=String(e&&e.stack||e);}
+  }
 
 /* ---- 验收钩子 ---- */
 window.__wilds=window.__wilds||{};
@@ -24520,9 +24469,10 @@ function glow29Detail(st,cx,baseY,HS,t){
   const tw=.6+.4*Math.sin(t*2.2+st.x*1.9+st.y*1.3);
   circ(cx,ty-HS*.12,TS*.07,'rgba(255,255,240,'+(.55+.35*tw)+')');
 }
-try{
-  Wilds.wrap('render',function(next,t){
-    next(t);
+/* 3.6.4 补丁并入阶段3:29/dungeonGlow 层已删,改具名 renderPost29Glow,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost29Glow(t){
+    
     try{
       if(!running||S.dead>0||typeof drawBlock!=='function')return;
       if(!S||!Number.isFinite(S.px))return;
@@ -24581,8 +24531,7 @@ try{
       ctx.globalAlpha=1;ctx.restore();
     }catch(e){window.__glow29Err=String(e&&e.stack||e);
       try{ctx.restore();}catch(_){}}
-  },'29/dungeonGlow');
-}catch(e){window.__glow29Err=String(e&&e.stack||e);}
+  }
 
 /* ---- 大地图地下城图光点 ---- */
 try{
@@ -24839,9 +24788,9 @@ function tree30Species(x,y,b){
   return'oak';
 }
 const _drawTree30=drawTree;
-drawTree=function(sx,sy,x,y,b){
+drawTree=function(sx,sy,x,y,b,spName){
   try{
-    const sp=TREE30_SPECIES[tree30Species(x,y,b)];
+    const sp=TREE30_SPECIES[spName||tree30Species(x,y,b)];
     const logDef=BLOCKS[sp.log],leafDef=BLOCKS[sp.leaf];
     const r=hash(x,y,seed+5),sh=shakes[x+','+y];
     const tNow=performance.now()/1000;
@@ -25128,12 +25077,12 @@ function pt31Draw(t){
   }
   ctx.restore();
 }
-try{
-  Wilds.wrap('render',function(next,t){
-    next(t);
+/* 3.6.4 补丁并入阶段3:31/pt-light 层已删,改具名 renderPost31Pt,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost31Pt(t){
+    
     try{pt31Draw(t);}catch(e){window.__pt31Err=String(e&&e.stack||e);}
-  },'31/pt-light');
-}catch(e){window.__pt31Err=String(e&&e.stack||e);}
+  }
 
 /* ---------- 新原木/树叶掉落与配方 ---------- */
 const LOG31={spruceLog:'云杉原木',birchLog:'白桦原木',jungleLog:'丛林原木',cherryLog:'樱花原木'};
@@ -25192,9 +25141,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.3 · 补丁并入','3.6.3 · PATCHES MERGED'];
+const VER34=['3.6.5 · 手机畅玩','3.6.5 · MOBILE SMOOTH'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -25533,8 +25482,12 @@ lootTreasure=function(st){
   if(!st.loot34)return _lootTreasure34(st);
   if(st.opened)return;
   const loot=loot34(st.loot34,st.special34,st);
+  /* 3.6.5 保留 s34key 并即时登记 looted35:旧版替换对象丢 s34key,
+     结构迁移重建后宝箱复活可重复领取。 */
   S.st[st.x+','+st.y]={t:'treasure',x:st.x,y:st.y,opened:true,loot34:st.loot34,
-    s34:st.s34,openAt:Date.now()};
+    s34:st.s34,s34key:st.s34key,special34:st.special34,openAt:Date.now()};
+  try{const _d=ensure34();_d.looted35=_d.looted35||{};
+    if(st.s34key)_d.looted35[st.s34key]=1;}catch(e){}
   stIndexDirty=true;SFX.chest();vibrate(40);playAnim('open',.7);
   spawnP(st.x+.5,st.y+.5,'star',22);
   const def=STRUCT34_DEFS[st.s34];
@@ -26028,6 +25981,10 @@ renderTrade=function(){
 const _objAt34=objAt;
 objAt=function(x,y){
   const o=_objAt34(x,y);if(o)return o;
+  /* 3.6.5 采集冷却:海草/海带/珊瑚采后 dep 未到期不得由海洋层
+     重新生成(旧版无限采集根源),与陆地物件同规则消失再生。 */
+  const _dep=S.dep&&S.dep[x+','+y];
+  if(_dep!==undefined&&S.time<_dep)return 0;
   if(realmAt(x,y)||dgLoc(x,y))return 0;
   const b=getB(x,y);
   if(b>=2)return 0;
@@ -26365,10 +26322,12 @@ function struct34Tick(dt){
     }
   }catch(e){window.__s34Err=String(e&&e.stack||e);}
 }
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:32/render34 层已删,改具名 renderPost32Critters,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost32Critters(t){
+  
   try{if(!running)return;drawCritters34(t);drawFish34(t);}catch(e){}
-},'32/render34');
+}
 Wilds.wrap('drawBigMap',function(next){
   next();
   try{
@@ -26451,9 +26410,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
+const VER35=['3.6.5 · 手 机 畅 玩','3.6.5 · MOBILE SMOOTH'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27229,10 +27188,7 @@ function migrate35(){
   d.migrated35=1;
   if(removed)stIndexDirty=true;
 }
-Wilds.wrap('update',function(next,dt){
-  try{migrate35();}catch(e){}
-  next(dt);
-},'34/migrate35');
+/* 3.6.4 补丁并入阶段3:34/migrate35 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
 /* ---------- 地下五层特征重做 ---------- */
 function dgFeature35(){
   const floor=dgFloorNow();if(!floor)return;
@@ -27302,8 +27258,10 @@ function dgFeature35(){
 }
 dgFeature34=dgFeature35;
 /* 调试可视化:仅测试模式开关,默认关;正常模式原点/占位完全不可见 */
-Wilds.wrap('render',function(next,t){
-  next(t);
+/* 3.6.4 补丁并入阶段3:34/debug35 层已删,改具名 renderPost34Debug,
+   由 entities/08 renderPostDraws 按原注册序直调(纯后置绘制)。 */
+function renderPost34Debug(t){
+  
   try{
     if(!debugStruct35||typeof TEST_MODE==='undefined'||!TEST_MODE||!running)return;
     const HS=TS*.42,IW=TS*.82,IH=TS*.41;
@@ -27327,7 +27285,7 @@ Wilds.wrap('render',function(next,t){
     }
     ctx.restore();
   }catch(e){}
-},'34/debug35');
+}
 /* 探针(代码层调取原点/占位) */
 try{window.__wilds.structures35={scan:scan35,validate:validate35,
   near:structuresNear35,realm:realmStruct35,build:build35,
@@ -27372,9 +27330,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
+const VER36=['3.6.5 · 手 机 畅 玩','3.6.5 · MOBILE SMOOTH'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -27539,7 +27497,7 @@ let fade36=1;
 function fade36Tick(dt){
   try{
     const inside=typeof playerUnderRoof==='function'&&playerUnderRoof();
-    const target=inside?.08:1;
+    const target=inside?.05:1; /* 3.6.5 虚化至5%更清晰 */
     fade36+=(target-fade36)*Math.min(1,dt*7); /* 平滑过渡 */
     if(Math.abs(fade36-target)<.01)fade36=target;
   }catch(e){}
@@ -27841,6 +27799,28 @@ function cell36(x,y){
     placeholder:placeholderAt35(x,y)};
 }
 
+/* 3.6.5 结构内部清晰:进屋后玩家周围暖光补光,内饰/NPC/Boss
+   不再沉在暗褐色里;只在屋顶下生效,离开即消失。 */
+function interiorLight36(t){
+  try{
+    if(!running||S.dead>0)return;
+    if(!(typeof playerUnderRoof==='function'&&playerUnderRoof()))return;
+    const cx=W/2,cy=H/2-TS*.4,r=TS*4.6;
+    const g=ctx.createRadialGradient(cx,cy,TS*.4,cx,cy,r);
+    g.addColorStop(0,'rgba(255,232,190,.20)');
+    g.addColorStop(.55,'rgba(255,220,170,.10)');
+    g.addColorStop(1,'rgba(255,220,170,0)');
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.fillStyle=g;ctx.fillRect(cx-r,cy-r,r*2,r*2);ctx.restore();
+  }catch(e){}
+}
+/* 3.6.5 验收探针暴露面(只读引用,不改变玩法) */
+try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
+  tree30Species,drawObjSprite,spriteCache,lootTreasure:st=>lootTreasure(st),
+  recipes:()=>RECIPES.map(r=>r.id),clearInventory:()=>clearInventory(),
+  starterKit:c=>starterKit(c),fcClear:()=>fcClear(),
+  closeChest:()=>closeChestPanel()};}catch(e){}
+
 /* ================= 3.6.1 结构真实化(旧版线) =================
    用户看完结构图原话:「结构再次优化,看着不精细,方块错乱,门口
    有方块挡住玩家,房屋结构与现实不符合,与周边地形的过渡和贴合
@@ -27853,9 +27833,9 @@ function cell36(x,y){
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
+const VER37=['3.6.5 · 手 机 畅 玩','3.6.5 · MOBILE SMOOTH'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -28712,11 +28692,11 @@ spawnGuards34=function(s){
 
 /* 结构 Boss/守卫不带 mythRealm:避免两界 Boss 禁刷区过滤误清
    (gate 层事后会赋值,故每帧在最外层先清) */
-Wilds.wrap('update',function(next,dt){
+/* 3.6.4 补丁并入阶段3:36/structRealmExempt 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
+function structRealmExempt37(){
   try{for(const e of slimes)
     if(e.s34guard||e.structKey36)e.mythRealm=undefined;}catch(err){}
-  next(dt);
-},'36/structRealmExempt');
+}
 
 /* ---------- 进屋虚化:只认有顶室内,屋顶/挡视线墙至 8% ---------- */
 const ROOFED37=new Set(['witchHut','outpost','igloo','monument',
@@ -28958,10 +28938,7 @@ function migrate37(){
   d.migrated37=1;
   if(removed)stIndexDirty=true;
 }
-Wilds.wrap('update',function(next,dt){
-  try{migrate37();}catch(e){}
-  next(dt);
-},'36/migrate37');
+/* 3.6.4 补丁并入阶段3:36/migrate37 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
 
 /* 3.6.1 迁移:新屋顶/锚点/浮岛位置,清旧结构件按新模板重建
    (已开宝箱不重复给奖,玩家建筑不动) */
@@ -28990,10 +28967,7 @@ function migrate361(){
   d.migrated361=1;
   if(removed)stIndexDirty=true;
 }
-Wilds.wrap('update',function(next,dt){
-  try{migrate361();}catch(e){}
-  next(dt);
-},'36/migrate361');
+/* 3.6.4 补丁并入阶段3:36/migrate361 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
 
 /* 3.6.1 验收修复迁移:真坡面屋顶/府邸分段/家具入室,清旧结构件
    按新模板重建(已开宝箱不重复给奖,玩家建筑不动) */
@@ -29022,10 +28996,7 @@ function migrate362(){
   d.migrated362=1;
   if(removed)stIndexDirty=true;
 }
-Wilds.wrap('update',function(next,dt){
-  try{migrate362();}catch(e){}
-  next(dt);
-},'36/migrate362');
+/* 3.6.4 补丁并入阶段3:36/migrate362 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
 
 try{window.__wilds.structures37={passage:passage37,passageAll:passageAll37,
   support:supportScan37,supportAll:supportAll37,apron:apron37,
@@ -29281,10 +29252,10 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
+const BUILD_VER=['3.6.5 · 手 机 畅 玩','3.6.5 · MOBILE SMOOTH'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.5'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
