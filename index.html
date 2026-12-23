@@ -5780,7 +5780,13 @@ function trySpawn(){
     }
   }
 }
-function update(dt){
+/* 3.6.3 补丁并入阶段2:update 纯后置 tick 并入底层。
+   原基础 update 改名 updateCore;update 为底层入口,先跑核心,
+   再按原中间件注册序跑已并入的后置 tick(updatePostTicks)。
+   核心早退(死亡/重生)时后置 tick 照常跑,与旧链 next(dt)
+   返回后后置段照常执行的语义一致;核心抛错时不跑后置段并
+   原样上抛,与旧链异常穿透 next 的语义一致。 */
+function updateCore(dt){
   S.time+=dt;S.cd=Math.max(0,S.cd-dt);S.hurt=Math.max(0,S.hurt-dt);S.swing=Math.max(0,S.swing-dt/1.45); /* 3.4 动作组放慢到真实节奏(判定在挥砍起点,收招与冷却重叠) */
   for(const k in shakes){shakes[k]-=dt;if(shakes[k]<=0)delete shakes[k];}
   for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;if(floats[i].t<=0){floats[i]=floats[floats.length-1];floats.pop();}}
@@ -6264,6 +6270,25 @@ else hit=true;
 
   hudT-=dt;if(hudT<=0){hudT=PERF.level>=2?.4:PERF.level===1?.28:.12;updateHud();}
   saveT-=dt;if(saveT<=0){saveT=8;save();}
+}
+/* 已并入的后置 tick(原注册序,逐段等价核对后加入):
+   21 流体浸泡 / 24 天象日灼月毒 / 31 ECS 调度 /
+   32 结构生成守卫 / 35 结构 Boss 技能 / 35 进屋虚化。
+   与仍在链上的后置段(25 深渊/27 机关轮询)互不依赖同帧
+   顺序;各段自带 try 守卫与原错误记录通道不变。 */
+function updatePostTicks(dt){
+  try{fluidTick(dt);}catch(e){}
+  try{celestialTick(dt);}catch(e){window.__celestialErr='update:'+String(e&&e.stack||e);}
+  try{ecsTick31(dt);}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
+  try{struct34Tick(dt);}catch(e){window.__s34Err=String(e&&e.stack||e);}
+  try{boss36Tick(dt);}catch(e){window.__s36Err=String(e&&e.stack||e);}
+  try{fade36Tick(dt);}catch(e){}
+}
+function update(dt){
+  let err=null;
+  try{updateCore(dt);}catch(e){err=e;}
+  if(!err)updatePostTicks(dt);
+  if(err)throw err;
 }
 
 /* ---------- particles, hazards, tracks (capped for performance) ---------- */
@@ -20823,8 +20848,8 @@ function fluidTick(dt){
     }
   }
 }
-/* 2.5 补丁链全量迁移:21/updateFluid -> Wilds.wrap('update') */
-Wilds.wrap('update',function(next,dt){next(dt);try{fluidTick(dt);}catch(e){}},'21/updateFluid');
+/* 3.6.3 补丁并入阶段2:21/updateFluid 层已删,fluidTick 由
+   systems/07 updatePostTicks 按原注册序直调(纯后置,等价)。 */
 window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick,
   get prompted(){return _fluidPrompted;},get promptRealm(){return _fluidPromptRealm;}};
 
@@ -21342,8 +21367,9 @@ function celDist(realm,cx,cy){
   const R=REALM[realm];
   return Math.hypot(S.px-(R.x+64+cx+.5),S.py-(R.y+64+cy+.5));
 }
-Wilds.wrap('update',function(next,dt){
-  next(dt);
+/* 3.6.3 补丁并入阶段2:24/celestialUpdate 层已删,改具名
+   celestialTick 由 systems/07 updatePostTicks 直调(纯后置)。 */
+function celestialTick(dt){
   try{
     celestialState();
     /* 炽天使首次被击败:引导回神圣王座(上帝授予位格流程不变) */
@@ -21405,7 +21431,7 @@ Wilds.wrap('update',function(next,dt){
       }else{_celInMoon=false;_celPoisonAcc=0;}
     }else{_celInMoon=false;_celPoisonAcc=0;}
   }catch(e){window.__celestialErr='update:'+String(e&&e.stack||e);}
-},'24/celestialUpdate');
+}
 
 /* ---- 大地图标记:天界太阳/神殿、冥界月亮 ---- */
 Wilds.wrap('drawBigMap',function(next){
@@ -24974,14 +25000,12 @@ ECS.system('actorsSync',dt=>{
   for(const e of npcs)reg(e);
   if(typeof wildPets!=='undefined')for(const e of wildPets)reg(e);
 });
-/* 把 ECS 调度挂进 update:粒子/掉落原更新点改为经 ECS(防重复) */
+/* 3.6.3 补丁并入阶段2:31/ecs 层已删,ECS.run 由 systems/07
+   updatePostTicks 按原注册序直调(粒子/掉落经 ECS,防重复)。 */
 let ecs31DropsMoved=false;
-try{
-  Wilds.wrap('update',function(next,dt){
-    next(dt);
-    try{ECS.run(dt);}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
-  },'31/ecs');
-}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
+function ecsTick31(dt){
+  try{ECS.run(dt);}catch(e){window.__ecs31Err=String(e&&e.stack||e);}
+}
 
 /* ---------- Teardown:悬空连通性倒塌 ---------- */
 const TD_SOLID=new Set(['block','wall','stoneWall','door','window','fence','table','furnace','bed','chest','lamp','torch','tnt','blast','shelf','ench']);
@@ -25168,9 +25192,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.2 · 补丁并入','3.6.2 · PATCHES MERGED'];
+const VER34=['3.6.3 · 补丁并入','3.6.3 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -26278,8 +26302,9 @@ interactNearest=function(){
 };
 /* ---------- 主循环钩子 ---------- */
 let struct34T=0;
-Wilds.wrap('update',function(next,dt){
-  next(dt);
+/* 3.6.3 补丁并入阶段2:32/structures34 update 层已删,改具名
+   struct34Tick 由 systems/07 updatePostTicks 直调(纯后置)。 */
+function struct34Tick(dt){
   try{
     if(!running||S.dead>0)return;
     struct34T-=dt;
@@ -26339,7 +26364,7 @@ Wilds.wrap('update',function(next,dt){
       }
     }
   }catch(e){window.__s34Err=String(e&&e.stack||e);}
-},'32/structures34');
+}
 Wilds.wrap('render',function(next,t){
   next(t);
   try{if(!running)return;drawCritters34(t);drawFish34(t);}catch(e){}
@@ -26426,9 +26451,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
+const VER35=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27347,9 +27372,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
+const VER36=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -27476,9 +27501,10 @@ killMonster=function(e){
   }
   return _kill36(e);
 };
-/* Boss 技能:主题弹幕/震波/召唤小怪(独立于主线 Boss) */
-Wilds.wrap('update',function(next,dt){
-  next(dt);
+/* Boss 技能:主题弹幕/震波/召唤小怪(独立于主线 Boss)
+   3.6.3 补丁并入阶段2:35/boss36 层已删,改具名 boss36Tick
+   由 systems/07 updatePostTicks 直调(纯后置)。 */
+function boss36Tick(dt){
   try{
     for(const e of slimes){
       const def=BOSS_DEFS[e.kind];
@@ -27504,19 +27530,20 @@ Wilds.wrap('update',function(next,dt){
       SFX.swing();
     }
   }catch(err){window.__s36Err=String(err&&err.stack||err);}
-},'35/boss36');
+}
 
 /* ---------- 进入虚化:屋顶/遮挡墙平滑至 8% ---------- */
 let fade36=1;
-Wilds.wrap('update',function(next,dt){
-  next(dt);
+/* 3.6.3 补丁并入阶段2:35/fade36 层已删,改具名 fade36Tick
+   由 systems/07 updatePostTicks 直调(纯后置)。 */
+function fade36Tick(dt){
   try{
     const inside=typeof playerUnderRoof==='function'&&playerUnderRoof();
     const target=inside?.08:1;
     fade36+=(target-fade36)*Math.min(1,dt*7); /* 平滑过渡 */
     if(Math.abs(fade36-target)<.01)fade36=target;
   }catch(e){}
-},'35/fade36');
+}
 const _drawBlock36=drawBlock;
 drawBlock=function(sx,sy,st,HS){
   if(st&&st.s34&&fade36<.99){
@@ -27826,9 +27853,9 @@ function cell36(x,y){
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
+const VER37=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -29254,10 +29281,10 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
+const BUILD_VER=['3.6.3 · 补 丁 并 入','3.6.3 · PATCHES MERGED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.3'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
