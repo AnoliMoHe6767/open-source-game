@@ -2408,6 +2408,10 @@ function flushSave(){
   try{
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
     const _saveObj={_v:SAVE_SCHEMA,_savedAt:Date.now(),seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:exploredEncode(S.explored||{}),invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null,s34:S.s34||null,trade34:S.trade34||null};
+    /* 3.6.2 补丁链并入底层:原 30/save 钩子(方块 bid 盖章+对照表)
+       改为直调 stampBlockIdsOnSave(定义在 30 方块注册表模块),
+       钩子注册已删;其余 save 钩子仍走 emit。 */
+    try{stampBlockIdsOnSave(_saveObj);}catch(e){}
     try{Wilds.emit('save',_saveObj);}catch(e){}
     try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}
     catch(e2){ /* 超限:裁剪探索/枯竭记录后重试,保核心存档 */
@@ -2542,6 +2546,12 @@ renderSkills();
   if(actionOpen)renderActionMenu();
   const md=$('menuDestroy');if(md){md.classList.toggle('active',destroyMode);md.setAttribute('aria-pressed',destroyMode?'true':'false');}
   const mpl=$('menuPlace');if(mpl)mpl.classList.toggle('active',!destroyMode);
+  /* 3.6.2 补丁链并入底层:原 11/updateHud(天气牌/快捷栏刷新)+
+     13/updateHudPlane(位面牌)两层 next 后置段搬入基础 updateHud,
+     补丁层已删。均为独立 DOM 写入,与其余 HUD 层后置段无顺序依赖;
+     try 守卫防早期调用时 11/13 模块变量未初始化(TDZ)。 */
+  try{ensureWeather();updateWxChip();qbRefresh(false);}catch(e){}
+  try{planeChip();}catch(e){}
 }
 
 /* ---------- actions ---------- */
@@ -11218,8 +11228,8 @@ toast(L('还没有上一件','No previous item yet'));}
 else lastTap=now;});
 })();
 /* refresh hooks */
-/* 2.5 补丁链全量迁移:11/updateHud -> Wilds.wrap('updateHud') */
-Wilds.wrap('updateHud',function(next){next();ensureWeather();updateWxChip();qbRefresh(false);},'11/updateHud');
+/* 3.6.2 补丁链并入底层:11/updateHud 层已删,逻辑并入
+   systems/02 基础 updateHud 末尾(ensureWeather/updateWxChip/qbRefresh)。 */
 const _refreshOwnLabels=refreshOwnLabels;
 refreshOwnLabels=function(){_refreshOwnLabels();
  $('titleVer').textContent=L(WX_VER[0],WX_VER[1]);};
@@ -13297,8 +13307,8 @@ function planeChip(){
     L('⛏️ 地下城 · 无天气','⛏️ Dungeon · No Weather');
 }
 setInterval(planeChip,250);
-/* 2.5 补丁链全量迁移:13/updateHudPlane -> Wilds.wrap('updateHud') */
-Wilds.wrap('updateHud',function(next){next();planeChip();},'13/updateHudPlane');
+/* 3.6.2 补丁链并入底层:13/updateHudPlane 层已删,planeChip()
+   并入 systems/02 基础 updateHud 末尾。 */
 /* big-map portal markers */
 /* 2.5 补丁链全量迁移:13/drawBigMap0 -> Wilds.wrap('drawBigMap') */
 Wilds.wrap('drawBigMap',function(next){
@@ -24737,14 +24747,16 @@ function blockKindOfId(id){
   const e=BLOCK_REGISTRY.byId[id];return e?e.kind:null;
 }
 /* 存档:盖 bid + 附对照表;读档/联机:按 bid 修复 kind,旧档补 bid */
-try{Wilds.on('save',obj=>{
+/* 3.6.2 补丁链并入底层:原 Wilds.on('save') 钩子改具名函数,
+   由 systems/02 flushSave 直调,钩子注册已删。 */
+function stampBlockIdsOnSave(obj){
   try{
     if(obj&&obj.st)for(const k in obj.st){const st=obj.st[k];
       if(st&&st.t==='block'&&st.kind)st.bid=blockIdOf(st.kind);}
     if(obj)obj.blockIds=Object.fromEntries(
       BLOCK_REGISTRY.list.map(e=>[e.sid,e.id]));
   }catch(e){}
-},30);}catch(e){}
+}
 let _block30RepairT=0;
 try{Wilds.on('update',dt=>{
   _block30RepairT-=dt||0;
@@ -25156,9 +25168,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.1 · 结构真实化','3.6.1 · STRUCTURES REFINED'];
+const VER34=['3.6.2 · 补丁并入','3.6.2 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -26414,9 +26426,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.1 · 结 构 真 实 化','3.6.1 · STRUCTURES REFINED'];
+const VER35=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27335,9 +27347,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.1 · 结 构 真 实 化','3.6.1 · STRUCTURES REFINED'];
+const VER36=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -27814,9 +27826,9 @@ function cell36(x,y){
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.1 · 结 构 真 实 化','3.6.1 · STRUCTURES REFINED'];
+const VER37=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -29242,10 +29254,10 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.1 · 结 构 真 实 化','3.6.1 · STRUCTURES REFINED'];
+const BUILD_VER=['3.6.2 · 补 丁 并 入','3.6.2 · PATCHES MERGED'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.1'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.2'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
