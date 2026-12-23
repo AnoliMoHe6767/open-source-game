@@ -4,9 +4,9 @@
 
 **▶ 在线游玩：https://anolimohe6767.github.io/open-source-game/**
 
-当前版本：**3.6.5 · 手机畅玩**（2026-12-23）
+当前版本：**3.6.6 · 补丁并入**（2026-12-23）
 
-3.6.5 手机畅玩版：砍树树种/挖矿矿斑全程固定不交替；深水区不生成浅水植物、物件与真实群系兼容（扫描违规=0）；海草海带珊瑚采后再生冷却、结构宝箱迁移不复活防重复领取；技能栏定宽不压缩、横屏 Boss 追踪恢复、60Hz 画质可升回、区块预取随视口扩大无未加载边缘；死亡重生补发职业起始武器、营火/木墙/石墙入制作面板、村庄方向提示不被选职业吞掉；进屋虚化加深+室内补光更清晰。3.6.4 补丁链并入底层阶段3：render/drawBigMap 绘制层与前置迁移段并入底层，中间件链 61→31 层，基准对照画面不变。3.6.3 补丁链并入底层阶段2：update 纯后置 tick 六段（流体/天象/ECS/结构生成守卫/结构 Boss 技能/进屋虚化）并入基础 update，中间件链 32→26 层，基准对照与两轮自检验证画面手感不变。3.6.2 阶段1：不改变框架内容与画风界面，锁行为基准后把第一批低风险补丁层并入基础模块（HUD 两层、存档钩子），对照验证画面手感不变。3.6.1 结构真实化：修复方块生成错乱（内陆沙滩、红树林/绿洲离水、自然方块孤块压结构、Boss领地群系直贴、河道穿村庄），结构模板整体盖章、材质主辅点缀、真实坡面屋顶（屋檐低屋脊高逐行抬升、山墙瓦行）、NPC/Boss 生成在结构内部、进屋屋顶墙虚化、门口净空、梁柱支撑、占位互斥不重叠，保留旧版细致真实画风与原界面地图按键。
+3.6.6 补丁链并入底层阶段4：函数重赋值包装低风险批次 34 处并入底层具名定义（246→212，嵌套 IIFE 作用域不合的 8 段回退保留）；审计深层项修复——结构选址逐格校验、结构保留区按查询坐标确定性计算（不再随玩家位置变化）、自然方块邻格支撑须同层；基准 15/15、两轮自检 18+13、世界审计违规 0，画面手感不变。3.6.5 手机畅玩版：砍树树种/挖矿矿斑全程固定不交替；深水区不生成浅水植物、物件与真实群系兼容（扫描违规=0）；海草海带珊瑚采后再生冷却、结构宝箱迁移不复活防重复领取；技能栏定宽不压缩、横屏 Boss 追踪恢复、60Hz 画质可升回、区块预取随视口扩大无未加载边缘；死亡重生补发职业起始武器、营火/木墙/石墙入制作面板、村庄方向提示不被选职业吞掉；进屋虚化加深+室内补光更清晰。3.6.4 补丁链并入底层阶段3：render/drawBigMap 绘制层与前置迁移段并入底层，中间件链 61→31 层，基准对照画面不变。3.6.3 补丁链并入底层阶段2：update 纯后置 tick 六段（流体/天象/ECS/结构生成守卫/结构 Boss 技能/进屋虚化）并入基础 update，中间件链 32→26 层，基准对照与两轮自检验证画面手感不变。3.6.2 阶段1：不改变框架内容与画风界面，锁行为基准后把第一批低风险补丁层并入基础模块（HUD 两层、存档钩子），对照验证画面手感不变。3.6.1 结构真实化：修复方块生成错乱（内陆沙滩、红树林/绿洲离水、自然方块孤块压结构、Boss领地群系直贴、河道穿村庄），结构模板整体盖章、材质主辅点缀、真实坡面屋顶（屋檐低屋脊高逐行抬升、山墙瓦行）、NPC/Boss 生成在结构内部、进屋屋顶墙虚化、门口净空、梁柱支撑、占位互斥不重叠，保留旧版细致真实画风与原界面地图按键。
 
 3.6 全结构重构：旧结构（村庄/遗迹/地标、地下城五层、天界神圣王座/炽天使神殿/石英阶梯、冥界血魂宫殿/十殿/忘川桥等主线建筑）与 17 种新结构统一编号打包（主世界 M 包/地下 D 包/天界 H 包/冥界 N 包，共 59 处），全部逐格真实方块构建，不用特效字符冒充；新建 10 种方块（彩虹块/往生石/石英砖/魂砖/骨砖/云砖/栏杆块/雕纹石砖/圣金块/血魂砖，注册 block id 只增不改）。底层统一分层方块模型：地面方块替换地形格本身（同 z 同图层不叠加），地面以上参照村庄等轴斜向逐层累积木叠加（墙/柱/屋顶逐层收分，屋顶同样真实方块），玩家进入结构内部屋顶与遮挡墙平滑虚化至几乎透明（8%），离开恢复，室内探索战斗不受遮挡。每个结构有可探索机关（拉杆暗格，含陷阱与宝藏）、独立小 Boss（专属外观/技能/掉落，死亡冷却刷新）与主题小怪。天界/冥界新结构生成在虚空浮岛上，中间用彩虹桥/往生桥连接（真实方块桥面+栏杆，可通行，坠落规则与两界虚空一致），桥与结构占位统一登记互斥。
 
@@ -100,7 +100,7 @@ An open-world survival game that runs entirely in your browser: isometric 3D, in
 
 **▶ Play online: https://anolimohe6767.github.io/open-source-game/**
 
-Current version: **3.6 · All Structures Rebuilt** (2026-12-22)
+Current version: **3.6.6 · Patch Merge** (2026-12-23)
 
 3.6 rebuilds every structure: legacy structures (villages, ruins, landmarks, five dungeon floors, Heaven/Nether mainline buildings such as the Sacred Throne, Seraph Temple, Quartz Stairs, Ten Halls and Wangchuan Bridge) and the 17 new structures are numbered into four packs (Main M / Dungeon D / Heaven H / Nether N, 59 entries), all built block by block with real blocks — no effects or glyphs. Ten new block types (Rainbow, Rebirth Stone, Quartz Brick, Soul Brick, Bone Brick, Cloud Brick, Railing, Carved Stone, Holy Gold, Bloodsoul Brick) are registered with append-only IDs. A unified layered block model: ground blocks replace the terrain tile itself (same z, same layer, never stacked on top), while everything above ground stacks layer by layer in the village isometric style (walls, pillars, stepped roofs — roofs are real blocks too); entering a structure smoothly fades roof and occluding walls to near-transparent (8%) and restores them on exit, so indoor exploration and combat are unobstructed. Every structure has an explorable mechanism (lever cache with traps and loot), its own mini-boss (unique look, skills and drops, respawns after a cooldown) and themed minions. New Heaven/Nether structures sit on void floating isles connected by Rainbow / Rebirth bridges (real block decks with railings, walkable, same void-fall rules), with bridges registered in the occupancy system.
 
