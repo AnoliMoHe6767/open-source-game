@@ -8721,10 +8721,10 @@ function renderCore(t){
       if((b===2||b===7)&&th2<.3&&PERF.level<2){
         if(useBatchD){const pth=dPath(dStroke,'rgba(170,135,80,.5)|1.5');pth.moveTo(cx-TS*.22,cy+TS*.03);pth.quadraticCurveTo(cx,cy-TS*.03,cx+TS*.22,cy+TS*.03);}
         else{ctx.strokeStyle='rgba(170,135,80,.5)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-TS*.22,cy+TS*.03);ctx.quadraticCurveTo(cx,cy-TS*.03,cx+TS*.22,cy+TS*.03);ctx.stroke();}}
-      if(b<2){
-        if(th<.28){
-          ctx.fillStyle='rgba(255,255,255,.13)';
-          ctx.fillRect(cx-TS*.2+Math.sin(t*1.5+x*1.7+y)*TS*.08,cy,TS*.4,2);
+      if(b<2||b===43||b===44){ /* 3.6.10:琼浆/冥血按水面画流动高光 */
+        if(th<.55){
+          ctx.fillStyle=b===44?'rgba(255,150,140,.4)':b===43?'rgba(255,252,235,.5)':'rgba(255,255,255,.13)';
+          ctx.fillRect(cx-TS*.24+Math.sin(t*1.8+x*1.7+y)*TS*.1,cy,TS*.48,2.2);
         }
       }else if((b===3||b===4||b===10)&&PERF.level<2&&th<(PERF.level===1?.24:.42)){
         const sway=Math.sin(t*2.2+x*1.4+y*2.1)*TS*.045;
@@ -8824,7 +8824,7 @@ function renderCore(t){
             circ(dx2,dy2,1.4,'rgba(244,114,182,.75)');}
         }
       }
-      if(b<2&&th2<.3&&PERF.level<2){ // water ripples
+      if((b<2||b===43||b===44)&&th2<.45){ // water ripples(含两界流体,不受画质降级关闭)
         const rr=TS*(.2+.16*((t*.35+th3)%1));
         if(useBatchD)dPath(dStroke,'rgba(220,250,255,.4)|1.6').ellipse(cx,cy,rr,rr*.42,0,0,6.283);
         else{ctx.strokeStyle='rgba(220,250,255,.4)';ctx.lineWidth=1.6;
@@ -12190,14 +12190,22 @@ let wildPets=[],petEnt=null,mountEnt=null,riding=false,petSpawnT=8,petAtkT=0,pet
 function ensurePetData(){
   if(!S.pet)S.pet=null;
   if(!S.mount)S.mount=null;
+  /* 3.6.10:两界不带主世界宠物/坐骑——实体暂存,回主世界自动恢复 */
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){
+    petEnt=null;mountEnt=null;riding=false;return;}
   if(S.pet&&!petEnt)petEnt={x:S.px+1,y:S.py+1,ph:0};
   if(S.mount&&!mountEnt)mountEnt={x:S.px-1.5,y:S.py+1,ph:0};
 }
 function petTick(dt){
+  /* 3.6.10 根因修复:野生宠物此前无位面判定,天界/冥界照刷狼/狐/马/灵鹿。
+     两界期间:清掉界内野生宠物、不刷新的、宠物坐骑暂存。 */
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){
+    wildPets=wildPets.filter(e=>!realmAt(Math.floor(e.x),Math.floor(e.y)));
+    ensurePetData();return;}
   ensurePetData();
   petSpawnT-=dt;
   if(petSpawnT<=0){petSpawnT=14;
-    if(wildPets.length<4&&!inDg()){
+    if(wildPets.length<4&&!inDg()&&!(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))){
       const kinds=['wolf','slime','owl','fox','horse','deerM'];
       const k=kinds[Math.floor(Math.random()*kinds.length)];
       const a=Math.random()*6.28,d=9+Math.random()*6;
@@ -12395,6 +12403,7 @@ function drawMountShape(gx,gy,kind,t){
   if(S.mount&&S.mount.armor)ell(gx+TS*.3,gy-TS*.3-bob,TS*.16,TS*.18,'rgba(180,190,200,.85)');
 }
 function drawPets(t,only,onlyEnt){
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
   for(const e of wildPets){if(only&&!(only==='wild'&&e===onlyEnt))continue;
     const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
     if(PET_DEFS[e.kind].mount)drawMountShape(gx,gy,e.kind,t+e.ph);
@@ -12417,6 +12426,7 @@ function drawPets(t,only,onlyEnt){
 try{RECIPES.push({id:'saddle',name:'马鞍',icon:'🐴',cost:{wood:6,berry:2},give:['saddle',1],desc:'驯服野马/灵鹿必备:喂食3次+马鞍'});
 RECIPES.push({id:'horseArmor',name:'马铠',icon:'🛡️',cost:{iron:6,wood:4},give:['horseArmor',1],desc:'给坐骑穿上(背包点开),坐骑更威风耐力回复更快'});}catch(e){}
 function drawMountUnder(t){
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
   if(riding&&S.mount){
     const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
     drawMountShape(gx,gy-TS*.18-S.pz*TS*.85,S.mount.kind,t); /* 人马同高同步 */
@@ -13291,10 +13301,18 @@ function mythTick(dt){
       const a=Math.random()*6.283,d=12+Math.random()*8;
       const gx=S.px+Math.cos(a)*d,gy=S.py+Math.sin(a)*d;
       if(realmAt(Math.floor(gx),Math.floor(gy))===here){
-        const kind=here==='heaven'?(Math.random()<.6?'skeleton':'ghost'):(Math.random()<.4?'zombie':Math.random()<.5?'ghost':'skeleton');
-        slimes.push({x:gx,y:gy,hx:gx,hy:gy,hp:here==='heaven'?90:75,maxHp:here==='heaven'?90:75,
+        /* 3.6.10:守卫直接以系列 kind 生成,不再主世界 kind+事后转换 */
+        const _roll=Math.random();
+        const kind=here==='heaven'?(_roll<.55?'angel':_roll<.85?'archangel':'powerAngel')
+          :(_roll<.45?'yinchai':_roll<.8?'guizu':'hellGhost');
+        const _hp={angel:95,archangel:150,powerAngel:220,yinchai:110,guizu:150,hellGhost:210}[kind];
+        slimes.push({x:gx,y:gy,hx:gx,hy:gy,hp:_hp,maxHp:_hp,
           cd:0,ph:Math.random()*6.28,kind,aggro:false,mythRealm:here,
-          mythName:here==='heaven'?L('天使守卫','Angel Guard'):kind==='ghost'?L('冥河亡魂','River Wraith'):L('冥界亡灵','Nether Wraith')});}}
+          angelTier:here==='heaven'?kind:undefined,
+          netherTier:here==='nether'?kind:undefined,
+          weak:here==='heaven'?'shadow':'holy',
+          mythName:{angel:'天使',archangel:'大天使',powerAngel:'权天使',
+            yinchai:'阴差',guizu:'鬼卒',hellGhost:'地狱恶鬼'}[kind]});}}
     const m=ensureMyth();m.nodes=m.nodes||{};
     const nx=Math.floor(S.px),ny=Math.floor(S.py);
     for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
@@ -15400,6 +15418,8 @@ function tick13UpdateBlood(dt){
     if(!bosses.length)return;
     slimes=slimes.filter(e=>{
       if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god'||e.kind==='netherEmperor')return true;
+      /* 3.6.10:系列小怪不因 Boss 邻近被清(此前密度被吃光),只清异种 */
+      if(['angel','archangel','powerAngel','yinchai','guizu','hellGhost'].includes(e.kind))return true;
       return !bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<13);
     });
   }catch(e){window.__bloodErr=String(e&&e.stack||e);}
@@ -15439,8 +15459,11 @@ function tick13UpdateFix(dt){
     const bosses=slimes.filter(e=>e.mythRealm&&BOSS_DEFS[e.kind]);
     slimes=slimes.filter(e=>{
       if(!e.mythRealm||BOSS_DEFS[e.kind]||e.kind==='god'||e.kind==='netherEmperor')return true;
-      if(Math.hypot(e.x-pcx,e.y-pcy)<18)return false;      /* portal no-spawn zone */
-      if(bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<16))return false; /* boss no-spawn zone */
+      /* 3.6.10:传送门/Boss 禁刷区只清异种;系列小怪保留,
+         否则落点附近刷出的天使/阴差每 .25s 被删,玩家体感没怪 */
+      if(['angel','archangel','powerAngel','yinchai','guizu','hellGhost'].includes(e.kind))return true;
+      if(Math.hypot(e.x-pcx,e.y-pcy)<18)return false;
+      if(bosses.some(b=>Math.hypot(b.x-e.x,b.y-e.y)<16))return false;
       return true;
     });
   }catch(e){window.__fixErr=String(e&&e.stack||e);}
@@ -18242,9 +18265,16 @@ function drawWorldFx(t){
           const a=hash(i,x,seed+8300)*6.283,rr=hash(i,y,seed+8400)*IW*.6;
           circ(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.45,2,cols[i%3]);
         }
-      }else if(b===21){ /* 光泉水面光泽 */
-        ctx.strokeStyle='rgba(255,255,255,'+(.35+.3*Math.sin(t*2.4+x+y))+')';ctx.lineWidth=1.8;
-        ctx.beginPath();ctx.ellipse(cx,cy,IW*.45,IH*.45,0,0,6.283);ctx.stroke();
+      }else if(b===43){ /* 琼浆水面光泽(3.6.10:旧判 b===21 永不触发) */
+        if(hh<.55){ctx.strokeStyle='rgba(255,252,230,'+(.4+.3*Math.sin(t*2.4+x+y))+')';ctx.lineWidth=1.8;
+        ctx.beginPath();ctx.ellipse(cx,cy,IW*.48,IH*.48,0,0,6.283);ctx.stroke();
+        ctx.strokeStyle='rgba(255,220,140,.4)';
+        ctx.beginPath();ctx.ellipse(cx,cy,IW*.26,IH*.26,0,0,6.283);ctx.stroke();}
+      }else if(b===44){ /* 冥血波光:夜幕下自发光感 */
+        if(hh<.55){ctx.strokeStyle='rgba(255,110,110,'+(.38+.3*Math.sin(t*2.1+x*1.3+y))+')';ctx.lineWidth=1.8;
+        ctx.beginPath();ctx.ellipse(cx,cy,IW*.48,IH*.48,0,0,6.283);ctx.stroke();
+        ctx.strokeStyle='rgba(255,170,150,.38)';
+        ctx.beginPath();ctx.ellipse(cx,cy,IW*.24,IH*.24,0,0,6.283);ctx.stroke();}
       }else if(b===24){ /* 灰烬裂纹 */
         if(hh<.55){ctx.strokeStyle='rgba(20,14,14,.6)';ctx.lineWidth=1.6;
           ctx.beginPath();ctx.moveTo(cx-IW*.5,cy);ctx.lineTo(cx-IW*.1,cy+IH*.3);
@@ -20787,7 +20817,8 @@ window.__wilds.path={findPath,pathSteer,smoothVel,pathLineClear,pathPassable,blo
    效果减半。玻璃瓶接取→炼药水。船不能在冥血航行(腐蚀)。
    名称不挂表层标签,接取时才显示。 */
 const FLUID_QIONG=BASE.length,FLUID_MING=BASE.length+1;
-for(const[cr,cg,cb,name]of[[252,226,160,'✨琼浆'],[122,18,30,'🩸冥血']]){
+/* 3.6.10:颜色与石英/血魂地面拉开——琼浆琥珀金、冥血鲜红,夜幕下可辨 */
+for(const[cr,cg,cb,name]of[[255,196,84,'✨琼浆'],[190,28,44,'🩸冥血']]){
   BASE.push([cr,cg,cb]);BIOME_NAMES.push(name);
   const top=[],cs=[],ce=[];
   for(let q=0;q<=64;q++){const f=q/40;
@@ -20805,14 +20836,18 @@ getB=function(x,y){
   const r=realmAt(x,y);
   if(!r)return b;
   const[cx,cy]=archLocal(r,x,y);
-  if(r==='nether')return b<2?FLUID_MING:b; /* 冥河/忘川/源头水体全是冥血 */
+  if(r==='nether'){
+    /* 落点西南冥血池:进界即看得见(此前最近冥血距落点 11.8 格) */
+    if((cx+12)*(cx+12)+(cy-11)*(cy-11)<=14)return FLUID_MING;
+    return b<2?FLUID_MING:b;} /* 冥河/忘川/源头水体全是冥血 */
   /* heaven:光泉/瀑布水道/琼浆池(平滑场成片,避开建筑台地) */
   const d2=(ax,ay)=>{const dx=cx-ax,dy=cy-ay;return dx*dx+dy*dy;};
-  if(d2(-15,-4)<=20)return FLUID_QIONG;
+  if(d2(-15,-4)<=36)return FLUID_QIONG; /* 光泉池扩至环栏内 */
+  if(d2(12,10)<=14)return FLUID_QIONG;  /* 落点东南琼浆池:进界可见 */
   if(cx>=19&&cx<=22&&cy>=-36&&cy<=-16)return FLUID_QIONG;
   if(Math.hypot(cx,cy)>18&&voidFactor(r,x,y)<.82
-     &&vnoise(cx/13,cy/13,seed+7401)*.7+vnoise(cx/5,cy/5,seed+7402)*.3>.80
-     &&b!==17&&b!==28)return FLUID_QIONG;
+     &&vnoise(cx/13,cy/13,seed+7401)*.7+vnoise(cx/5,cy/5,seed+7402)*.3>.76
+     &&b!==17&&b!==28&&b!==19&&b!==20)return FLUID_QIONG;
   return b;
 };
 /* ---- 物品:玻璃瓶/冥血瓶/琼浆瓶/剧毒药水/大回复药水 ---- */
@@ -23100,6 +23135,8 @@ const NATURAL26_DETAIL={
 };
 const _natural26SurfCache=new Map();let _natural26SurfSeed=null;
 function natural26SurfaceKind(x,y){
+  /* 3.6.10:模板地板不盖流体——琼浆/冥血格顶面保持水面可见 */
+  try{if(typeof fluidAt==='function'&&fluidAt(x,y))return null;}catch(e){}
   const st=S.st&&S.st[x+','+y];
   if(st){ /* 已物化 lv1 同样是地表材质;叠层 lv2+ 是真方块走实体层 */
     return (st.natural26&&st.t==='block'&&(st.lv||1)<=1)?st.kind:null;
@@ -25257,9 +25294,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.9 · 逐格模板','3.6.9 · TEMPLATES'];
+const VER34=['3.6.11 · 氧气显示','3.6.11 · OXYGEN HUD'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -25730,8 +25767,8 @@ function spawnMobs34(dt){
   const a=Math.random()*6.283,dist=11+Math.random()*7;
   const x=Math.floor(S.px+Math.cos(a)*dist),y=Math.floor(S.py+Math.sin(a)*dist);
   const b=getB(x,y);let kind=null;
-  if(here==='nether')kind=['blaze34','ghast34','piglin34','witherSkel34','magmaCube34'][Math.floor(Math.random()*5)];
-  else if(here==='heaven')kind=Math.random()<.5?'shulker34':'phantom34';
+  /* 3.6.10:两界停刷 MC 系主世界怪表,密度由 40 号系列刷怪表承担 */
+  if(here)return;
   else if(dg)kind=['silverfish34','breeze34','creeper34'][Math.floor(Math.random()*3)];
   else if(b<2)kind=Math.random()<.7?'drowned':'guardian';
   else if(dark>.4){
@@ -25876,7 +25913,10 @@ function critterTick34(dt){
   }
 }
 function drawCritters34(t){
+  const _realmHere=typeof realmAt==='function'?realmAt(Math.floor(S.px),Math.floor(S.py)):null;
   for(const e of critters34){
+    /* 3.6.10:两界只画本界灵鸟/炽足兽,主世界被动生物绝不绘制 */
+    if(_realmHere&&!(CRITTER34[e.kind]&&CRITTER34[e.kind].realm===_realmHere))continue;
     if(Math.abs(e.x-S.px)>30||Math.abs(e.y-S.py)>30)continue;
     const c=CRITTER34[e.kind];if(!c)continue; /* 未知生物种类不崩画面 */
     const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
@@ -25892,6 +25932,17 @@ function drawCritters34(t){
     if(c.fly){const flap=Math.sin(t*16+e.ph)*TS*.16;
       poly([[gx,gy-TS*.34-fly],[gx-TS*.5,gy-TS*.5-fly-flap],[gx-TS*.12,gy-TS*.14-fly]],c.col);
       poly([[gx,gy-TS*.34-fly],[gx+TS*.5,gy-TS*.5-fly-flap],[gx+TS*.12,gy-TS*.14-fly]],c.col);}
+    if(e.kind==='spiritBird34'){ /* 灵鸟:长尾羽+冠羽+金喙,不像鸡 */
+      poly([[gx-TS*.3,gy-TS*.62],[gx-TS*.78,gy-TS*.34],[gx-TS*.34,gy-TS*.34]],'#f4b8d8');
+      poly([[gx-TS*.3,gy-TS*.7],[gx-TS*.72,gy-TS*.52],[gx-TS*.32,gy-TS*.44]],'#ffd9ec');
+      poly([[gx+TS*.42,gy-TS*.86],[gx+TS*.62,gy-TS*.8],[gx+TS*.44,gy-TS*.72]],'#f2b83c');
+      seg(gx+TS*.26,gy-TS*.98,gx+TS*.18,gy-TS*1.22,2.2,'#f4b8d8');
+      circ(gx+TS*.17,gy-TS*1.24,TS*.045,'#ffe9a8');}
+    if(e.kind==='strider34'){ /* 炽足兽:长腿+鞍背,不像红团子 */
+      seg(gx-TS*.16,gy-TS*.1,gx-TS*.2,gy+TS*.34,TS*.07,'#8a2f36');
+      seg(gx+TS*.2,gy-TS*.1,gx+TS*.26,gy+TS*.34,TS*.07,'#8a2f36');
+      ell(gx,gy-TS*.34,TS*.3,TS*.13,'#7a4a26');
+      circ(gx+TS*.34,gy-TS*.52,TS*.05,'#ffd9a8');}
     if(e.follow){ctx.font=Math.round(TS*.3)+'px sans-serif';ctx.textAlign='center';
       ctx.fillText('💗',gx,gy-TS*.72-fly);}
   }
@@ -26180,6 +26231,7 @@ function oceanTick34(dt){
   }
 }
 function drawFish34(t){
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
   for(const f of fish34){
     if(Math.abs(f.x-S.px)>28||Math.abs(f.y-S.py)>28)continue;
     const gx=isoX(f.x,f.y),gy=isoY(f.x,f.y,getH(Math.floor(f.x),Math.floor(f.y)));
@@ -26524,9 +26576,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.9 · 逐 格 模 板','3.6.9 · TEMPLATES'];
+const VER35=['3.6.11 · 氧 气 显 示','3.6.11 · OXYGEN HUD'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27471,9 +27523,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.9 · 逐 格 模 板','3.6.9 · TEMPLATES'];
+const VER36=['3.6.11 · 氧 气 显 示','3.6.11 · OXYGEN HUD'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -27985,9 +28037,9 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.9 · 逐 格 模 板','3.6.9 · TEMPLATES'];
+const VER37=['3.6.11 · 氧 气 显 示','3.6.11 · OXYGEN HUD'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -32077,7 +32129,7 @@ window.__wilds.ids={items:ITEM_REG33,structures:STRUCT_REG33,
   spawnStructure:spawnStructById33,search:searchIds33,openPanel:openIdPanel33};
 
 /* =====================================================================
-   《无尽荒野》3.6.9 子任务D:天界/冥界刷怪纯净化
+   《无尽荒野》3.6.10 紧急修复:天界/冥界刷怪纯净化(3.6.9 接线失效根除)
    摩诃报 bug:「天界冥界的怪物呢,怎么还有主世界的生物,
                天使和冥界的系列小怪呢」
 
@@ -32159,7 +32211,7 @@ const RealmSpawns369=(()=>{
   const CRITTER_OK={heaven:new Set(['spiritBird34']),
     nether:new Set(['strider34'])};
   const CAP_SMALL=12;          /* 单一位面系列小怪硬上限(防堆积) */
-  const TARGET_NEAR=5;         /* 玩家 30 格内目标密度下限 */
+  const TARGET_NEAR=6;         /* 玩家 30 格内目标密度下限 */
   const stats={converted:0,removed:0,spawned:0,blocked:0,parked:0};
   const parked={pet:false,mount:false,critters:[],inRealm:false};
   let spawnT369=0,treasureCd369=new Map();
@@ -32280,21 +32332,12 @@ const RealmSpawns369=(()=>{
 
   /* ---- 宠物/坐骑/跟随被动生物暂存与恢复 ---- */
   function parkCompanions(){
-    try{
-      if(typeof petEnt!=='undefined'&&petEnt){petEnt=null;parked.pet=true;}
-      if(typeof mountEnt!=='undefined'&&mountEnt){
-        mountEnt=null;parked.mount=true;}
-      if(typeof riding!=='undefined'&&riding)riding=false;
-    }catch(e){}
+    /* 宠物/坐骑实体在 12 号嵌套 IIFE 内,由 12 号 ensurePetData/petTick
+       源头暂存与恢复;此处不再直引不可达变量(3.6.9 严格模式抛错被吞)。 */
+    parked.pet=true;parked.mount=true;
   }
   function restoreCompanions(){
     try{
-      if(parked.pet&&typeof S!=='undefined'&&S.pet
-        &&typeof petEnt!=='undefined'&&!petEnt)
-        petEnt={x:S.px+1,y:S.py+1,ph:0};
-      if(parked.mount&&typeof S!=='undefined'&&S.mount
-        &&typeof mountEnt!=='undefined'&&!mountEnt)
-        mountEnt={x:S.px-1.5,y:S.py+1,ph:0};
       parked.pet=false;parked.mount=false;
       if(parked.critters.length
         &&typeof critters34!=='undefined'&&Array.isArray(critters34)){
@@ -32368,12 +32411,21 @@ const RealmSpawns369=(()=>{
         out.deer=before-deer.length;
       }
     }catch(e){}
-    /* 野生宠物:全是主世界种类,两界坐标内一律移除 */
+    /* 野生宠物:在 12 号嵌套 IIFE 内,经 __wilds.wildPets getter 原地清理;
+       主防线已在 12 号 petTick 源头门控,这里兜底 */
     try{
-      if(typeof wildPets!=='undefined'&&Array.isArray(wildPets)&&wildPets.length){
-        const before=wildPets.length;
-        wildPets=wildPets.filter(p=>p&&!realmOf(p.x,p.y));
-        out.wildPets=before-wildPets.length;
+      const wp=(typeof window!=='undefined'&&window.__wilds)?window.__wilds.wildPets:null;
+      if(Array.isArray(wp)&&wp.length){
+        const before=wp.length;
+        for(let i=wp.length-1;i>=0;i--)if(wp[i]&&realmOf(wp[i].x,wp[i].y))wp.splice(i,1);
+        out.wildPets=before-wp.length;
+      }
+    }catch(e){}
+    /* 鱼群:主世界生物,两界坐标内移除 */
+    try{
+      if(typeof fish34!=='undefined'&&Array.isArray(fish34)&&fish34.length){
+        for(let i=fish34.length-1;i>=0;i--)
+          if(fish34[i]&&realmOf(fish34[i].x,fish34[i].y))fish34.splice(i,1);
       }
     }catch(e){}
     /* 被动生物:只留本位面系列(灵鸟/炽足兽);跟随型暂存待恢复,
@@ -32415,7 +32467,7 @@ const RealmSpawns369=(()=>{
   function spawnOne(realm,rng){
     if(typeof S==='undefined'||typeof slimes==='undefined')return null;
     for(let i=0;i<12;i++){
-      const a=Math.random()*6.283,d=11+Math.random()*6;
+      const a=Math.random()*6.283,d=9+Math.random()*6; /* 9~15格:看得见 */
       const x=Math.floor(S.px+Math.cos(a)*d),
             y=Math.floor(S.py+Math.sin(a)*d);
       if(realmOf(x,y)!==realm)continue;
@@ -32429,7 +32481,7 @@ const RealmSpawns369=(()=>{
           continue;
         if(typeof spawnTileOk==='function'
           &&!spawnTileOk(x,y,{allowVillage:true,allowRuin:true,
-            allowHouse:true,minPlayer:9,spacing:2}))continue;
+            allowHouse:true,minPlayer:8,spacing:2}))continue;
       }catch(e){continue;}
       const e=makeSeriesMob(realm,x+.5,y+.5,rng,false);
       slimes.push(e);stats.spawned++;
@@ -32492,63 +32544,45 @@ const RealmSpawns369=(()=>{
     return false;
   }
 
-  /* ================= 包装接线(全部防御式,缺函数不崩) ================= */
-  const wrap=(name,fn)=>{
-    try{
-      if(typeof globalThis[name]==='function'){
-        const orig=globalThis[name];
-        globalThis[name]=fn(orig);
-        return true;
-      }
-    }catch(e){}
-    return false;
+  /* ================= 接线(3.6.10 根因修复) =================
+     3.6.9 用 globalThis[name] 找函数:全游戏在 core/00-boot.js 的
+     IIFE 内,函数声明不是 window 属性,15 个包装全部静默落空,
+     sanitize/补刷/暂存一行没跑。现改:主 IIFE 内直接重赋值
+     (与 13/21/34 号既有写法一致)+ update 走 Wilds.wrap 注册表
+     (41 号先例)。petTick/drawPets/drawMountUnder 在 12 号嵌套
+     IIFE 内,已在源头加位面门控,不在此包装。 */
+  const wired=[];
+  const wrap=(name,get,set,fn)=>{
+    try{const orig=get();if(typeof orig!=='function')return false;
+      set(fn(orig));wired.push(name);return true;}catch(e){return false;}
   };
-  /* 注:单文件拼接作用域里函数声明即全局绑定,globalThis 包装与
-     既有代码的直接重赋值等价;探针 vm 环境同样成立。 */
-
-  /* 自然刷怪调度:两界停主世界表,只确保两界 Boss + 系列补刷 */
-  wrap('trySpawn',orig=>function(){
+  wrap('trySpawn',()=>trySpawn,v=>{trySpawn=v;},orig=>function(){
     const here=playerRealm();
-    if(here){
-      stats.blocked++;
-      try{if(typeof ensureRealmBosses==='function')ensureRealmBosses();}
-      catch(e){}
-      return;
-    }
+    if(here){stats.blocked++;
+      try{if(typeof ensureRealmBosses==='function')ensureRealmBosses();}catch(e){}
+      return;}
     return orig.apply(this,arguments);
   });
-  /* 32 号新怪表:两界整表停用(其两界表全是主世界 MC 系),
-     密度由本文件系列刷怪表 + mythTick 转换后守卫承担 */
-  wrap('spawnMobs34',orig=>function(dt){
+  wrap('spawnMobs34',()=>spawnMobs34,v=>{spawnMobs34=v;},orig=>function(dt){
     if(playerRealm()){stats.blocked++;return;}
     return orig.apply(this,arguments);
   });
-  /* 结构守卫:照常生成后立即净化(两界守卫转系列,主世界不动) */
-  wrap('spawnGuards34',orig=>function(s){
-    const r=orig.apply(this,arguments);
-    sanitize();
-    return r;
+  wrap('spawnGuards34',()=>spawnGuards34,v=>{spawnGuards34=v;},orig=>function(s){
+    const r=orig.apply(this,arguments);sanitize();return r;
   });
-  /* Boss 召唤:两界强制系列小怪(覆盖 13 号旧替换,补权天使/恶鬼档) */
-  wrap('bossSummon',orig=>function(e,kind,n,hp){
+  wrap('bossSummon',()=>bossSummon,v=>{bossSummon=v;},orig=>function(e,kind,n,hp){
     const r=e?realmOf(e.x,e.y):playerRealm();
-    if(r){
-      const k=pickSmall(r);
-      const made=orig.call(this,e,k,n,Math.max(hp||0,60));
-      sanitize();
-      return made;
-    }
+    if(r){const made=orig.call(this,e,pickSmall(r),n,Math.max(hp||0,60));
+      sanitize();return made;}
     return orig.apply(this,arguments);
   });
-  /* 宝箱守卫:两界改刷系列 */
-  wrap('checkTreasureGuards',orig=>function(){
-    const here=playerRealm();
-    if(here)return realmTreasureGuards(here);
-    return orig.apply(this,arguments);
-  });
-  /* Boss 生成:归属位面与落点位面不符拒绝(主世界 Boss 不进两界,
-     两界 Boss 不落主世界;落点在主世界的主线 Boss 不受影响) */
-  wrap('spawnBoss',orig=>function(kind){
+  wrap('checkTreasureGuards',()=>checkTreasureGuards,v=>{checkTreasureGuards=v;},
+    orig=>function(){
+      const here=playerRealm();
+      if(here)return realmTreasureGuards(here);
+      return orig.apply(this,arguments);
+    });
+  wrap('spawnBoss',()=>spawnBoss,v=>{spawnBoss=v;},orig=>function(kind){
     try{
       const home=(typeof bossHome==='function')?bossHome(kind):null;
       if(home){
@@ -32559,94 +32593,54 @@ const RealmSpawns369=(()=>{
           stats.blocked++;return null;}
       }
     }catch(e){}
-    const e=orig.apply(this,arguments);
-    sanitize();
-    return e;
+    const e=orig.apply(this,arguments);sanitize();return e;
   });
-  wrap('spawnBoss36',orig=>function(id,cx,cy,realm){
-    const r=realmOf(cx,cy);
-    const kind='boss36_'+id;
-    if(r&&!allowedInRealm(r,kind)){stats.blocked++;return null;}
-    if(!r&&structBossRealm(kind)){stats.blocked++;return null;}
-    const e=orig.apply(this,arguments);
-    sanitize();
-    return e;
-  });
-  /* NPC 生成:两界坐标拒绝 */
-  wrap('spawnNpc34',orig=>function(kind,x,y,opts){
-    if(realmOf(x,y)){stats.blocked++;return null;}
-    return orig.apply(this,arguments);
-  });
-  /* 宠物 tick:两界期间宠物/坐骑数据临时摘下,防 ensurePetData
-     在玩家身边重建实体、跟随瞬移进两界;野生宠物生成后净化。
-     回主世界由 sanitize 恢复实体。 */
-  wrap('petTick',orig=>function(dt){
-    const here=playerRealm();
-    if(!here)return orig.apply(this,arguments);
-    let pet=null,mount=null;
-    try{
-      pet=S.pet;mount=S.mount;S.pet=null;S.mount=null;
-      parkCompanions();
+  wrap('spawnBoss36',()=>spawnBoss36,v=>{spawnBoss36=v;},
+    orig=>function(id,cx,cy,realm){
+      const r=realmOf(cx,cy),kind='boss36_'+id;
+      if(r&&!allowedInRealm(r,kind)){stats.blocked++;return null;}
+      if(!r&&structBossRealm(kind)){stats.blocked++;return null;}
+      const e=orig.apply(this,arguments);sanitize();return e;
+    });
+  wrap('spawnNpc34',()=>spawnNpc34,v=>{spawnNpc34=v;},
+    orig=>function(kind,x,y,opts){
+      if(realmOf(x,y)){stats.blocked++;return null;}
       return orig.apply(this,arguments);
-    }finally{
-      try{S.pet=pet;S.mount=mount;}catch(e){}
-      sanitize();
-    }
-  });
-  /* 被动生物 tick:生成后净化(跟随型暂存) */
-  wrap('critterTick34',orig=>function(dt){
+    });
+  wrap('critterTick34',()=>critterTick34,v=>{critterTick34=v;},orig=>function(dt){
     const r=orig.apply(this,arguments);
     if(playerRealm())sanitize();
     return r;
   });
-  /* 传送:落地即清异界实体 + 暂存/恢复同伴 + 两界立即补系列小怪 */
-  wrap('realmTeleport',orig=>function(kind){
+  wrap('realmTeleport',()=>realmTeleport,v=>{realmTeleport=v;},orig=>function(kind){
     const r=orig.apply(this,arguments);
-    if(r){
-      sanitize();
-      const here=playerRealm();
-      if(here)burstOnEnter(here);
-    }
+    if(r){sanitize();const here=playerRealm();if(here)burstOnEnter(here);}
     return r;
   });
-  /* 每帧兜底:update 后净化+补刷。覆盖事件刷怪(试炼/唤魔者/石像鬼/
-     深渊/梦魇)、联机同步、旧存档带入、任意传送残留——
-     渲染在 update 之后,玩家永远看不到未净化的主世界生物。 */
-  wrap('update',orig=>function(dt){
-    try{return orig.apply(this,arguments);}
-    finally{
-      try{sanitize();spawnerTick(dt||0);}catch(e){}
-    }
-  });
-  /* 绘制前最后一道:任何在 update 与 render 之间塞进来的实体
-     (联机消息/定时器)也不以主世界形象出现在两界 */
-  wrap('drawSlime',orig=>function(sx,sy,e,t){
+  wrap('drawSlime',()=>drawSlime,v=>{drawSlime=v;},orig=>function(sx,sy,e,t){
     try{
-      if(e){
-        const r=realmOf(e.x,e.y);
+      if(e){const r=realmOf(e.x,e.y);
         if(r&&!allowedInRealm(r,e.kind)){
-          if(isBossKind(e.kind)||String(e.kind).startsWith('boss36_'))
-            return; /* 错位面 Boss 不绘制,等 sanitize 移除 */
-          convertEntity(e,r);
-        }
-      }
+          if(isBossKind(e.kind)||String(e.kind).startsWith('boss36_'))return;
+          convertEntity(e,r);}}
     }catch(err){}
     return orig.apply(this,arguments);
   });
-  wrap('drawPets',orig=>function(t,only,onlyEnt){
-    if(playerRealm()){try{sanitize();}catch(e){}}
-    return orig.apply(this,arguments);
-  });
-  wrap('drawMountUnder',orig=>function(t){
-    if(playerRealm())return; /* 两界不骑主世界坐骑 */
-    return orig.apply(this,arguments);
-  });
+  /* 每帧兜底:Wilds 中间件链(与 41 号同法),update 后净化+补刷 */
+  try{
+    Wilds.wrap('update',function(next,dt){
+      next(dt);
+      try{sanitize();spawnerTick(dt||0);}catch(e){}
+    },'40/realmSpawns3610');
+    wired.push('update(Wilds)');
+  }catch(e){}
+  stats.wired=wired;
 
   assertWhitelist();
   const api={HEAVEN_SMALL,NETHER_SMALL,HEAVEN_BOSS,NETHER_BOSS,
     allowedInRealm,isSmallSeries,pickSmall,convertEntity,makeSeriesMob,
     sanitize,spawnOne,spawnerTick,burstOnEnter,nearSmallCount,
-    assertWhitelist,stats,parked,
+    assertWhitelist,stats,parked,wired,
     list:()=>({
       heavenSmall:HEAVEN_SMALL.map(k=>k+' '+SMALL_NAME[k]),
       netherSmall:NETHER_SMALL.map(k=>k+' '+SMALL_NAME[k]),
@@ -32879,7 +32873,7 @@ try{if(typeof module!=='undefined'&&module.exports)
 
   const st={mode:'dry',cls:classifyWater369({biome:3}),
     subK:0,poseK:0,phase:0,touchUp:false,lastT:0,
-    warnCd:0,lowWarned:false,btnMode:'',hudSig:''};
+    warnCd:0,lowWarned:false,btnMode:'',hudSig:'',oxyReal:null};
 
   function fluidKind369(x,y){
     try{if(typeof fluidAt==='function')return fluidAt(x,y);}
@@ -33028,7 +33022,7 @@ try{if(typeof module!=='undefined'&&module.exports)
     d.oxygen=SWIM369_OXY_MAX;
     next(dt);
     try{
-      if(!(dt>0)||!isFinite(dt)){d.oxygen=oxy0;return;}
+      if(!(dt>0)||!isFinite(dt)){d.oxygen=oxy0;st.oxyReal=oxy0;return;}
       const sm=sample369();
       const prevMode=st.mode;
       st.mode=sm.mode;st.cls=sm.cls;
@@ -33042,7 +33036,8 @@ try{if(typeof module!=='undefined'&&module.exports)
       const headUnder=headUnder369(sm.mode,st.subK);
       d.diving=headUnder; /* 旧鱼群/蓝罩/HUD 判定继续成立 */
 
-      if(S.dead>0){d.oxygen=SWIM369_OXY_MAX;st.lowWarned=false;
+      if(S.dead>0){d.oxygen=SWIM369_OXY_MAX;st.oxyReal=SWIM369_OXY_MAX;
+        st.lowWarned=false;
         syncButtons369('dry');return;}
 
       /* 氧气结算 */
@@ -33051,7 +33046,7 @@ try{if(typeof module!=='undefined'&&module.exports)
         fluid:sm.cls.fluid,chaos:rk.chaos,angel:rk.angel,
         nether:rk.nether,sprint:sm.sprint};
       const res=stepOxygen369({oxygen:oxy0,hp:S.hp},ctx,dt);
-      d.oxygen=res.oxygen;S.hp=res.hp;
+      d.oxygen=res.oxygen;st.oxyReal=res.oxygen;S.hp=res.hp;
       st.warnCd=Math.max(0,st.warnCd-dt);
       if(res.drained&&st.warnCd<=0){
         st.warnCd=2.5;
@@ -33122,7 +33117,10 @@ try{if(typeof module!=='undefined'&&module.exports)
       if(typeof document==='undefined')return;
       const d=S.s34;if(!d)return;
       const inDeep=st.mode==='swim'||st.mode==='dive';
-      const show=inDeep||d.oxygen<SWIM369_OXY_MAX-0.5;
+      /* 3.6.11:HUD 在 update 哨兵期被调用(d.oxygen 暂置30防双扣),
+         必须读上帧结算的真实氧气,否则恒显 30s 满条误导玩家。 */
+      const oxy=st.oxyReal==null?d.oxygen:st.oxyReal;
+      const show=inDeep||oxy<SWIM369_OXY_MAX-0.5;
       let el=document.getElementById('oxygen34');
       if(!show){if(el)el.style.display='none';st.hudSig='';return;}
       if(!el){
@@ -33136,14 +33134,17 @@ try{if(typeof module!=='undefined'&&module.exports)
         if(app)app.appendChild(el);else return;
       }
       const pct=Math.round(clamp369(
-        d.oxygen/SWIM369_OXY_MAX,0,1)*100);
-      const low=d.oxygen<=10;
+        oxy/SWIM369_OXY_MAX,0,1)*100);
+      const low=oxy<=10;
       const sig=pct+'|'+(low?1:0)+'|'+st.mode;
-      if(sig===st.hudSig&&el.style.display!=='none')return;
+      /* 旧 hudPost32Oxygen 每帧先 textContent 覆盖(氧气条子节点消失),
+         sig 相同也不能跳过重写,否则只剩纯文本。 */
+      if(sig===st.hudSig&&el.style.display!=='none'
+        &&el.firstElementChild)return;
       st.hudSig=sig;
       el.style.display='block';
       el.style.color=low?'#ffb0a0':'#cfeeff';
-      el.innerHTML='🫧 '+Math.ceil(d.oxygen)+'s'
+      el.innerHTML='🫧 '+Math.ceil(oxy)+'s'
         +'<span style="display:inline-block;vertical-align:middle;'
         +'width:72px;height:7px;margin-left:8px;border-radius:99px;'
         +'background:rgba(255,255,255,.22);overflow:hidden">'
@@ -33270,10 +33271,10 @@ try{if(typeof module!=='undefined'&&module.exports)
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.9 · 逐 格 模 板','3.6.9 · TEMPLATES'];
+const BUILD_VER=['3.6.11 · 氧 气 显 示','3.6.11 · OXYGEN HUD'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.9'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.11'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
