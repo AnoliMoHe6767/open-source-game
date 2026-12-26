@@ -2475,10 +2475,14 @@ function resize(){
   DPR=Math.min(window.devicePixelRatio||1,_cap);
   W=app.clientWidth;H=app.clientHeight;
   if(W>0)DPR=Math.max(.5,Math.round(W*DPR)/W);
-  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  /* 3.6.14 尺寸未变不重分配画布:canvas.width 赋值即清空+重分配,
+     resize 事件连发(旋转/拖窗/画质切换)时逐帧清屏=不明闪烁+尖峰 */
+  const _cw=Math.round(W*DPR),_ch=Math.round(H*DPR);
+  if(cv.width!==_cw||cv.height!==_ch){cv.width=_cw;cv.height=_ch;}
   try{ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium';}catch(e){}
   /* 3.6.12 夜光罩半分辨率:柔光放大无损,填充量降至 1/4 */
-  lightCv.width=Math.max(2,Math.ceil(cv.width/2));lightCv.height=Math.max(2,Math.ceil(cv.height/2));
+  const _lw=Math.max(2,Math.ceil(cv.width/2)),_lh=Math.max(2,Math.ceil(cv.height/2));
+  if(lightCv.width!==_lw||lightCv.height!==_lh){lightCv.width=_lw;lightCv.height=_lh;}
   TS=Math.round(Math.max(26,Math.min(46,Math.round(Math.min(W,H)/15)))*((typeof zoomF!=='undefined'&&zoomF)||1));
   if(W>H*1.4)TS=Math.max(22,Math.round(TS*.9)); /* 横屏:格子略小,横向视野更宽 */
 }
@@ -2966,6 +2970,7 @@ function destroyAct(etx,ety){
 }
 function destroyActInner(etx,ety){
   if(invOpen||chestOpen||mapOpen)return;
+  try{fcClear();}catch(e){} /* 3.6.14 破坏前清帧缓存:结构盖章/放置后缓存里的空位会让破坏挖到地面而非方块件,掉落随之错位 */
   let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
   // Right button only handles placed blocks/structures (and ground blocks).
   // Trees, rocks, ores and fruit are left-button collecting only.
@@ -3028,8 +3033,8 @@ var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))
     delete S.st[k];
     if(wasRuin)S.st[k]={t:'gone',x:tx,y:ty};
     rebuildFires();
-    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把'],chest:['chest',1,'箱子'],door:['door',1,'木门'],window:['window',1,'窗户'],roofWood:['roofWood',1,'木屋顶'],roofStone:['roofStone',1,'石屋顶'],lamp:['lamp',1,'灯'],fence:['fence',1,'栅栏'],ladder:['ladder',1,'梯子'],rwall:['stone',2,'石头'],rroof:['wood',2,'木材'],rfloor:['plank',1,'木板']}[st.t];
-    if(refund){S.inv[refund[0]]+=refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
+    const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把'],chest:['chest',1,'箱子'],door:['door',1,'木门'],window:['window',1,'窗户'],roofWood:['roofWood',1,'木屋顶'],roofStone:['roofStone',1,'石屋顶'],lamp:['lamp',1,'灯'],fence:['fence',1,'栅栏'],ladder:['ladder',1,'梯子'],rwall:['stone',2,'石头'],rroof:['wood',2,'木材'],rfloor:['plank',1,'木板'],vwall:['wood',1,'木材'],vfloor:['plank',1,'木板'],fire:['wood',2,'木材'],sign:['wood',1,'木材'],well:['stone',2,'石头']} /* inf* 由 13 号包装返还,此处不重复 */[st.t];
+    if(refund){S.inv[refund[0]]=(S.inv[refund[0]]||0)+refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
     updateHud();save();return;
   }
@@ -3044,7 +3049,7 @@ var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))
     if(left>0){(o===1?SFX.chop:SFX.rock)();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
     delete hits[k];S.dep[k]=S.time+1e9;
     const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁'],7:['diamond',1,'钻石'],8:['reed',2,'芦苇'],9:['mushroom',2,'蘑菇'],10:['wood',2,'木材'],12:['iceBlock',1,'冰块']}[o];
-    if(drop){S.inv[drop[0]]+=drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
+    if(drop){S.inv[drop[0]]=(S.inv[drop[0]]||0)+drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'破坏了','#ffd9a0');
     (o===1?SFX.treeFall:SFX.rockBreak)();
     updateHud();save();return;
@@ -5821,7 +5826,7 @@ function trySpawnBase368(){
   bossCd=Math.max(0,bossCd-1.2);
   for(const k in bossCds)bossCds[k]=Math.max(0,bossCds[k]-2.4);
   ensureFixedBosses();ensureNightmare();
- const playerSafe=inSpawnZone(S.px,S.py),playerVillage=inVillage(S.px,S.py,13);
+ const playerSafe=inSpawnZone(S.px,S.py)||portalSafeAt(S.px,S.py),playerVillage=inVillage(S.px,S.py,13);
   const nightP=.55*(playerSafe?.16:playerVillage?.3:1);
   if(di.dark>.45&&slimes.length<5&&Math.random()<nightP){
     for(let n=0;n<6;n++){
@@ -5829,6 +5834,7 @@ function trySpawnBase368(){
       const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d);
       if(!spawnTileOk(x,y,{minPlayer:9})||nearestFire(x+.5,y+.5,6))continue;
       // spawn meadow & village surroundings: spawns are rare, not impossible
+      if(portalSafeAt(x+.5,y+.5))continue; /* 传送门禁区不刷怪 */
       if(inSpawnZone(x+.5,y+.5)&&Math.random()>.08)continue;
       const L=layout();
       if(L&&Math.hypot(x+.5-L.village.cx-.5,y+.5-L.village.cy-.5)<17&&Math.random()>.22)continue;
@@ -5849,6 +5855,7 @@ function trySpawnBase368(){
       const a=Math.random()*6.2832,d=9+Math.random()*7;
       const x=Math.floor(S.px+Math.cos(a)*d),y=Math.floor(S.py+Math.sin(a)*d);
       if(!spawnTileOk(x,y,{water:true,minPlayer:7,spacing:3}))continue;
+      if(portalSafeAt(x+.5,y+.5))continue;
       if(inSpawnZone(x+.5,y+.5)&&Math.random()>.1)continue;
       const kind=Math.random()<.55?'ghost':'vine';
       const hp=kind==='ghost'?10:14;
@@ -6102,7 +6109,7 @@ updateSpellFx(dt);
   const di=dayInfo();
   audioAmbient(dt,di);
 
-  const playerSafe=inSpawnZone(S.px,S.py);
+  const playerSafe=inSpawnZone(S.px,S.py)||portalSafeAt(S.px,S.py);
   for(let i=slimes.length-1;i>=0&&!(typeof MP!=='undefined'&&MP.guest);i--){
     const e=slimes[i],dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
     /* AI tiering: far, calm monsters tick at 1/4 rate with scaled dt;
@@ -6121,8 +6128,8 @@ updateSpellFx(dt);
     // bosses are passive: only a quest + the player's own attack engages them
     const aggroRange=isBoss(e)?0:(crouching?3.5:12),leashRange=isBoss(e)?27:19;
     if(e.returning&&Math.hypot(e.x-e.hx,e.y-e.hy)<1.2)e.returning=false;
-    if(!isBoss(e)&&e.aggro&&playerSafe&&!e.provoked){e.aggro=false;e.returning=true;}
-    if(!e.aggro&&!e.returning&&d<aggroRange&&!(playerSafe&&!e.provoked)&&!(typeof isNeutralMob==='function'&&isNeutralMob(e)&&!(e.provokedUntil&&S.time<e.provokedUntil))&&(d<2.2||!losBlocked(e.x,e.y,S.px,S.py)))e.aggro=true;
+    if(!isBoss(e)&&e.aggro&&(playerSafe||portalSafeAt(e.x,e.y))&&!e.provoked){e.aggro=false;e.returning=true;}
+    if(!e.aggro&&!e.returning&&d<aggroRange&&!((playerSafe||portalSafeAt(e.x,e.y))&&!e.provoked)&&!(typeof isNeutralMob==='function'&&isNeutralMob(e)&&!(e.provokedUntil&&S.time<e.provokedUntil))&&(d<2.2||!losBlocked(e.x,e.y,S.px,S.py)))e.aggro=true;
     if(e.aggro&&crouching&&d>(isBoss(e)?9:6)){
       if(isBoss(e))disengageBoss(e,'失去了你的踪迹');
       else{e.aggro=false;e.returning=true;}
@@ -9895,13 +9902,18 @@ function frame(now){
     const _re=PERF.renderEma===undefined?PERF.ema:PERF.renderEma;
     /* 3.6.13 卡在 GPU 合成/上传等待时 renderEma 不高、旧版永不
        降档;帧间隔 EMA>26ms(持续<38fps)同样触发降档自救 */
-    const _slowFrame=PERF.ema>26;
-    if((_re>15||_slowFrame)&&PERF.level<2){
-      PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>((_re>24||PERF.ema>40)?120:240)&&PERF._cool<=0){
-        PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=360;resize();}
+    /* 3.6.14 画质稳定:手动画质不自动改;自动档迟滞加宽——
+       降档须渲染>20ms 或帧间隔>34ms 持续约 6s(严重>30/50 约 3s),
+       升档须渲染<4ms 持续约 30s,切换后冷却约 30s。
+       旧阈值(15/26 降、6 升、冷却 6s)在临界负载下来回横跳,
+       每次 resize 改 DPR+细节开关=画质时好时坏+闪烁尖峰。 */
+    const _slowFrame=PERF.ema>34;
+    if(PERF.autoQuality!==false&&(_re>20||_slowFrame)&&PERF.level<2){
+      PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>((_re>30||PERF.ema>50)?180:360)&&PERF._cool<=0){
+        PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=1800;resize();}
     }else{PERF.slow=Math.max(0,PERF.slow-2);
-      if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&_re<6){
-        if(++PERF.fast>600&&PERF._cool<=0){PERF.fast=0;PERF.level--;PERF._cool=360;resize();}
+      if(PERF.autoQuality!==false&&PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&_re<4&&PERF.ema<20){
+        if(++PERF.fast>1800&&PERF._cool<=0){PERF.fast=0;PERF.level--;PERF._cool=1800;resize();}
       }else PERF.fast=0;}
   }
   // Death watchdog: whatever state the UI is in, a dead player always
@@ -13420,6 +13432,10 @@ function applyQuality(){
   const q=QUALITY[SET.quality];
   PERF.minLevel=q.lv===null?(isTouch?0:-1):q.lv;
   PERF.level=q.lv===null?(isTouch?1:0):q.lv;
+  /* 3.6.14 手动画质锁定:选了极致/精美就不再被自动降档改掉
+     (旧版 manual 只是上限,自动降档照常改 DPR/细节=画质时好时坏);
+     只有自动档才自适应,且迟滞加宽防横跳。 */
+  PERF.autoQuality=q.lv===null;
   PERF.slow=0;PERF.fast=0;resize();
   const b=$('sQuality');if(b)b.textContent=L('画质 ','Quality ')+L(q.zh,q.en);
 }
@@ -13443,6 +13459,23 @@ function realmAt(x,y){
 }
 function ensureMyth(){if(!S.myth||typeof S.myth!=='object')S.myth={};return S.myth;}
 function portalPos(kind){const m=ensureMyth();if(!m[kind+'Portal'])m[kind+'Portal']=kind==='heaven'?{x:Math.round(S.sx)+7,y:Math.round(S.sy)-7}:{x:Math.round(S.sx)-7,y:Math.round(S.sy)-7};return m[kind+'Portal'];}
+/* 3.6.14 传送门刷怪禁区(摩诃定版):主世界天界/冥界传送门与两界落点
+   半径 10 格内不刷怪;玩家在禁区内(或怪身处禁区)时普通怪不仇恨/
+   不攻击(玩家主动挑衅 provoked 除外,Boss 主线不受影响)。
+   禁区外刷怪密度不变:两界补刷点落在禁区内时改选区外落点。 */
+const PORTAL_SAFE_R=10;
+function portalSafeAt(x,y){
+  try{
+    const r=realmAt(Math.floor(x),Math.floor(y));
+    if(r){const R=REALM[r];
+      return Math.hypot(x-(R.x+64.5),y-(R.y+69.5))<=PORTAL_SAFE_R;}
+    for(const kind of['heaven','nether']){
+      const p=portalPos(kind);
+      if(Math.hypot(x-(p.x+.5),y-(p.y+.5))<=PORTAL_SAFE_R)return true;
+    }
+  }catch(e){}
+  return false;
+}
 function heavenUnlocked(){return fourBossDone()>=4||['bossFlame','boss','bossFrost','bossOmen'].every(k=>S.bossDown&&S.bossDown[k]);}
 function netherUnlocked(){return !!(S.bossDown&&S.bossDown.bossMine);}
 const _getB0=getB,_getH0=getH,_objAt0=objAt;
@@ -13528,7 +13561,7 @@ function mythTick(dt){
     if(realmSpawnT<=0&&slimes.reduce((n,e)=>n+(e.mythRealm===here?1:0),0)<6){realmSpawnT=4;
       const a=Math.random()*6.283,d=12+Math.random()*8;
       const gx=S.px+Math.cos(a)*d,gy=S.py+Math.sin(a)*d;
-      if(realmAt(Math.floor(gx),Math.floor(gy))===here){
+      if(realmAt(Math.floor(gx),Math.floor(gy))===here&&!portalSafeAt(gx,gy)){
         /* 3.6.10:守卫直接以系列 kind 生成,不再主世界 kind+事后转换 */
         const _roll=Math.random();
         const kind=here==='heaven'?(_roll<.55?'angel':_roll<.85?'archangel':'powerAngel')
@@ -13837,7 +13870,7 @@ try{
   document.querySelectorAll('#intro .keys').forEach(el=>{el.style.maxHeight='38vh';el.style.overflowY='auto';});
 }catch(e){}
 applyQuality();
-window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalPos,applyQuality,MYTH_NAMES,getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y)};
+window.__wilds.myth={realmAt,realmTeleport,heavenUnlocked,netherUnlocked,portalPos,portalSafeAt,PORTAL_SAFE_R,applyQuality,MYTH_NAMES,getB:(x,y)=>getB(x,y),getH:(x,y)=>getH(x,y)};
 
 /* ---- plane blocks: collectable & placeable ---- */
 Object.assign(BLOCKS,{
@@ -17152,7 +17185,7 @@ playerCollide=function(px,py){
     if(Math.min(ovx,ovy)<.07&&!(x===Math.floor(px)&&y===Math.floor(py)))continue;
     const b=getB(x,y);
     if(b===13)return true;
-    if(b===0&&(S.pz||0)<1.2)return true; /* 深水:飞行高度足够可飞越 */
+    if(b===0)continue; /* 3.6.14 深水可游泳,不阻挡 */
     if(zTop(x,y)>feet+topStep+(air&&!(typeof flying!=='undefined'&&flying)?.38:0))return true; /* 跳跃判定净空不变:低弧线仍越墙石/栅栏 */
     if(zSurf(x,y)>feet+surfStep&&!nearLadder(px,py))return true;
   }
@@ -21315,10 +21348,7 @@ playerCollide=function(px,py){
       if(Math.hypot(px-qx,py-qy)<bodyR)return true;
       continue;
     }
-    if(b===0&&(S.pz||0)<1.2){ /* 深水:中心进入才挡,岸边擦过不挂 */
-      if(Math.hypot(px-(x+.5),py-(y+.5))<.42)return true;
-      continue;
-    }
+    if(b===0)continue; /* 3.6.14 深水可游泳进入:旧版中心.42格阻挡使玩家入水即无法移动(摩诃真机) */
     /* 自然物圆形净空:只挡树干/矿体本身,同格边缘可绕行 */
     const o=objAt(x,y);
     if(o&&OBJ_CLEAR_R[o]!==undefined){
@@ -21349,7 +21379,7 @@ function playerEmbedded(){
   const cx=Math.floor(S.px),cy=Math.floor(S.py);
   const b=getB(cx,cy);
   if(b===13)return true;
-  if(b===0)return Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<.3;
+  if(b===0)return false; /* 3.6.14 深水游泳不算嵌入,不触发救援弹走 */
   const o=objAt(cx,cy);
   if(o&&OBJ_CLEAR_R[o]!==undefined)
     return Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<OBJ_CLEAR_R[o]*.72;
@@ -25389,11 +25419,18 @@ function ecsTick31(dt){
 
 /* ---------- Teardown:悬空连通性倒塌 ---------- */
 const TD_SOLID=new Set(['block','wall','stoneWall','door','window','fence','table','furnace','bed','chest','lamp','torch','tnt','blast','shelf','ench']);
+function tdIsTemplate31(st){
+  /* 3.6.14 模板结构件不参与悬空倒塌:旧版 lv>1/baseH 判悬空,
+     破坏任意一格(甚至被保护拦截时)整座连通结构倒塌删光并
+     随机掉几百块——摩诃报「结构中方块破坏掉落有问题」根因。 */
+  return !!(st.village||st.ruin||st.s34||st.heaven369||st.nether369
+    ||st.floor35||st.roofOnly35||st.roofKind||st.deckKind
+    ||st.struct36||st.structure||st.natural26||st.glow29);
+}
 function tdSupported(st){
-  /* 自然地形高(不含放置物顶面,getH 会把方块本身算进去) */
   const gh=typeof layoutTileMemo==='function'?layoutTileMemo(st.x,st.y)[1]:getH(st.x,st.y);
   const base=st.baseH===undefined?gh:st.baseH;
-  return base<=gh+0.01&&(st.lv||1)<=1;
+  return base<=gh+0.01; /* 叠层柱本身有支撑,lv>1 不算悬空 */
 }
 function tdCollapseAround(cx,cy,radius){
   radius=radius||14;
@@ -25401,7 +25438,7 @@ function tdCollapseAround(cx,cy,radius){
   for(let y=cy-radius;y<=cy+radius;y++)for(let x=cx-radius;x<=cx+radius;x++){
     const k=x+','+y;if(seen.has(k))continue;
     const st=S.st&&S.st[k];
-    if(!st||st.t==='gone'||!TD_SOLID.has(st.t)||st.village||st.ruin)continue;
+    if(!st||st.t==='gone'||!TD_SOLID.has(st.t)||tdIsTemplate31(st))continue;
     /* BFS 连通域(4 邻 + 同格叠层视为一体) */
     const comp=[],q=[[x,y]];seen.add(k);
     let supported=false;
@@ -25414,7 +25451,7 @@ function tdCollapseAround(cx,cy,radius){
         const nk=(qx+dx)+','+(qy+dy);
         if(seen.has(nk))continue;
         const nst=S.st[nk];
-        if(nst&&nst.t!=='gone'&&TD_SOLID.has(nst.t)&&!nst.village&&!nst.ruin){
+        if(nst&&nst.t!=='gone'&&TD_SOLID.has(nst.t)&&!tdIsTemplate31(nst)){
           seen.add(nk);q.push([qx+dx,qy+dy]);}
       }
     }
@@ -25572,9 +25609,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.13 · 屋顶流畅','3.6.13 · ROOF & FLOW'];
+const VER34=['3.6.14 · 游泳掉落','3.6.14 · SWIM & DROPS'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -26854,9 +26891,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
+const VER35=['3.6.14 · 游 泳 掉 落','3.6.14 · SWIM & DROPS'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27806,9 +27843,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
+const VER36=['3.6.14 · 游 泳 掉 落','3.6.14 · SWIM & DROPS'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -28320,9 +28357,9 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
+const VER37=['3.6.14 · 游 泳 掉 落','3.6.14 · SWIM & DROPS'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -32762,6 +32799,7 @@ const RealmSpawns369=(()=>{
       const x=Math.floor(S.px+Math.cos(a)*d),
             y=Math.floor(S.py+Math.sin(a)*d);
       if(realmOf(x,y)!==realm)continue;
+      if(typeof portalSafeAt==='function'&&portalSafeAt(x+.5,y+.5))continue; /* 传送门禁区不刷,改选区外 */
       try{
         if(typeof getB==='function'){
           const b=getB(x,y);
@@ -33786,10 +33824,10 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
+const BUILD_VER=['3.6.14 · 游 泳 掉 落','3.6.14 · SWIM & DROPS'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.14'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
