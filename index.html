@@ -115,7 +115,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #actionMenu{display:none!important;position:absolute;z-index:36;left:50%;bottom:74px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:56vh;overflow:auto;padding:10px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;pointer-events:auto}
 #actionMenu[hidden]{display:none}
 #actionMenu .rec.active{border-color:var(--accent);background:rgba(242,184,75,.3)}
-.slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:8px 8px 7px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-family:var(--font);cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:8px 8px 7px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-family:var(--font);cursor:pointer;}
 .slot kbd{position:absolute;left:5px;top:3px;font:600 10px var(--font);color:var(--muted)}
 .slot .n{font-size:13px;font-weight:600;margin-top:4px}
 .slot .c{font-size:11px;color:var(--muted);white-space:nowrap}
@@ -656,6 +656,7 @@ const app=$('app'),cv=$('view');
 /* 3.6.12:主画布不透明+低延迟合成,桌面 GPU 光栅化少一层 alpha 混合 */
 let ctx=cv.getContext('2d',{alpha:false,desynchronized:true}); /* let: sprite cache swaps ctx briefly */
 let _structBake=false; /* 结构精灵烘焙中:虚化不烘进缓存 */
+let _bakeLayer3613=null; /* 3.6.13 精灵拆层烘焙:'base'墙地板/'roof'屋顶层/null整件 */
 let flying=false,flyH=2.4,flyUpHeld=false,flyDnHeld=false,flyLandT=0,spaceDownAt=0,flyLanding=false;
 let _zFlyBase=null;
 const lightCv=document.createElement('canvas'),lctx=lightCv.getContext('2d');
@@ -8506,9 +8507,14 @@ function drawSprite(key,sx,sy,drawFn,big){
    烘焙时 _structBake 抑制屋内虚化,缓存恒为不透明原样。 */
 const structSpriteCache=new Map();
 let structSpriteStat={hit:0,miss:0};
-function drawStructSprite(st,sx,sy,HS){
+function drawStructSprite(st,sx,sy,HS,layer){
   const variant=((st.x*7+st.y*13)&3);
-  const key=[st.kind,st.lv||1,st.roofKind||'',st.roofZ||0,st.roofLv||0,
+  /* 3.6.13 key 预计算挂 st:每帧拼 29 字段 join 是多结构同屏分配热点;
+     TS/DPR 变化时失效重拼 */
+  if(st._sk3613&&st._skTS===TS&&st._skDPR===DPR&&st._skVar===variant){
+    var key=st._sk3613+'|'+(layer||'');
+  }else{
+  var key=[st.kind,st.lv||1,st.roofKind||'',st.roofZ||0,st.roofLv||0,
     st.roofRise||0,st.roofMode||'',st.roofGX||0,st.roofGY||0,
     st.roofRow||0,st.roofSide||0,st.roofSlope||0,st.roofRidge?1:0,
     st.roofEave?1:0,st.roofValley?1:0,st.gableKind||'',st.gableZ||0,
@@ -8516,7 +8522,10 @@ function drawStructSprite(st,sx,sy,HS){
     st.deckKind||'',st.deckZ||0,st.zOff35||0,st.roofOnly35?1:0,
     st.floor35?1:0,st.natural26?1:0,st.mark35||'',st.win369?1:0,
     st.chimney37?1:0,st.support37||'',variant,TS,DPR].join('|');
+  st._sk3613=key;st._skTS=TS;st._skDPR=DPR;st._skVar=variant;
+  key=key+'|'+(layer||'');}
   let sp=structSpriteCache.get(key);
+  if(sp){structSpriteCache.delete(key);structSpriteCache.set(key,sp);} /* LRU touch */
   if(!sp){
     structSpriteStat.miss++;
     if(structSpriteCache.size>900){
@@ -8529,9 +8538,9 @@ function drawStructSprite(st,sx,sy,HS){
     const mainCtx=ctx;ctx=c.getContext('2d');
     const bakX=st.x,bakY=st.y;
     st.x=variant*13+3;st.y=variant*7+5; /* 细节变体坐标,同键同图 */
-    _structBake=true;
+    _structBake=true;_bakeLayer3613=layer||null;
     try{ctx.setTransform(DPR,0,0,DPR,0,0);drawBlock(ox,oy,st,HS);}
-    finally{_structBake=false;st.x=bakX;st.y=bakY;ctx=mainCtx;}
+    finally{_structBake=false;_bakeLayer3613=null;st.x=bakX;st.y=bakY;ctx=mainCtx;}
     sp={c,w,h,ox,oy};structSpriteCache.set(key,sp);
   }else structSpriteStat.hit++;
   ctx.drawImage(sp.c,sx-sp.ox,sy-sp.oy,sp.w,sp.h);
@@ -9174,6 +9183,11 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       if(sx<-TS*2||sx>W+TS||sy<-TS*3.5||sy>H+TS)continue;
       if(e.k==='fire')drawFire(sx,sy,t);
       else if(e.k==='torch')drawTorch(sx,sy,t);
+      else if((e.k==='wall'||e.k==='stoneWall')&&_underRoof&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
+        /* 3.6.13 自建木/石墙前墙虚化:旧版精灵分支排在虚化分支前,
+           前墙分支对 wall/stoneWall 永远不可达,进屋墙挡玩家 */
+        ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);
+        if(e.k==='wall')drawWall(sx,sy);else drawStoneWall(sx,sy);ctx.restore();}
       else if(e.k==='wall'&&!shakes[st.x+','+st.y])drawSprite('wall_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawWall(ox,oy));
       else if(e.k==='stoneWall'&&!shakes[st.x+','+st.y])drawSprite('stoneWall_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawStoneWall(ox,oy));
       else if(e.k==='wall')drawWall(sx,sy);
@@ -9187,21 +9201,44 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
            高墙),旧版一进结构全部逐层直绘=帧率大幅下降主因。
            抖动方块仍直绘。 */
         if(!shakes[st.x+','+st.y]){
+          /* 3.6.13 屋顶虚化根治:精灵拆 base/roof 两层。旧版整张精灵
+             只在 roofOnly/遮挡 lv>=2 时虚化,压在后排墙/lv1 格上的
+             屋顶坡面整排实心漂浮(天界实证)。现 roof 层室内无条件
+             alpha=fade36;base 仅前排遮挡高墙连续虚化(斜走不逐格跳);
+             deck/裙边属 base 不陪虚化。室外两层同绘画面不变。 */
           const _fade=(typeof fade36!=='undefined')?fade36:1;
-          if(_fade<.99&&st.s34&&(st.roofOnly35
-             ||((st.x+st.y)>(S.px+S.py)-.5&&(st.lv||1)>=2&&!st.floor35))){
+          const _hasRoof=!!(st.roofKind||st.gableKind||st.bandKind||st.roofOnly35);
+          if(_fade<.99&&st.s34&&_hasRoof&&!st.roofOnly35){
+            const _front=(st.x+st.y)-(S.px+S.py);
+            const _wallA=(!st.floor35&&(st.lv||1)>=2)
+              ?Math.max(_fade,Math.min(1,1-(_front+.5)*.9*(1-_fade))):1;
+            if(_wallA<.99){ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_wallA);
+              drawStructSprite(st,sx,sy,HS,'base');ctx.restore();}
+            else drawStructSprite(st,sx,sy,HS,'base');
+            ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_fade);
+            drawStructSprite(st,sx,sy,HS,'roof');ctx.restore();
+          }else if(_fade<.99&&st.s34&&st.roofOnly35){
             ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_fade);
             drawStructSprite(st,sx,sy,HS);ctx.restore();
           }else drawStructSprite(st,sx,sy,HS);
         }else drawBlock(sx,sy,st,HS);}
-      else if(e.k==='block'&&!shakes[st.x+','+st.y])drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26);
+      else if(e.k==='block'&&!shakes[st.x+','+st.y]){
+        /* 3.6.13 普通方块墙(自建/无 roofKind 结构墙)前排遮挡连续虚化 */
+        const _fd=(typeof fade36!=='undefined')?fade36:1;
+        const _fr=(st.x+st.y)-(S.px+S.py);
+        if(_fd<.99&&(st.lv||1)>=2&&!st.floor35&&_fr>-.5&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<5){
+          ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,
+            Math.max(_fd,Math.min(1,1-(_fr+.5)*.9*(1-_fd))));
+          drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26);
+          ctx.restore();
+        }else drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26);}
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
       else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&_underRoof){
-        ctx.save();ctx.globalAlpha=.15;drawStation(sx,sy,st,t,HS);ctx.restore();
+        ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);drawStation(sx,sy,st,t,HS);ctx.restore();
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
       else if(_underRoof&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall'||(st.t==='block'&&st.s34))&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
-        ctx.save();ctx.globalAlpha=.12;drawStation(sx,sy,st,t,HS);ctx.restore(); // front wall fades indoors (3.6.5 .32->.12 更清晰): no clipping over the player
+        ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);drawStation(sx,sy,st,t,HS);ctx.restore(); // 3.6.13 统一 fade36 平滑,不再瞬时 .12
       }
  else drawStation(sx,sy,st,t,HS);
     }
@@ -9856,8 +9893,11 @@ function frame(now){
        不再误升、60Hz 屏渲染快也可升极致;降档阈值 15ms(120Hz
        预算 8.3ms 的近两倍,持续才降),升档须渲染 <6ms 持续。 */
     const _re=PERF.renderEma===undefined?PERF.ema:PERF.renderEma;
-    if(_re>15&&PERF.level<2){
-      PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>(_re>24?120:240)&&PERF._cool<=0){
+    /* 3.6.13 卡在 GPU 合成/上传等待时 renderEma 不高、旧版永不
+       降档;帧间隔 EMA>26ms(持续<38fps)同样触发降档自救 */
+    const _slowFrame=PERF.ema>26;
+    if((_re>15||_slowFrame)&&PERF.level<2){
+      PERF.slow+=Math.max(1,rawDt*60);if(PERF.slow>((_re>24||PERF.ema>40)?120:240)&&PERF._cool<=0){
         PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=360;resize();}
     }else{PERF.slow=Math.max(0,PERF.slow-2);
       if(PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&_re<6){
@@ -20381,7 +20421,7 @@ function streamChunks(dt){
     _streamQ=q.slice(0,44);
   }
   const t0=performance.now();
-  while(_streamQ.length&&performance.now()-t0<3.5){
+  while(_streamQ.length&&performance.now()-t0<1.8){ /* 3.6.13 预取预算减半,不抢帧 */
     const it=_streamQ.shift();
     try{chunk(it[1],it[2]);}catch(e){}
   }
@@ -20539,7 +20579,12 @@ window.__wilds.gpuInfo={get backend(){return GPUFX.backend;},
 })();
 function drawGpuFx(t){
   /* 不绘制时必须隐藏画布:不透明黑层盖屏=黑屏(极速档/上下文丢失/未开局) */
-  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=2||window.__gpuFxKill){
+  /* 3.6.13 卡顿根治:GPU 后处理每帧整张 2D 画布上传纹理+全屏
+     shader,是净负收益(桌面 1080p DPR1.35 约 900MB/s 上传+回读
+     同步)。改极致档(level -1)专属或 __gpuFxForce 强制;精美/流畅
+     档画面由 2D 光影层承担,不再全屏上传。显卡仍由 Canvas2D
+     GPU 光栅化+桌面硬件加速使用。 */
+  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=0&&!window.__gpuFxForce||window.__gpuFxKill){
     if(GPUFX.cv&&GPUFX.cv.style.display!=='none')GPUFX.cv.style.display='none';
     return;
   }
@@ -24860,7 +24905,14 @@ function renderPost29Glow(t){
       const uC=S.px+S.py,vC=S.px-S.py;
       const vR=(W/2+TS*6)/IW; /* 光晕半径约 5 格,收集范围外扩 */
       const sum0=Math.ceil(uC-(H/2+TS*8)/IH),sum1=Math.floor(uC+(H/2+TS*6)/IH);
-      const virt=[],glows=[];
+      /* 3.6.13 发光块扫描缓存:旧版每帧全视口逐格拼字符串键查
+         S.st+自然簇场;现按玩家格缓存,换格或 0.5s 才重扫 */
+      const _gk=Math.floor(S.px)+','+Math.floor(S.py)+','+Math.floor(t*2);
+      let virt,glows;
+      if(renderPost29Glow._cache&&renderPost29Glow._cache.k===_gk){
+        virt=renderPost29Glow._cache.virt;glows=renderPost29Glow._cache.glows;
+      }else{
+      virt=[];glows=[];
       for(let sum=sum0;sum<=sum1;sum++){
         const xa=Math.ceil((sum+vC-vR)/2),xb=Math.floor((sum+vC+vR)/2);
         for(let x=xa;x<=xb;x++){
@@ -24874,6 +24926,8 @@ function renderPost29Glow(t){
           const st=glow29NaturalAt(x,y); /* 簇场门控,簇外直接落空 */
           if(st){virt.push(st);glows.push(st);}
         }
+      }
+      renderPost29Glow._cache={k:_gk,virt,glows};
       }
       /* 虚拟块本体(已物化/放置的由基础 render 画);发光体不罩
          暗罩——它本身就是光源,夜里/地下保持明亮 */
@@ -25518,9 +25572,9 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.6.12 · 性能飞行','3.6.12 · PERF & FLIGHT'];
+const VER34=['3.6.13 · 屋顶流畅','3.6.13 · ROOF & FLOW'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=VER34[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER34[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 
 /* ---------- 新物品/方块注册 ---------- */
@@ -26800,9 +26854,9 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.6.12 · 性 能 飞 行','3.6.12 · PERF & FLIGHT'];
+const VER35=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=VER35[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER35[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
@@ -27752,9 +27806,9 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.6.12 · 性 能 飞 行','3.6.12 · PERF & FLIGHT'];
+const VER36=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=VER36[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER36[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},500);
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
@@ -28266,9 +28320,9 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.6.12 · 性 能 飞 行','3.6.12 · PERF & FLIGHT'];
+const VER37=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
 setInterval(()=>{try{const tv=$('titleVer');
-  if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=VER37[LANG==='en'?1:0]
+  if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=VER37[LANG==='en'?1:0]
     +(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},450);
 
 /* 新建方块(只增不改) */
@@ -29169,7 +29223,9 @@ drawBlock=function(sx,sy,st,HS){
     const deckKind=st.deckKind,deckZ=st.deckZ||0;
     delete base.roofKind;delete base.deckKind;delete base.bandKind;
     delete base.gableKind;delete base.skirtKind;
-    if(!st.roofOnly35)_drawBlock37(sx,sy,base,HS);
+    /* 3.6.13 拆层烘焙:roof 层不画 base;deck/skirt 属 base 层 */
+    const _layer3613=(typeof _bakeLayer3613!=='undefined')?_bakeLayer3613:null;
+    if(!st.roofOnly35&&_layer3613!=='roof')_drawBlock37(sx,sy,base,HS);
     const fade=!_structBake&&typeof playerUnderRoof==='function'&&playerUnderRoof();
     const fadeA=(typeof fade36!=='undefined'?fade36:.08);
     const slab=(kind,z,lv,rise,side,row,ridge,eave)=>{
@@ -29244,7 +29300,7 @@ drawBlock=function(sx,sy,st,HS){
       ctx.restore();
     };
     /* 山墙:墙体逐层收分填到坡面下(顶角压低半坡,不戳穿坡面成洞) */
-    if(st.gableKind&&BLOCKS[st.gableKind]){
+    if(st.gableKind&&BLOCKS[st.gableKind]&&_layer3613!=='base'){
       const def=BLOCKS[st.gableKind],cx=sx+TS*.5;
       const gz=(st.gableZ||0),gr=Math.max(0,(st.gableRise||0)-.38);
       ctx.save();
@@ -29256,13 +29312,13 @@ drawBlock=function(sx,sy,st,HS){
     }
     /* 檐口饰带/墙脚点缀在屋顶坡面之前画(旧序饰带顶角戳穿坡面,
        府邸/天界城屋顶出现棕/米色菱形洞) */
-    if(st.bandKind&&BLOCKS[st.bandKind]){
+    if(st.bandKind&&BLOCKS[st.bandKind]&&_layer3613!=='base'){
       const def=BLOCKS[st.bandKind];
       ctx.save();if(fade)ctx.globalAlpha=Math.min(ctx.globalAlpha,fadeA);
       isoCube(sx+TS*.5,sy+TS*.72-(st.bandZ||0)*HS,HS*.22,def.top,
         shade(def.front,.85),shade(def.front,.97),null);
       ctx.restore();}
-    if(st.skirtKind&&BLOCKS[st.skirtKind]){
+    if(st.skirtKind&&BLOCKS[st.skirtKind]&&_layer3613!=='roof'){
       const def=BLOCKS[st.skirtKind];
       ctx.save();if(fade)ctx.globalAlpha=Math.min(ctx.globalAlpha,fadeA);
       isoCube(sx+TS*.5,sy+TS*.72,HS*.3,def.top,
@@ -29270,8 +29326,8 @@ drawBlock=function(sx,sy,st,HS){
       ctx.restore();}
     if(st.roofOnly35)slab(st.kind,st.zOff35||0,st.lv||1,st.roofRise,
       st.roofSide,st.roofRow,st.roofRidge,st.roofEave);
-    slab(deckKind,deckZ,1,undefined,0,0,false,false);
-    if(roofKind)slab(roofKind,roofZ,st.roofLv||1,st.roofRise,
+    if(_layer3613!=='roof')slab(deckKind,deckZ,1,undefined,0,0,false,false);
+    if(roofKind&&_layer3613!=='base')slab(roofKind,roofZ,st.roofLv||1,st.roofRise,
       st.roofSide,st.roofRow,st.roofRidge,st.roofEave);
     try{
       if(st.pier37)for(let i=1;i<=3;i++)
@@ -33645,6 +33701,83 @@ const Preload42=(()=>{
   return{stats,tick,uploadAtlas};
 })();
 
+/* ================= 3.6.13 屋顶虚化补齐 + 卡顿根治 =================
+   摩诃真机:屋顶虚化有问题、游戏依然卡顿。
+   屋顶:精灵拆层在 08/36;本模块补判定——天界 7/15 座无 interior、
+   冥界 canopy 型无 roofed 永不虚化;飞行/站屋顶上照样虚化。
+   卡顿:GPU 后处理全屏上传改极致档专属(17);寻路直线检测缓存、
+   流场目标量化复用;自动降档看帧间隔(09)。 */
+(function(){
+  /* ---- 判定补齐:屋顶件覆盖派生室内 ---- */
+  const _under3613=playerUnderRoof;
+  let _memo3613={k:0,v:false};
+  playerUnderRoof=function(){
+    try{
+      /* 飞在屋顶上方/站在屋顶上不虚化 */
+      if((S.pz||0)>=2.5)return false;
+      if(typeof S.flying!=='undefined'&&S.flying)return false;
+      const px=Math.floor(S.px),py=Math.floor(S.py);
+      const k=(px+32768)*65536+(py+32768);
+      if(_memo3613.k===k)return _memo3613.v;
+      let v=false;
+      try{v=!!_under3613();}catch(e){}
+      if(!v&&S.st){
+        /* 5x5 内屋顶件覆盖足够密=身处有顶结构室内(补天界无
+           interior 座/冥界 canopy/主世界非 ROOFED37 有顶结构);
+           庭院/门前屋顶件稀疏不触发。只查 S.st 直查不走包装链。 */
+        let roofN=0,centerRoof=false;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+          const st=S.st[(px+dx)+','+(py+dy)];
+          if(st&&(st.roofKind||st.roofOnly35||st.gableKind)){
+            roofN++;if(dx===0&&dy===0)centerRoof=true;
+          }
+        }
+        if(centerRoof||roofN>=9)v=true;
+      }
+      _memo3613={k,v};
+      return v;
+    }catch(e){return false;}
+  };
+
+  /* ---- 寻路:直线可达检测按实体缓存 0.22s ---- */
+  if(typeof pathLineClear==='function'){
+    const _plc=pathLineClear;
+    const _cache=new WeakMap();
+    /* pathSteer 内部直调全局 pathLineClear,重赋值即生效;
+       无实体上下文时以坐标量化键走 Map 小缓存 */
+    const _mapCache=new Map();
+    pathLineClear=function(x0,y0,x1,y1,who,opt){
+      const now=(typeof S!=='undefined'&&S.time)||0;
+      const key=((x0*2)|0)+','+((y0*2)|0)+'>'+((x1*2)|0)+','+((y1*2)|0)
+        +','+(who||'')+','+(opt&&opt.swim?1:0);
+      const hit=_mapCache.get(key);
+      if(hit&&now-hit.t<.22)return hit.v;
+      const v=_plc(x0,y0,x1,y1,who,opt);
+      if(_mapCache.size>600)_mapCache.clear();
+      _mapCache.set(key,{t:now,v});
+      return v;
+    };
+  }
+  /* ---- 流场:目标量化到 2 格复用,玩家跨一格不再全场重建 ---- */
+  if(typeof flowField==='function'&&typeof flowSteer==='function'){
+    const _ff=flowField;
+    flowField=function(tx,ty,who,opt){
+      const qx=Math.round(tx/2)*2,qy=Math.round(ty/2)*2;
+      return _ff(qx,qy,who,opt);
+    };
+  }
+
+  /* ---- 探针 ---- */
+  try{
+    window.__wilds.roof3613={
+      under:()=>playerUnderRoof(),
+      fade:()=>(typeof fade36!=='undefined')?fade36:null,
+      structCache:()=>(typeof structSpriteCache!=='undefined')
+        ?structSpriteCache.size:null,
+    };
+  }catch(e){}
+})();
+
 /* ================= 2.1 智能建造:自动吸附/续排/连续作业/撤销 =================
    吸附逻辑:幽灵预览先磁吸整格;目标格不可放时在周围一圈按权重选
    最合理落点(贴已有建筑对齐墙线/地板/同高层优先,距瞄准点近优先);
@@ -33653,10 +33786,10 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.6.12 · 性 能 飞 行','3.6.12 · PERF & FLIGHT'];
+const BUILD_VER=['3.6.13 · 屋 顶 流 畅','3.6.13 · ROOF & FLOW'];
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}
-setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
-setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.12'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
+setTimeout(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=BUILD_VER[LANG==='en'?1:0];}catch(e){}},400);
+setInterval(()=>{try{const tv=$('titleVer');if(tv&&!tv.textContent.includes('3.6.13'))tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}},600);
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
 /* 瞄准覆盖吸附:鼠标/手指指向新格时调用,清掉预测位与连续破坏队列,
    目标立即跟随瞄准格,吸附永不锁死(旧版 touchTarget 霸占预览 4 秒
