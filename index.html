@@ -61,9 +61,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px
 #app.land #skillBar{left:10px;bottom:calc(70px + var(--safe-bottom));gap:5px}
 #app.land #skillBar button{width:42px;height:42px;font-size:17px}
 #app.land #skillBar button.grp{width:32px}
-#app.land #craft{bottom:70px;max-height:72dvw;width:min(560px,calc(100% - 32px))}
+#app.land #craft{bottom:70px;max-height:72dvh;width:min(560px,calc(100% - 32px))}
 #app.land #bigMapBar{top:8px;left:8px;right:8px}
-#app.land #bigMapLegend{max-height:46dvw;overflow:auto}
+#app.land #bigMapLegend{max-height:46dvh;overflow:auto}
 #app.land #toast{top:14%}
 .hud{position:absolute;pointer-events:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -1202,10 +1202,12 @@ function dgGenBase368(floor){
       for(let x=rm.cx-(rm.w>>1);x<rm.cx-(rm.w>>1)+rm.w;x++)
         if(at(x,y)==='.')hmap[y*DG_SIZE+x]=1;
   });
-  /* 钟乳石柱:大房间内柱阵(绕行障碍,寻路避让) */
+  /* 钟乳石柱:大房间内柱阵(绕行障碍,寻路避让)。
+     F3 真修复:去掉中心柱 [0,0]——Boss 房中心正是出生点,
+     中心柱使 Boss 出生在石柱里;楼梯/特征房中心亦同理。 */
   for(const rm of chain){
     if(rm.w<9||rm.h<9||rm===entry)continue;
-    for(const[ox,oy]of[[-2,-2],[2,-2],[-2,2],[2,2],[0,0]]){
+    for(const[ox,oy]of[[-2,-2],[2,-2],[-2,2],[2,2]]){
       const x=rm.cx+ox,y=rm.cy+oy;
       if(at(x,y)==='.'&&Math.hypot(x-entry.cx,y-entry.cy)>6)set(x,y,'P');
     }
@@ -1223,9 +1225,13 @@ function dgGenBase368(floor){
   for(let i=0;i<400;i++){
     const hx=6+Math.floor(rnd()*112),hy=6+Math.floor(rnd()*112);
     let wallNear=false,allWall=true;
-    for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++){
+    for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++)
       if(at(x,y)!=='#')allWall=false;
-      if(Math.abs(x-hx)===3||Math.abs(y-hy)===3)if(at(x,y)==='.')wallNear=true;
+    /* F3 真修复:近墙判定须查 ±3 环(此前在 ±2 循环内判
+       |dx|===3 恒假,隐藏房永远生成不出,hidden 恒 null) */
+    for(let y=hy-3;y<=hy+3;y++)for(let x=hx-3;x<=hx+3;x++){
+      if(Math.max(Math.abs(x-hx),Math.abs(y-hy))!==3)continue;
+      if(at(x,y)==='.')wallNear=true;
     }
     if(allWall&&wallNear){
       for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++)set(x,y,'.');
@@ -1259,29 +1265,120 @@ function dgGenBase368(floor){
     }
     if(T[ty*DG_SIZE+tx]==='#')set(tx,ty,'.');
   };
-  let dgVal={leverOk:true,gateOk:true,goalOk:true,repaired:0};
+  let dgVal={leverOk:true,gateOk:true,goalOk:true,repaired:0,
+    gated:false,gateCells:gate?1:0,gateReselected:false};
+  let gateCells=gate?[gate]:[];
   if(gate&&lever){
-    let seen=dgBfs(false);
-    if(!seen[lever.y*DG_SIZE+lever.x]){dgRepair(lever.x,lever.y);dgVal.repaired++;seen=dgBfs(false);}
-    dgVal.leverOk=!!seen[lever.y*DG_SIZE+lever.x];
-    const gateNear=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen[(gate.y+dy)*DG_SIZE+gate.x+dx]);
-    if(!gateNear){dgRepair(gate.x+(gate.x>entry.cx?-1:1),gate.y);dgVal.repaired++;seen=dgBfs(false);}
-    dgVal.gateOk=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen[(gate.y+dy)*DG_SIZE+gate.x+dx]);
     const goal=down||(bossRoom?{x:bossRoom.cx,y:bossRoom.cy}:null);
-    if(goal){
-      const goalSeen=seen=>{ /* Boss 房中心可能是石柱,查房间范围任一格 */
-        const r=down?0:6;
-        for(let y=goal.y-r;y<=goal.y+r;y++)for(let x=goal.x-r;x<=goal.x+r;x++)
-          if(seen[y*DG_SIZE+x])return true;
-        return false;
-      };
-      let seen2=dgBfs(true);
-      if(!goalSeen(seen2)){dgRepair(goal.x,goal.y);dgVal.repaired++;seen2=dgBfs(true);}
-      dgVal.goalOk=goalSeen(seen2);
-      dgVal.gated=!goalSeen(dgBfs(false));
+    const goalSeen=seen=>{ /* Boss 房查中心范围任一格,楼梯查确切格 */
+      if(!goal)return false;
+      const r=down?0:6;
+      for(let y=goal.y-r;y<=goal.y+r;y++)for(let x=goal.x-r;x<=goal.x+r;x++)
+        if(seen[y*DG_SIZE+x])return true;
+      return false;
+    };
+    const dgCheck=(full)=>{
+      const closed=dgBfs(false);
+      const leverOk=!!closed[lever.y*DG_SIZE+lever.x];
+      const gateOk=gateCells.some(gc=>[[1,0],[-1,0],[0,1],[0,-1]]
+        .some(([dx,dy])=>closed[(gc.y+dy)*DG_SIZE+gc.x+dx]));
+      const gated=goal?!goalSeen(closed):false;
+      /* 候选试放时先只查关门 BFS,三项过关才查开门(省一半) */
+      const goalOk=!goal?true
+        :(full||(leverOk&&gateOk&&gated))?goalSeen(dgBfs(true)):false;
+      return{leverOk,gateOk,goalOk,gated};
+    };
+    let cur=dgCheck(true);
+    if(!cur.leverOk){dgRepair(lever.x,lever.y);dgVal.repaired++;cur=dgCheck(true);}
+    if(!cur.gateOk){dgRepair(gate.x+(gate.x>entry.cx?-1:1),gate.y);
+      dgVal.repaired++;cur=dgCheck(true);}
+    if(goal&&!cur.goalOk){dgRepair(goal.x,goal.y);dgVal.repaired++;cur=dgCheck(true);}
+    /* F3 真修复:gated 强制校验。旧版门只放在目标房附近第一个
+       瓶颈格,其他走廊可绕入目标房,gated 常为 false 只报告不修。
+       现:①单格重选——全图瓶颈候选逐个试放,BFS 验
+       拉杆可达/门可达/开门目标可达/关门目标不可达;
+       ②无单格割点时封目标房全部入口为机关门(同层 gates
+       布尔一并开关,见 03 dgGate/dgLever),再 BFS 复验,
+       不合规回滚原门位并如实报告 gated=false。 */
+    if(goal&&!cur.gated){
+      const origGate=gate;
+      set(gate.x,gate.y,'.');
+      const passable=c=>c!=='#'&&c!=='P';
+      const cands=[];
+      for(let y=2;y<DG_SIZE-2;y++)for(let x=2;x<DG_SIZE-2;x++){
+        if(at(x,y)!=='.')continue;
+        if(x===origGate.x&&y===origGate.y)continue;
+        let deg=0;
+        for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])
+          if(passable(at(x+dx,y+dy)))deg++;
+        if(deg>2)continue; /* 只试瓶颈/走廊格 */
+        cands.push({x,y,d:gateRoom?
+          Math.hypot(x-gateRoom.cx,y-gateRoom.cy):0});
+      }
+      cands.sort((a,b)=>a.d-b.d);
+      let found=null;
+      for(const c of cands.slice(0,600)){
+        set(c.x,c.y,'G');gate={x:c.x,y:c.y};gateCells=[gate];
+        cur=dgCheck();
+        if(cur.leverOk&&cur.gateOk&&cur.goalOk&&cur.gated){found=gate;break;}
+        set(c.x,c.y,'.');
+      }
+      if(found)dgVal.gateReselected=true;
+      else if(gateRoom){
+        /* 封目标房入口:矩形逐圈扩张(0..6)各试一遍,取合规
+           且门格最少的方案(房边贴走廊时原矩形门格可达 27,
+           外扩到走廊瓶颈处门格大减) */
+        const sealFor=(pad)=>{
+          const rx0=gateRoom.cx-(gateRoom.w>>1)-pad,
+                ry0=gateRoom.cy-(gateRoom.h>>1)-pad,
+                rx1=gateRoom.cx-(gateRoom.w>>1)+gateRoom.w-1+pad,
+                ry1=gateRoom.cy-(gateRoom.h>>1)+gateRoom.h-1+pad;
+          const seal=new Map();
+          for(let y=ry0;y<=ry1;y++)for(let x=rx0;x<=rx1;x++){
+            if(x!==rx0&&x!==rx1&&y!==ry0&&y!==ry1)continue;
+            if(!passable(at(x,y))||at(x,y)==='G')continue;
+            for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+              const qx=x+dx,qy=y+dy;
+              if(qx>=rx0&&qx<=rx1&&qy>=ry0&&qy<=ry1)continue;
+              if(!passable(at(qx,qy))||at(qx,qy)==='G')continue;
+              const cell=at(qx,qy)==='.'?{x:qx,y:qy}
+                :(at(x,y)==='.'?{x,y}:{x:qx,y:qy});
+              if(!['C','D','U','V'].includes(at(cell.x,cell.y)))
+                seal.set(cell.x+','+cell.y,cell);
+            }
+          }
+          return[...seal.values()];
+        };
+        let best=null;
+        for(let pad=0;pad<=6;pad++){
+          const cells=sealFor(pad);
+          if(!cells.length||(best&&cells.length>=best.length))continue;
+          const origChars=cells.map(c=>at(c.x,c.y));
+          for(const c of cells)set(c.x,c.y,'G');
+          gateCells=cells;gate=cells[0];
+          const trial=dgCheck();
+          cells.forEach((c,i)=>set(c.x,c.y,origChars[i]));
+          if(trial.leverOk&&trial.gateOk&&trial.goalOk&&trial.gated)
+            best=cells;
+        }
+        if(best){
+          for(const c of best)set(c.x,c.y,'G');
+          gateCells=best;gate=best[0];cur=dgCheck(true);
+          dgVal.gateReselected=true;
+        }else{ /* 回滚原门位,gated 如实为 false */
+          set(origGate.x,origGate.y,'G');
+          gate=origGate;gateCells=[gate];cur=dgCheck(true);
+        }
+      }else{
+        set(origGate.x,origGate.y,'G');
+        gate=origGate;gateCells=[gate];cur=dgCheck(true);
+      }
     }
+    dgVal.leverOk=cur.leverOk;dgVal.gateOk=cur.gateOk;
+    dgVal.goalOk=cur.goalOk;dgVal.gated=cur.gated;
+    dgVal.gateCells=gateCells.length;
   }
-  const g={floor,T,rooms:chain,entry,down,gate,lever,chests,ores,crystals,bossRoom,hmap,hidden,validate:dgVal,
+  const g={floor,T,rooms:chain,entry,down,gate,gates:gateCells,lever,chests,ores,crystals,bossRoom,hmap,hidden,validate:dgVal,
     theme:['','矿洞','暗河','熔岩','遗迹','熔岩竞技场'][floor]};
   if(dgCache.size>12)dgCache.clear();
   dgCache.set(key,g);
@@ -2370,9 +2467,65 @@ const SAVE_MIGRATORS={
     return d;},
   2:d=>{d._v=3;d.explored=exploredDecode(d.explored);return d;}
 };
+/* 3.7.2 真修复(存档备份):校验/未知版本/备份轮换。
+   旧版 flushSave 从不写 -backup(备份是假的),load 失败反而把
+   坏档抄进备份毒化它;未知 _v 被 migrateSave 强行降级覆盖。
+   现:写入成功后把上一份好档轮换为 backup;load 失败只读不写,
+   绝不毒化备份;_v 高于本版拒绝降级并保留原档(flush 亦拒写,
+   直到玩家明确删档重开);explored 形状校验防坏位图卡死解码。 */
+let saveBlockedUnknownVer=false,_saveToastT={},_lastGoodSaveStr=null;
+function saveVerOf(d){
+  if(!d||typeof d!=='object'||Array.isArray(d))return null;
+  if(d._v===undefined)return 1; /* 无信封旧档=v1 */
+  return Number.isInteger(d._v)&&d._v>=1?d._v:null;
+}
+function exploredShapeOk(v,depth){
+  if(v===undefined)return true;
+  if(!v||typeof v!=='object'||Array.isArray(v))return false;
+  if(v.bmps!==undefined)
+    return Array.isArray(v.bmps)&&v.bmps.length<=512&&(depth||0)<2
+      &&v.bmps.every(p=>p&&typeof p==='object'&&typeof p.bmp==='string'
+        &&exploredShapeOk(p,(depth||0)+1));
+  if(v.bmp!==undefined){
+    if(typeof v.bmp!=='string')return false;
+    if(![v.x0,v.y0,v.w,v.h].every(Number.isInteger))return false;
+    if(v.w<1||v.h<1||v.w>4096||v.h>4096||v.w*v.h>4194304)return false;
+    if(v.bmp.length<Math.ceil(Math.ceil(v.w*v.h/8)*4/3)-2)return false;
+    try{atob(v.bmp);}catch(e){return false;}
+    return true;
+  }
+  const keys=Object.keys(v);
+  if(keys.length>300000)return false;
+  for(const k of keys)if(!/^-?\d+,-?\d+$/.test(k))return false;
+  return true;
+}
+function saveObjOk(d){
+  const v=saveVerOf(d);
+  if(v===null||v>SAVE_SCHEMA)return false;
+  return [d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite)
+    &&exploredShapeOk(d.explored);
+}
+function parseSaveOk(j){
+  if(!j||typeof j!=='string')return null;
+  if(j===_lastGoodSaveStr){try{const d=JSON.parse(j);
+    return saveObjOk(d)?d:null;}catch(e){return null;}}
+  try{const d=JSON.parse(j);return saveObjOk(d)?d:null;}catch(e){return null;}
+}
+function saveUnknownVer(j){
+  if(!j||typeof j!=='string')return 0;
+  try{const v=saveVerOf(JSON.parse(j));
+    return v!==null&&v>SAVE_SCHEMA?v:0;}catch(e){return 0;}
+}
+function saveWarnToast(msg){ /* 按消息节流:版本警告不吞配额警告 */
+  const now=Date.now();
+  if(now-(_saveToastT[msg]||0)<20000)return;
+  _saveToastT[msg]=now;
+  try{toast(msg,4200);}catch(e){}
+}
 function migrateSave(d){
-  if(!d||typeof d!=='object')return d;
-  let v=Number.isFinite(d._v)?d._v:1;
+  if(!d||typeof d!=='object'||Array.isArray(d))return null;
+  let v=saveVerOf(d);
+  if(v===null||v>SAVE_SCHEMA)return null; /* 未知版本拒绝降级 */
   let guard=0;
   while(v<SAVE_SCHEMA&&SAVE_MIGRATORS[v]&&guard++<16){d=SAVE_MIGRATORS[v](d);v=d._v;}
   d._v=SAVE_SCHEMA;
@@ -2380,17 +2533,21 @@ function migrateSave(d){
 }
 function load(){
   try{
-    let j=localStorage.getItem(SAVE_KEY);
-    if(!j)j=localStorage.getItem(SAVE_KEY+'-backup'); /* 主档丢失时从备份恢复 */
-    if(!j)return false;
-    let d;try{d=JSON.parse(j);}catch(e){
-      const bk=localStorage.getItem(SAVE_KEY+'-backup');
-      if(bk&&bk!==j){j=bk;d=JSON.parse(bk);}else throw e;
+    const mainJ=localStorage.getItem(SAVE_KEY);
+    const backJ=localStorage.getItem(SAVE_KEY+'-backup');
+    if(mainJ&&saveUnknownVer(mainJ)){
+      /* 未来版本存档:拒绝降级,原档与备份都原样保留不覆盖 */
+      saveBlockedUnknownVer=true;
+      saveWarnToast('⚠️ 存档来自更新的游戏版本,已保留原档未覆盖,请用新版打开');
+      return false;
     }
+    /* 主档缺失/损坏/形状不合法时从备份恢复;load 全程只读,
+       失败绝不把坏档抄进备份(旧版毒化备份的根源) */
+    let d=parseSaveOk(mainJ)||parseSaveOk(backJ);
+    if(!d)return false;
     d=migrateSave(d);
-    if(!d||![d.seed,d.px,d.py,d.hp,d.food,d.time].every(Number.isFinite)){
-      try{if(!localStorage.getItem(SAVE_KEY+'-backup'))localStorage.setItem(SAVE_KEY+'-backup',j);}catch(e){}
-      return false;}
+    if(!d)return false;
+    d.explored=exploredDecode(d.explored||{}); /* v3 位图 explored 一并解码 */
     if(Math.abs(d.px)>600000||Math.abs(d.py)>600000){d.px=0;d.py=0;}
     seed=d.seed;chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
     const b=baseState(d.seed,d.px,d.py);
@@ -2402,6 +2559,9 @@ function load(){
     for(const k in b.tools)b.tools[k]=Math.max(0,Math.min(6,Math.floor(b.tools[k])||0));
     for(const k in b.weapons)b.weapons[k]=Math.max(0,Math.min(3,Math.floor(b.weapons[k])||0));
     b.armor=Math.max(0,Math.min(12,Math.floor(b.armor)||0));
+    b.seen=(d.seen&&typeof d.seen==='object')?d.seen:{}; /* 已见物品入档,消耗完重登不重新遮罩 */
+    for(const k in b.inv)if(b.inv[k]>0)b.seen[k]=1;
+    if(b.dur)for(const k in b.dur){const v=b.dur[k];if(!Number.isFinite(v)||v<0)delete b.dur[k];else b.dur[k]=Math.floor(v);} /* NaN/负耐久旧档清洗 */
     b.food=Math.max(0,Math.min(100,b.food));
     if(b.hp>999)b.hp=999; /* character edition: hp cap grows with vitality */
     for(const k in b.st){const st=b.st[k];
@@ -2426,9 +2586,7 @@ function load(){
     ensureDg();if(inDg()&&!Number.isFinite(S.dungeon.returnX)){S.dungeon.returnX=S.sx;S.dungeon.returnY=S.sy;}
  if(S.hp<=0)respawn(false);
     return true;
-  }catch(e){try{const j=localStorage.getItem(SAVE_KEY);
-    if(j&&!localStorage.getItem(SAVE_KEY+'-backup'))localStorage.setItem(SAVE_KEY+'-backup',j);}catch(_){}
-    return false;}
+  }catch(e){return false;} /* 失败只读返回,不写备份不毒化 */
 }
 /* 极致流畅版: saves are coalesced into idle time (JSON+localStorage of a
    mature world blocked the frame for tens of ms on phones, twice per
@@ -2444,22 +2602,61 @@ function save(){
 }
 function flushSave(){
   if(typeof MP!=='undefined'&&MP.guest)return;
-  saveDirty=false;
   try{
+    const prevJ=localStorage.getItem(SAVE_KEY);
+    if(!prevJ)saveBlockedUnknownVer=false; /* 玩家明确删档重开后解除 */
+    else if(saveUnknownVer(prevJ)){
+      /* 未来版本原档在位:拒写覆盖,保留原档(见 load) */
+      saveBlockedUnknownVer=true;saveDirty=true;
+      saveWarnToast('⚠️ 存档来自更新的游戏版本,已保留原档未覆盖,请用新版打开');
+      return;
+    }
     for(const k in S.dep)if(S.dep[k]<S.time)delete S.dep[k];
-    const _saveObj={_v:SAVE_SCHEMA,_savedAt:Date.now(),seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:exploredEncode(S.explored||{}),invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null,s34:S.s34||null,trade34:S.trade34||null};
+    const _saveObj={_v:SAVE_SCHEMA,_savedAt:Date.now(),seed:S.seed,px:S.px,py:S.py,sx:S.sx,sy:S.sy,hp:S.hp,food:S.food,time:S.time,inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,weapons:S.weapons,ench:S.ench,boat:S.boat,spells:S.spells,selSpell:S.selSpell,st:S.st,dep:S.dep,terr:S.terr,ach:S.ach||{},buffSpeed:S.buffSpeed||0,buffNight:S.buffNight||0,selArrow:S.selArrow||'arrow',huntMap:!!S.huntMap,explored:exploredEncode(S.explored||{}),invCat:S.invCat||'all',mana:S.mana,robe:S.robe||0,shieldHp:S.shieldHp||0,shieldT:S.shieldT||0,swiftT:S.swiftT||0,mage:S.mage,spawnV:S.spawnV||2,bedX:S.bedX,bedY:S.bedY,quest:S.quest||{},questDone:S.questDone||{},bossIntro:S.bossIntro||{},bossDown:S.bossDown||{},cls:S.cls||null,prog:S.prog||null,triForm:S.triForm||'blade',skillGroup:S.skillGroup||'warrior',seenOpening:!!S.seenOpening,seenEnding:!!S.seenEnding,seenNightmare:!!S.seenNightmare,appearance:S.appearance||null,attrs:S.attrs||null,stamina:S.stamina,wx:S.wx||null,dungeon:S.dungeon||null,pet:S.pet||null,mount:S.mount||null,dur:S.dur||null,myth:S.myth||null,s34:S.s34||null,trade34:S.trade34||null,seen:S.seen||{}};
     /* 3.6.2 补丁链并入底层:原 30/save 钩子(方块 bid 盖章+对照表)
        改为直调 stampBlockIdsOnSave(定义在 30 方块注册表模块),
        钩子注册已删;其余 save 钩子仍走 emit。 */
     try{stampBlockIdsOnSave(_saveObj);}catch(e){}
     try{Wilds.emit('save',_saveObj);}catch(e){}
-    try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}
-    catch(e2){ /* 超限:裁剪探索/枯竭记录后重试,保核心存档 */
-      _saveObj.explored={};_saveObj.dep={};
-      try{localStorage.setItem(SAVE_KEY,JSON.stringify(_saveObj));}catch(e3){}
+    let wroteStr=null,trimmed=false;
+    const fullStr=JSON.stringify(_saveObj);
+    try{localStorage.setItem(SAVE_KEY,fullStr);wroteStr=fullStr;}
+    catch(e2){ /* 配额超限:裁剪探索/枯竭记录重试,保核心存档 */
+      _saveObj.explored={};_saveObj.dep={};trimmed=true;
+      const trimStr=JSON.stringify(_saveObj);
+      try{localStorage.setItem(SAVE_KEY,trimStr);wroteStr=trimStr;}
+      catch(e3){ /* 仍超限:舍备份保当前进度(主档优先) */
+        try{localStorage.removeItem(SAVE_KEY+'-backup');
+          localStorage.setItem(SAVE_KEY,trimStr);wroteStr=trimStr;}catch(e4){}
+      }
     }
-  }catch(e){}
+    if(!wroteStr){
+      saveDirty=true; /* 保留待存标记,下次 save() 再试 */
+      saveWarnToast('⚠️ 存档空间不足,本次进度未能保存,请清理浏览器存储');
+      return;
+    }
+    saveDirty=false;
+    _lastGoodSaveStr=wroteStr;
+    if(trimmed)saveWarnToast('⚠️ 存档空间不足,已裁剪探索记录后保存');
+    /* 备份轮换:主档写入成功后,上一份好档成为 backup。
+       上一份是坏档则只存 -corrupt 留证,绝不毒化 backup;
+       backup 本身是未来版本档时不覆盖它。 */
+    if(prevJ&&prevJ!==wroteStr){
+      if(parseSaveOk(prevJ)){
+        const backJ=localStorage.getItem(SAVE_KEY+'-backup');
+        if(!(backJ&&saveUnknownVer(backJ))){
+          try{localStorage.setItem(SAVE_KEY+'-backup',prevJ);}
+          catch(e){saveWarnToast('⚠️ 主存档已保存,但备份存档写入失败(空间不足)');}
+        }
+      }else{
+        try{if(localStorage.getItem(SAVE_KEY+'-corrupt')!==prevJ)
+          localStorage.setItem(SAVE_KEY+'-corrupt',prevJ);}catch(e){}
+      }
+    }
+  }catch(e){saveDirty=true;}
 }
+/* saveFix 验收钩子在 30 号挂载:10 号会整体重赋 window.__wilds,
+   在本文件挂载会被覆盖(实机探针证实)。 */
 
 /* ---------- size ---------- */
 let W=0,H=0,DPR=1,TS=36;
@@ -2628,6 +2825,7 @@ function hurtPlayer(n,quiet){
 if((S.counterT||0)>0&&!quiet){n=Math.max(1,Math.round(n*.2));floatText(S.px,S.py-.85,'🛡️ 格挡反击!','#ffe9a8');spawnP(S.px,S.py,'spark',12);addRing(S.px,S.py,1.7,'255,220,150');
 for(const e of [...slimes])if(Math.hypot(e.x-S.px,e.y-S.py)<2.4&&!(isBoss(e)&&!e.engaged)){e.slowT=Math.max(e.slowT||0,1.2);damageMonster(e,6+classLv('warrior'));}}
 let armorCut=[0,.12,.28,.36,.46,.58,.7,.76,.8,.84,.88,.88,.95][S.armor||0]||0;
+if((S.armor||0)>0&&durBrokenSafe('armor'))armorCut*=.25; /* 铠甲耐久归零:减伤降至四分之一,修理后恢复 */
 if(S.cls==='archer')armorCut*=.85;else if(S.cls==='mage')armorCut*=.6; // armor tendency: warrior/tri full, archer light, mage robe-focused
 if(S.cls==='warrior'&&!quiet)n=Math.max(1,Math.round(n*.9));
 let robeCut=S.robe?ROBE_DEFS[S.robe].cut:0;if((S.armor||0)>=4)robeCut*=.5;if(S.cls==='warrior'||S.cls==='archer')robeCut*=.5;
@@ -2645,6 +2843,7 @@ if(blessEn&&!quiet){S.hp=Math.min(maxHp(),S.hp+(blessEn.lv||1));spawnP(S.px,S.py
     let bt=null,bd=2.2;for(const e of slimes){if(isBoss(e)&&!e.engaged)continue;const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
     if(bt){const td=3*(thornEn.lv||1);bt.hp-=td;bt.aggro=true;floatText(bt.x,bt.y-.6,'🌵荆棘 -'+td,'#b8f0a8');if(bt.hp<=0)killMonster(bt);}
   }
+  if(!quiet&&(S.armor||0)>0){try{useDur('armor',1);}catch(e){}} /* 铠甲耐久扣减点:真实受击(非闪避/护盾全吸收/环境持续伤害)每次-1 */
   S.hp-=n;S.hurt=quiet?Math.max(S.hurt,.08):.4;
   if(S.hp<=0)die();
   else if(!quiet)SFX.hurt();
@@ -2654,6 +2853,11 @@ function clearInventoryBase366(){
   Object.assign(S.inv,{wood:0,stone:0,berry:0,meat:0,iron:0,grassBlock:0,dirt:0,sand:0,plank:0,stoneBrick:0,glass:0,stick:0,apple:0,coal:0,gold:0,rawIron:0,craftTable:0,furnace:0,bed:0,steel:0,diamond:0,infIngot:0,blastFurnace:0,magicStone:0,string:0,bandage:0,torch:0});
   S.onBoat=false;const bp=document.getElementById('boatPanel');if(bp)bp.remove();
   S.tools={axe:0,pick:0,sword:0};S.armor=0;S.weapon='melee';S.weapons={bow:0,spear:0,gun:0,staff:0,whip:0,hammer:0,boomerang:0,staffFire:0,staffEarth:0,staffFrost:0,staffPoison:0,blade:0,infbow:0,infstaff:0,triWeapon:0};S.ench={weapon:null,armor:null};S.robe=0;S.rageT=0;S.counterT=0;S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.healHotT=0;S.buffSpeed=0;S.buffNight=0;S.curseT=0;S.selArrow='arrow';
+  /* 死亡清装备必须连耐久一起清:旧版 dur 残留,补发起始剑带着死前
+     0 耐久出生=出厂损坏不能攻击;新制作的斧/镐/甲也继承旧耐久。
+     斧/镐/剑归零(阶位升起时 reconcileDurOnTierUp03 补满新阶耐久),
+     甲/武器池给起始值 60。忘川不忘不走本函数,耐久原样保留。 */
+  S.dur={axe:0,pick:0,sword:0,armor:60,weapon:60};durTierSeen03=null;
 }
 function validRespawnTile(x,y){
   const b=getB(x,y);
@@ -2721,6 +2925,25 @@ function dieBase368(){
   updateHud();
   save();
 }
+function storedCount(k){ /* 背包外存量:箱子+船舱,补发下限要扣掉这部分防存箱刷资源 */
+  let n=0;
+  try{for(const key in S.st){const st=S.st[key];if(st&&st.t==='chest'&&st.storage)n+=st.storage[k]||0;}}catch(e){}
+  try{if(S.boat&&S.boat.storage)n+=S.boat.storage[k]||0;}catch(e){}
+  return n;
+}
+function respawnStarterFloor(c){
+  const floor=(k,n)=>{S.inv[k]=Math.max(S.inv[k]||0,n-storedCount(k));};
+  /* 补发起始武器必须满耐久(石阶 60):只抬阶位不补耐久时,死前
+     0 耐久会让重生武器出厂损坏、左键不能攻击。 */
+  if(!S.dur||typeof S.dur!=='object')S.dur={};
+  if(c==='warrior'){S.tools.sword=Math.max(S.tools.sword,1);S.dur.sword=60;floor('meat',2);S.weapon='melee';}
+  else if(c==='archer'){S.weapons.bow=Math.max(S.weapons.bow||0,1);S.dur.weapon=60;floor('arrow',24);S.weapon='bow';}
+  else if(c==='mage'){S.weapons.staff=Math.max(S.weapons.staff||0,1);S.dur.weapon=60;floor('magicStone',1);S.weapon='staff';
+    if(!S.spells)S.spells={};if(!S.spells.heal1){S.spells.heal1=true;S.selSpell='heal1';}}
+  else if(c==='tri'){S.tools.sword=Math.max(S.tools.sword,1);S.dur.sword=60;S.weapons.bow=Math.max(S.weapons.bow||0,1);
+    S.weapons.staff=Math.max(S.weapons.staff||0,1);S.dur.weapon=60;floor('arrow',24);floor('magicStone',2);
+    if(!S.spells)S.spells={};if(!S.spells.heal1)S.spells.heal1=true;S.selSpell=S.selSpell||'heal1';}
+}
 function respawn(showToast=true,skipHud){
   S.dead=0;deathAt=0;
   const dov=$('deathOverlay');if(dov)dov.hidden=true;
@@ -2728,10 +2951,14 @@ function respawn(showToast=true,skipHud){
   const sp=respawnCache||computeRespawnPoint();respawnCache=null;
   S.px=sp.x;S.py=sp.y;
   S.hp=maxHp();S.food=100;ensureMage();S.mana=maxMana();S.shieldHp=0;S.shieldT=0;S.swiftT=0;S.hurt=0;S.cd=0;S.swing=0;S.pz=0;S.vz=0;S.safeT=3;prevGroundH=null;
+  /* 重生清全部持续状态:燃烧/减速/诅咒/中毒/冻结/持续回血/狂怒/反击/增益
+     不得带进新命(旧版 burn/slow 残留,重生即掉血减速) */
+  S.burnT=0;S.slowT=0;S.curseT=0;S.poisonT=0;S.freezeT=0;S.healHotT=0;S.rageT=0;S.counterT=0;S.buffSpeed=0;S.buffNight=0;poisonT=0;
   touchCrouch=false;crouching=false;lockTarget=null;btnDestroy=false;destroyTarget=null;combatState=false;buildMode='none';destroyMode=false;try{syncBuildModeUI();}catch(e){}
   clearInventory();
-  /* 3.6.5 死亡清零后补发职业起始武器:射手/法师旧版重生无武器软锁 */
-  try{if(!(typeof keepOnDeath==='function'&&keepOnDeath())&&S.cls&&typeof starterKit==='function')starterKit(S.cls);}catch(e){}
+  /* 死亡补发只补下限(防软锁),不叠加:消耗品下限把箱子/船舱存量也算进去,
+     先把补发品存箱再自杀也刷不出第二份;武器只抬到起始阶,不重复发 */
+  try{if(!(typeof keepOnDeath==='function'&&keepOnDeath())&&S.cls)respawnStarterFloor(S.cls);}catch(e){}
   slimes=[];
   if(!skipHud)updateHud();
   save();
@@ -2824,8 +3051,14 @@ function renderCatTabs(el){
 }
 let invSig='';
 function renderInvMenuBase367(){
+  reconcileDurOnTierUp03(); /* updateHud 每帧经此对账:制作升阶后立刻补满新装备耐久 */
   if(!invOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.robe,S.mage,S.cls,S.prog,S.triForm,Math.round(S.mana||0),Math.round(S.shieldHp||0),S.weapon,S.weapons,S.ench,S.spells,S.selSpell,invCat(),selBlock,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench')]);
+  /* 未获得不剧透:记录已见物品(与 13 号 seenItems 同口径),背包格与
+     背包内制作列表对未见物品显示 ❓???;旧版背包 340 个 0 数量物品
+     全名+说明裸奔,制作面板却已遮罩,两处口径不一致。 */
+  if(!S.seen||typeof S.seen!=='object')S.seen={};
+  for(const k in S.inv)if(S.inv[k]>0)S.seen[k]=1;
+  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.robe,S.mage,S.cls,S.prog,S.triForm,Math.round(S.mana||0),Math.round(S.shieldHp||0),S.weapon,S.weapons,S.ench,S.spells,S.selSpell,invCat(),selBlock,Math.round(S.hp),Math.round(S.food),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench'),nearStation('infTable'),nearStation('infFurnace'),nearStation('infBlast')]);
   if(sig===invSig)return;
   invSig=sig;
   $('invChar').innerHTML='<div class="face">🧑</div>生命 '+Math.round(S.hp)+' / '+maxHp()+'<br>饱食 '+Math.round(S.food)+' / 100<br>'+
@@ -2887,7 +3120,13 @@ for(const k of['axe','pick'])makeSlot(TOOL_ICONS[k],TOOL_NAMES[k]+'·'+TOOL_TIER
     }
     for(const [k,n] of INV_NAMES.filter(([k])=>itemCat(k)===cat)){
     const d=document.createElement('div');
-    d.className='invSlot';d.title=n+' — '+(INV_DESC[k]||'');
+    d.className='invSlot';
+    if(!S.seen[k]&&!(S.inv[k]>0)){ /* 未获得:❓??? 不剧透名字/说明,不可点选 */
+      d.title='尚未发现';d.innerHTML='❓<small>???</small><b>0</b>';
+      d.addEventListener('click',()=>{toast('❓ 尚未发现');});
+      gridEl.appendChild(d);continue;
+    }
+    d.title=n+' — '+(INV_DESC[k]||'');
     if((PLACE_DEFS[k]&&k===selBlock)||k===S.selArrow)d.classList.add('active');
     d.innerHTML=ITEM_ICONS[k]+'<small>'+n+'</small><b>'+S.inv[k]+'</b>';
     d.addEventListener('click',()=>{
@@ -2930,6 +3169,9 @@ for(const k of['axe','pick'])makeSlot(TOOL_ICONS[k],TOOL_NAMES[k]+'·'+TOOL_TIER
     const owned=!!r.tool&&ownedTier(r)>=r.tier;
     const btn=document.createElement('button');
     btn.type='button';btn.className='rec';
+    /* 与制作面板(13)同口径遮罩:材料全见过或产物见过或已拥有才露名 */
+    const known=owned||Object.keys(r.cost||{}).every(k=>S.seen[k])||(r.give&&S.seen[r.give[0]]);
+    if(!known){btn.disabled=true;btn.innerHTML='❓ ???<small>尚未发现</small>';box.appendChild(btn);continue;}
     btn.disabled=owned||!canAfford(r.cost)||recipeLocked(r)||scribeLocked(r);
     btn.innerHTML=r.name+'<small>'+(owned?'已制作':recipeLocked(r)?(r.req==='table'?'需要制作台附近':r.req==='blast'?'需要高炉附近':r.req==='ench'?'需要附魔台附近':'需要熔炉附近'):costText(r.cost))+' · '+r.desc+'</small>';
     btn.addEventListener('click',()=>craftTool(r));
@@ -2965,6 +3207,49 @@ function toggleInvMenu(){
   if(invOpen){closeCraftPanel();renderInvMenu();}
   SFX.ui();
 }
+/* ---------- 耐久:按动作扣对应工具/武器(门控通过后才扣,每动作至多1点) ----------
+   0耐久降效不软锁:工具破损=徒手效率(阶位门控仍按已拥有阶位),
+   武器破损=不可攻击(左键只剩采集,见 actInner),铠甲破损=减伤四分之一。 */
+/* 耐久阶位对账(探针2C真修):ensureDur(12)只在 dur 缺失时按当时
+   阶位填值,HUD 在选职业/制作前就以阶位0把斧/镐/剑耐久填成 0,
+   之后 starterKit 发石剑、制作石斧/铁斧/铠甲都不刷新耐久——
+   新装备出厂损坏(战士出生剑 0 耐久不能攻击、铁斧 0 耐久徒手效率)。
+   对账:记住各装备阶位,阶位升起(制作/宝箱/起始补发)即补满新阶
+   耐久;阶位不变不碰( legit 损坏不免费修,重登不刷);全清零
+   (死亡/新世界)重置记忆,下一次升起重新补满。武器池按每把武器
+   各自阶位记,切换武器不补。表与 12 号 DUR_MAX 同口径。 */
+const DUR_TIER_MAX03=[0,60,130,220,360,560,Infinity];
+let durTierSeen03=null;
+function reconcileDurOnTierUp03(){
+  try{
+    if(!S||!S.tools)return;
+    if(!S.dur||typeof S.dur!=='object')S.dur={};
+    const cur={axe:S.tools.axe||0,pick:S.tools.pick||0,sword:S.tools.sword||0,armor:S.armor||0};
+    const wcur={};if(S.weapons)for(const k in S.weapons)wcur[k]=S.weapons[k]||0;
+    const anyGear=cur.axe+cur.pick+cur.sword+cur.armor>0||Object.values(wcur).some(v=>v>0);
+    if(!durTierSeen03||!anyGear){durTierSeen03={...cur,weapons:{...wcur}};return;}
+    for(const k of['axe','pick','sword','armor']){
+      if(cur[k]>durTierSeen03[k]){const m=DUR_TIER_MAX03[Math.min(6,cur[k])];S.dur[k]=m===Infinity?9999:m;}
+      durTierSeen03[k]=cur[k];
+    }
+    for(const k in wcur){
+      if(wcur[k]>(durTierSeen03.weapons[k]||0)){const m=DUR_TIER_MAX03[Math.min(6,wcur[k])];S.dur.weapon=m===Infinity?9999:m;}
+      durTierSeen03.weapons[k]=wcur[k];
+    }
+  }catch(e){}
+}
+function durBrokenSafe(kind){ /* durBroken 在 12 号嵌套作用域内未导出,用已导出的 durPct 判定 */
+  reconcileDurOnTierUp03();
+  try{return typeof durPct==='function'?durPct(kind)<=0:!!(S.dur&&S.dur[kind]<=0);}catch(e){return false;}
+}
+function wearDur(kind){reconcileDurOnTierUp03();try{if(typeof useDur==='function')useDur(kind,1);}catch(e){}}
+function toolTierEff(kind){return durBrokenSafe(kind)?0:(S.tools[kind]||0);}
+function weaponDurKind(){return S.weapon==='melee'?'sword':'weapon';}
+function weaponBroken(){
+  if(S.weapon==='bomb')return false; /* 炸弹是消耗品,无耐久 */
+  const tier=S.weapon==='melee'?(S.tools.sword||0):((S.weapons&&S.weapons[S.weapon])||0);
+  return tier>0&&durBrokenSafe(weaponDurKind());
+}
 function destroyAct(etx,ety){
   if(!buildBypass&&reconcileBuildMode()!=='destroy')return; /* 未进破坏模式不拆(战锤/测试走 buildBypass) */
   return withGainFx(etx===undefined?S.px+S.fx*1.05:etx+.5,ety===undefined?S.py+S.fy*1.05:ety+.5,()=>destroyActInner(etx,ety));
@@ -2984,17 +3269,27 @@ function destroyActInner(etx,ety){
       if(d<bestD){bestD=d;bx=x;by=y;}
     }
     if(bx!==null){tx=bx;ty=by;}
+    else{ /* 朝向格无结构时再找附近可采集物件(树/石/矿),破坏模式对树生效 */
+      for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+        const o=objAt(x,y);
+        if(!(o===1||o===2||o===6||o===7||o===10||o===12||(o>=20&&o<40)))continue;
+        const d=Math.hypot(x+.5-ax,y+.5-ay);
+        if(d<bestD){bestD=d;bx=x;by=y;}
+      }
+      if(bx!==null){tx=bx;ty=by;}
+    }
   }
   const k=tx+','+ty;
   S.swing=Math.max(S.swing,.24);swingDur=.24;atkKind=S.weapon;playAnim('destroy',.3);
   spawnP(tx+.5,ty+.5,'dust',3);
-  const bestTool=Math.max(S.tools.axe,S.tools.pick,S.tools.sword)+(S.weapon==='hammer'?3:0);
+  const bestTool=Math.max(toolTierEff('axe'),toolTierEff('pick'),toolTierEff('sword'))+((S.weapon==='hammer'&&!weaponBroken())?3:0);
  const st=stAt(tx,ty);
 const dgt=dgTile(tx,ty);
 if(dgt&&dgt.c==='#'){
 if(S.tools.pick<1){toast('洞壁需要石镐才能挖,按 C 制作');return;}
+if(S.tools.pick>0)wearDur('pick'); /* 洞壁扣镐耐久 */
 const dk='dg:'+dgt.floor+':'+dgt.lx+','+dgt.ly;
-const left=(hits[dk]===undefined?3+dgt.floor:hits[dk])-(1+S.tools.pick+(S.weapon==='hammer'?2:0));
+const left=(hits[dk]===undefined?3+dgt.floor:hits[dk])-(1+toolTierEff('pick')+((S.weapon==='hammer'&&!weaponBroken())?2:0));
 hits[dk]=left;shakes[k]=.22;
 if(left>0){SFX.rock();floatText(tx+.5,ty,'铛','#e9e9e9');return;}
 delete hits[dk];ensureDg().dug[dgt.floor+':'+dgt.lx+','+dgt.ly]=1;
@@ -3003,13 +3298,25 @@ if(Math.random()<.18){S.inv.coal+=1;floatText(tx+.5,ty-.6,'+1 煤炭','#cfcfcf')
 SFX.rockBreak();spawnP(tx+.5,ty+.5,'dust',10);updateHud();save();return;
 }
 if(st&&(st.t==='dgChest'||st.t==='dgGate'||st.t==='dgDown'||st.t==='dgUp'||st.t==='cave')){toast('这个不能拆,靠近按 F / 点按互动');return;}
-var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))return;if(isDecorObj(o0))_decorCleared=clearDecor(tx,ty);}
+var _decorCleared=false;
+if(!st){const o0=objAt(tx,ty);
+  /* 破坏模式对自然物件(树/棕榈/石/矿/冰晶/地下矿石)与左键采集同一口径:
+     同返还、同再生(树240s)、同工具耐久;旧版此处静默return,树拆不了,
+     且下方旧分支 dep=1e9 永久不再生。装饰(浆果/芦苇/蘑菇/花草)仍先清
+     装饰再拆地面,便于建造清场。 */
+  if(o0===1||o0===2||o0===6||o0===7||o0===10||o0===12||(o0>=20&&o0<40)){
+    gatherObj(tx,ty,o0);updateHud();save();return;
+  }
+  if(isDecorObj(o0))_decorCleared=clearDecor(tx,ty);
+}
   if(st){
     if(st.t==='crop'){harvestCrop(st);return;}
     if(st.village){toast('🏘️ 村庄建筑不能破坏(农田按 F 收获,门按 F 开关)');return;}
     if(st.t==='treasure'){toast(st.opened?'宝箱已经开过了,空空如也':'宝箱不能拆,靠近按 F / 点按开箱(小心守卫!)');return;}
     if(st.roof&&(st.roof==='roofWood'||st.roof==='roofStone')){const rf=st.roof;delete st.roof;delete st.roofRow;delete st.roofRows;delete st.roofBaseH;S.inv[rf]=(S.inv[rf]||0)+1;floatText(tx+.5,ty-.6,'先拆屋顶 +1 '+(rf==='roofWood'?'木屋顶':'石屋顶'),'#c8f0b8');spawnDrop(tx+.5,ty+.5,rf,1);st.hp=Math.min(st.hp===undefined?999:st.hp,1);}
     const maxHp=st.t==='wall'?30:st.t==='stoneWall'?80:st.t==='block'?BLOCKS[st.kind].hp:st.t==='furnace'?40:st.t==='blast'?60:st.t==='rwall'?60:st.t==='door'||st.t==='chest'?30:st.t==='window'||st.t==='rroof'?20:st.t==='fence'||st.t==='lamp'?15:st.t==='rfloor'?10:st.t==='table'||st.t==='bed'||st.t==='ench'||st.t==='shelf'?20:10;
+    {const wk=S.weapon==='hammer'?'weapon':(['wall','fire','rroof','sign','vwall'].includes(st.t)?'axe':'pick');
+     if(wk==='weapon'||S.tools[wk]>0)wearDur(wk);} /* 拆结构扣对应工具/战锤耐久 */
     st.hp=(st.hp===undefined?maxHp:st.hp)-(10+bestTool*10);
     shakes[k]=.22;SFX.wall();
     if(st.hp>0){/* 受损物化进存档(遗迹件/虚拟自然方块):hp 持久化,
@@ -3044,11 +3351,14 @@ var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))
     if(o===6&&S.tools.pick<1){toast('铁矿需要石镐才能破坏');return;}
     if(o===7&&S.tools.pick<2){toast('钻石矿需要铁镐以上才能破坏');return;}
     const max=o===1||o===10?3:o===2?4:o===6?5:o===7?8:o===12?2:1;
-    const dmg=o===1||o===10?1+S.tools.axe:(o===2||o===6||o===7||o===12)?1+S.tools.pick:1;
+    const dmg=o===1||o===10?1+toolTierEff('axe'):(o===2||o===6||o===7||o===12)?1+toolTierEff('pick'):1;
+    if(o===1||o===10){if(S.tools.axe>0)wearDur('axe');}
+    else if(o===2||o===6||o===7||o===12){if(S.tools.pick>0)wearDur('pick');}
     const left=(hits[k]===undefined?max:hits[k])-dmg;
     hits[k]=left;shakes[k]=.22;
     if(left>0){(o===1?SFX.chop:SFX.rock)();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
-    delete hits[k];S.dep[k]=S.time+1e9;
+    delete hits[k];
+    S.dep[k]=S.time+({1:240,10:240,2:300,3:70,6:420,7:3600,8:90,9:120,12:600}[o]||300); /* 与左键采集同再生,禁止永久dep */
     const drop={1:['wood',1,'木材'],2:['stone',1,'石头'],3:['berry',1,'浆果'],6:['rawIron',1,'粗铁'],7:['diamond',1,'钻石'],8:['reed',2,'芦苇'],9:['mushroom',2,'蘑菇'],10:['wood',2,'木材'],12:['iceBlock',1,'冰块']}[o];
     if(drop){S.inv[drop[0]]=(S.inv[drop[0]]||0)+drop[1];floatText(tx+.5,ty,'破坏了 +'+drop[1]+' '+drop[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'破坏了','#ffd9a0');
@@ -3060,7 +3370,8 @@ var _decorCleared=false;if(!st){const o0=objAt(tx,ty);if(o0>=1&&!isDecorObj(o0))
   if(b===8){toast('这里已经是空地了');return;}
   const gk='g:'+k;
   const gmax=(b===5||b===6||b===11)?3:1;
-  const gdmg=((b===5||b===6||b===11)?1+S.tools.pick+(S.weapon==='hammer'?2:0):1)+(_decorCleared?99:0);
+  if((b===5||b===6||b===11)&&S.tools.pick>0)wearDur('pick'); /* 挖硬地面扣镐耐久 */
+  const gdmg=((b===5||b===6||b===11)?1+toolTierEff('pick')+((S.weapon==='hammer'&&!weaponBroken())?2:0):1)+(_decorCleared?99:0);
   const gleft=(hits[gk]===undefined?gmax:hits[gk])-gdmg;
   hits[gk]=gleft;shakes[k]=.22;
   if(gleft>0){SFX.rock();floatText(tx+.5,ty,'破坏中','#e9e9e9');return;}
@@ -3489,16 +3800,161 @@ S.mana-=mc;cd=.55;dmg=Math.round((tier===1?7:tier===2?11:16)*spellDmgMul('arcane
   updateHud();
   return true;
 }
+/* ---------- 左键采集段(所有武器共用) ----------
+   旧版只有 melee/spear 能落到采集段,弓/枪/法杖/鞭/锤/剑刃等左键
+   对着树只会空挥/射箭,树砍不了。现抽 gatherObj:任何武器未命中
+   敌人(远程:瞄准锥内无敌人)时落入采集,返还/再生/工具耐久统一。 */
+function gatherObj(x,y,o){
+  const best={x,y,o},k=x+','+y;
+  if(best.o===8){
+    S.inv.reed=(S.inv.reed||0)+2;S.dep[k]=S.time+90;SFX.berry();
+    floatText(best.x+.5,best.y,'+2 🌾 芦苇','#d8f0a8');spawnP(best.x+.5,best.y+.5,'leaf',5);updateHud();return true;
+  }
+  if(best.o===9){
+    S.inv.mushroom=(S.inv.mushroom||0)+2;S.dep[k]=S.time+120;SFX.berry();
+    floatText(best.x+.5,best.y,'+2 🍄 蘑菇','#ffc8a8');spawnP(best.x+.5,best.y+.5,'poison',4);updateHud();return true;
+  }
+  if(best.o===12){
+    if(S.tools.pick<1){toast('冰晶需要石镐才能开采');return true;}
+    if(S.tools.pick>0)wearDur('pick');
+    const left=(hits[k]===undefined?2:hits[k])-(1+toolTierEff('pick'));hits[k]=left;shakes[k]=.22;
+    if(left>0){SFX.rock();floatText(best.x+.5,best.y,'铛','#e9e9e9');return true;}
+    delete hits[k];S.inv.iceBlock=(S.inv.iceBlock||0)+2;S.dep[k]=S.time+600;SFX.rockBreak();
+    floatText(best.x+.5,best.y,'+2 🧊 冰块','#aef3ff');spawnP(best.x+.5,best.y+.5,'frost',10);updateHud();return true;
+  }
+  if(best.o>=20&&best.o<40){ /* 地下矿石 o>=40 建筑部件不误采 */
+    const need=best.o===23?3:best.o===22?2:best.o===21?2:1;
+    if(S.tools.pick<need){toast('⛏️ 这种矿石需要'+TOOL_TIERS[need]+'镐以上才能开采');return true;}
+    if(S.tools.pick>0)wearDur('pick');
+    const maxHp=best.o===23?10:best.o===22?7:5;
+    const left=(hits[k]===undefined?maxHp:hits[k])-(1+toolTierEff('pick'));
+    hits[k]=left;shakes[k]=.22;
+    if(left>0){SFX.rock();floatText(best.x+.5,best.y,'铛','#e9e9e9');spawnP(best.x+.5,best.y+.5,'spark',4);return true;}
+    delete hits[k];S.dep[k]=S.time+1800;SFX.rockBreak();
+    const drop={20:['coal',2,'⚫ 煤炭'],21:['gold',2,'🟡 金'],22:['magicCrystal',1,'🔮 魔法水晶'],23:['infShard',1,'♾️ 无尽碎片'],24:['magicCrystal',1,'🔮 魔法水晶']}[best.o];
+    S.inv[drop[0]]=(S.inv[drop[0]]||0)+drop[1];
+    floatText(best.x+.5,best.y,'+'+drop[1]+' '+drop[2],'#aef3ff');
+    spawnP(best.x+.5,best.y+.5,'star',12);updateHud();save();return true;
+  }
+  if(best.o===3){
+    const n=2+(Math.random()<.5?1:0);
+    S.inv.berry+=n;S.dep[k]=S.time+70;SFX.berry();
+    floatText(best.x+.5,best.y,'+'+n+' 浆果','#ffb3c1');
+    return true;
+  }
+  if(best.o===6&&S.tools.pick<1){toast('铁矿需要石镐,按 C 打开制作界面');return true;}
+  if(best.o===7&&S.tools.pick<2){toast('💎 钻石矿!需要铁镐以上才能开采');return true;}
+  const isTree=best.o===1||best.o===10;
+  if(isTree){if(S.tools.axe>0)wearDur('axe');} /* 砍树扣斧耐久 */
+  else if(S.tools.pick>0)wearDur('pick'); /* 凿石/挖矿扣镐耐久 */
+  const max=isTree?3:best.o===6?5:best.o===7?8:4;
+  const toolDmg=(isTree?1+toolTierEff('axe'):1+toolTierEff('pick'))+charGatherBonus();
+  const left=(hits[k]===undefined?max:hits[k])-toolDmg;
+  hits[k]=left;shakes[k]=.22;
+  if(left>0){(isTree?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,isTree?'咔':'铛','#e9e9e9');spawnP(best.x+.5,best.y+.5,isTree?'leaf':'dust',4);return true;}
+  delete hits[k];
+  (isTree?SFX.treeFall:SFX.rockBreak)();
+  if(best.o===10){
+    S.inv.wood+=3;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+3 木材(棕榈)','#ffd9a0');
+    S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 🥥椰子(苹果)','#ffb3b3');spawnP(best.x+.5,best.y+.5,'leaf',10);
+  }else if(best.o===1){
+    const n=2+(Math.random()<.5?1:0)+(toolTierEff('axe')>=2&&Math.random()<.5?1:0);
+    S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
+    try{const sp=typeof tree30Species==='function'?tree30Species(best.x,best.y,getB(best.x,best.y)):'oak';
+      const logK={spruce:'spruceLog',birch:'birchLog',jungle:'jungleLog',cherry:'cherryLog'}[sp];
+      if(logK){S.inv[logK]=(S.inv[logK]||0)+1;spawnDrop(best.x+.5,best.y+.5,logK,1);}
+      const leafK={oak:'oakLeaves',spruce:'spruceLeaves',birch:'birchLeaves',cherry:'cherryLeaves',jungle:'jungleLeaves',mangrove:'mangroveLeaves'}[sp];
+      if(leafK&&Math.random()<.35){S.inv[leafK]=(S.inv[leafK]||0)+1;spawnDrop(best.x+.5,best.y+.5,leafK,1);}
+    }catch(e){}
+    if(Math.random()<.3){S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 苹果','#ffb3b3');}
+  }else if(best.o===7){
+    S.inv.diamond+=1;S.dep[k]=S.time+3600;floatText(best.x+.5,best.y,'+1 💎 钻石!','#aef3ff');
+    if(Math.random()<.2){S.inv.diamond+=1;floatText(best.x+.5,best.y-.6,'+1 💎 钻石!','#aef3ff');}
+  }else if(best.o===6){
+    const n=1+(Math.random()<.5?1:0)+(toolTierEff('pick')>=2&&Math.random()<.5?1:0);
+    S.inv.rawIron+=n;S.dep[k]=S.time+420;floatText(best.x+.5,best.y,'+'+n+' 粗铁(熔炉烧成铁)','#ffc38a');
+    if(Math.random()<.15){S.inv.gold+=1;floatText(best.x+.5,best.y-.6,'+1 金','#ffe27a');}
+  }else{
+    const n=1+(Math.random()<.5?1:0)+(toolTierEff('pick')>=2&&Math.random()<.5?1:0);
+    S.inv.stone+=n;S.dep[k]=S.time+300;floatText(best.x+.5,best.y,'+'+n+' 石头','#d6e2ee');
+    if(Math.random()<.25){S.inv.coal+=1;floatText(best.x+.5,best.y-.6,'+1 煤炭','#cfcfcf');}
+  }
+  return true;
+}
+function findGatherObj(){
+  let best=null,bd=1.9;
+  const facing=(x,y,d)=>d<1.05||((x-S.px)*S.fx+(y-S.py)*S.fy)/(d||1)>.22;
+  for(let y=Math.floor(S.py-2);y<=S.py+2;y++)for(let x=Math.floor(S.px-2);x<=S.px+2;x++){
+    const o=objAt(x,y);
+    if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||(o>=20&&o<40)))continue;
+    const d=Math.hypot(x+.5-S.px,y+.5-S.py);
+    if(d<bd&&facing(x+.5,y+.5,d)){bd=d;best={x,y,o};}
+  }
+  return best;
+}
+function tryGather(setCd){
+  const best=findGatherObj();
+  if(!best)return false;
+  atkKind=S.weapon;
+  if(setCd){S.cd=.32;S.swing=.24;swingDur=.24;}
+  gatherObj(best.x,best.y,best.o);
+  return true;
+}
+function enemyInAimCone(range,cone){
+  for(const e of slimes){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+    if(d<range&&(d<1.2||(dx*S.fx+dy*S.fy)/(d||1)>cone))return true;}
+  for(const e of deer){const dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy);
+    if(d<range&&(d<1.2||(dx*S.fx+dy*S.fy)/(d||1)>cone))return true;}
+  return false;
+}
+/* 神圣/幽冥/太初套装武器在 13 号包装里绕过本文件 actInner:
+   在 act 分发层补齐采集落入+武器耐久+破损门控,不改 13 号战斗段。 */
+const SET_WEAPONS03=['holyBlade','holyBow','holyStaff','netherBlade','netherBow','netherStaff','finalWeapon'];
+function actDispatch(){
+  const w=S.weapon;
+  if(!SET_WEAPONS03.includes(w)||!((S.weapons&&S.weapons[w])>0))return actInner();
+  if(S.dead>0||S.cd>0||invOpen||chestOpen||mapOpen)return;
+  if(!weaponAllowed(w))return actInner(); /* 13 号包装负责职业提示 */
+  const form=w==='finalWeapon'?(S.triForm||'blade'):w.endsWith('Blade')?'blade':w.endsWith('Bow')?'bow':'staff';
+  if(isTouch){ /* 触屏锁定:先朝向最近敌人,无敌人朝向最近可采集物件 */
+    let bt=null,bd=form==='blade'?3.4:13;
+    for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;bt=e;}}
+    if(!bt){bd=3.4;for(let y=Math.floor(S.py-3);y<=S.py+3;y++)for(let x=Math.floor(S.px-3);x<=S.px+3;x++){
+      const o=objAt(x,y);if(!(o>=1&&o<=3||o===6||o===7||o===8||o===9||o===10||o===12||(o>=20&&o<40)))continue;
+      const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;bt={x:x+.5,y:y+.5};}
+    }}
+    if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,l=Math.hypot(dx,dy)||1;S.fx=dx/l;S.fy=dy/l;}
+  }
+  const enemyPresent=form==='blade'
+    ?(enemyInAimCone(3.1,.1)||deer.some(e=>Math.hypot(e.x-S.px,e.y-S.py)<2.6))
+    :enemyInAimCone(14,.3);
+  if(weaponBroken()){
+    if(tryGather(true))return;
+    toast('💔 武器耐久归零,修理包/铁匠修理后才能攻击(左键仍可采集)');
+    S.cd=.32;S.swing=.24;swingDur=.24;return;
+  }
+  if(!enemyPresent&&tryGather(true))return;
+  const arrows0=arrows.length;
+  const hp0=slimes.reduce((n,e)=>n+Math.max(0,e.hp),0)+deer.reduce((n,e)=>n+Math.max(0,e.hp),0);
+  const cnt0=slimes.length+deer.length;
+  const r=actInner();
+  const hp1=slimes.reduce((n,e)=>n+Math.max(0,e.hp),0)+deer.reduce((n,e)=>n+Math.max(0,e.hp),0);
+  if(arrows.length>arrows0||hp1<hp0||slimes.length+deer.length<cnt0)wearDur('weapon');
+  return r;
+}
 /* 3.6.7 补丁并入阶段5:act 两层包装(12 体力/27 采集动画)并入底层定义,
    经 Char12/Anim27 注册表钩子,层序与旧链一致(体力前置→本体→动画后置)。 */
 function act(){
   const swing0=S.swing||0,cd0=S.cd||0;
   if(Char12)Char12.actPre();
-  const r=withGainFx(S.px+S.fx*1.25,S.py+S.fy*1.25,actInner);
+  const r=withGainFx(S.px+S.fx*1.25,S.py+S.fy*1.25,actDispatch);
   if(Anim27)Anim27.actFx(swing0,cd0);
   return r;
 }
-function actInner(){try{useDur(S.weapon==='melee'?'sword':'weapon',1);}catch(e){}
+function actInner(){
+  /* 先门控后扣耐久:旧版进函数先扣1点再查冷却,按住左键每帧调用
+     actInner 都扣,耐久几秒耗光且与实际动作无关。现只在动作真正
+     命中/射出/采集时按对应工具/武器扣1点(见各分支 wearDur)。 */
   if(S.dead>0||S.cd>0||invOpen||chestOpen||mapOpen)return;
   if(isTouch){ // lock-on: keep facing locked monster, else nearest
     const ranged=['bow','gun','staff','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison','infbow','infstaff'].includes(S.weapon)||(S.weapon==='triWeapon'&&S.triForm!=='blade');
@@ -3515,7 +3971,19 @@ function actInner(){try{useDur(S.weapon==='melee'?'sword':'weapon',1);}catch(e){
   }
   if(S.weapon!=='melee'&&S.weapon!=='bomb'&&!((S.weapons&&S.weapons[S.weapon])>0))S.weapon='melee';
 if(!weaponAllowed(S.weapon)){const alt=['blade','bow','infbow','spear','gun','staff','infstaff','whip','hammer','boomerang','triWeapon'].find(k=>S.weapons&&S.weapons[k]>0&&weaponAllowed(k));S.weapon=alt||'melee';}
-if(['bow','gun','staff','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison','infbow','infstaff'].includes(S.weapon)||(S.weapon==='triWeapon'&&S.triForm!=='blade')){shootWeapon();return;}
+if(weaponBroken()){ /* 武器0耐久不可攻击,但左键仍可采集,不软锁 */
+  if(tryGather(true))return;
+  toast('💔 武器耐久归零,修理包/铁匠修理后才能攻击(左键仍可采集)');
+  S.cd=.32;S.swing=.24;swingDur=.24;return;
+}
+if(['bow','gun','staff','boomerang','bomb','staffFire','staffEarth','staffFrost','staffPoison','infbow','infstaff'].includes(S.weapon)||(S.weapon==='triWeapon'&&S.triForm!=='blade')){
+  /* 瞄准锥内无敌人且面前有可采集物件:落入采集,不浪费箭/子弹/魔法/炸弹 */
+  if(!enemyInAimCone(13,.3)&&tryGather(true))return;
+  const arrows0=arrows.length;
+  shootWeapon();
+  if(arrows.length>arrows0&&S.weapon!=='bomb')wearDur('weapon'); /* 真射出才扣武器耐久,失败(无弹/无魔)不扣 */
+  return;
+}
 if(S.weapon==='blade'||S.weapon==='triWeapon'){
 atkKind=S.weapon;S.cd=S.weapon==='triWeapon'?.34:.38;S.swing=.3;swingDur=.3;SFX.swing();
 const tier=S.weapons[S.weapon]||1,dmg=S.weapon==='triWeapon'?20:tier>=2?18:12;
@@ -3526,7 +3994,8 @@ for(let i=deer.length-1;i>=0;i--){const e=deer[i];if(Math.hypot(e.x-S.px,e.y-S.p
 if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(i,1);}}}
 addRing(S.px+S.fx*1.4,S.py+S.fy*1.4,1.5,S.weapon==='triWeapon'?'199,146,255':'255,220,150');
 spawnP(S.px+S.fx*1.8,S.py+S.fy*1.8,'star',12);
-if(hitAny)vibrate(18);
+if(hitAny){vibrate(18);wearDur('weapon');}
+else tryGather(false); /* 未命中敌人落入采集:剑刃形态也能砍树 */
 updateHud();return;
 }
   atkKind=S.weapon;
@@ -3547,7 +4016,8 @@ updateHud();return;
       if(d<3.3){e.hp-=dmg;floatText(e.x,e.y-.5,'-'+dmg,'#ffd0c8');hitAny=true;
         if(e.hp<=0){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(i,1);}}}
     spawnP(S.px+S.fx*1.8,S.py+S.fy*1.8,tier>=2?'flame':'dust',6);
-    if(hitAny)vibrate(12);
+    if(hitAny){vibrate(12);wearDur('weapon');}
+    else tryGather(false); /* 鞭子未命中敌人落入采集 */
     updateHud();return;
   }
   if(S.weapon==='hammer'){
@@ -3566,9 +4036,10 @@ updateHud();return;
     }
     spawnP(cx,cy,tier>=3?'frost':'dust',18);addRing(cx,cy,1.9,tier>=3?'160,230,255':'255,210,150');shakeT=Math.max(shakeT,.22);SFX.explosion();vibrate(35);
     floatText(cx,cy-.7,'🔨 震地!','#ffd9a0');
-    if(!hitAny){ // smash blocks/ground in front, much faster than tools
+    if(hitAny)wearDur('weapon');
+    else if(!tryGather(false)){ // 未命中敌人先采集(树/石/矿),无物件再砸块/地面
       const tx=Math.floor(cx),ty=Math.floor(cy);
-      if(stAt(tx,ty)||getB(tx,ty)>=2){buildBypass=true;try{destroyAct(tx,ty);}finally{buildBypass=false;}} /* 战锤左键砸块是战斗动作,不受破坏模式门控 */
+      if(stAt(tx,ty)||getB(tx,ty)>=2){buildBypass=true;try{destroyAct(tx,ty);}finally{buildBypass=false;}} /* 战锤左键砸块是战斗动作,不受破坏模式门控;耐久由 destroyActInner 按锤/工具扣 */
     }
     updateHud();return;
   }
@@ -3590,9 +4061,10 @@ updateHud();return;
     const e=best.e,dx=e.x-S.px,dy=e.y-S.py,d=Math.hypot(dx,dy)||1;
     const dmg=S.weapon==='spear'?2+(S.weapons.spear||0)*2:weaponAllowed('melee')?1+S.tools.sword:1; // non-warriors gather with tools, sword damage locked
     if(best.k==='slime'){damageMonster(e,dmg);}else{e.hp-=dmg;e.aggro=true;e.returning=false;}
+    wearDur(weaponDurKind()); /* 近战/长矛命中扣剑/武器耐久,空挥不扣 */
     SFX.swing();
     if(best.k==='deer')(e.hp<=0?SFX.deerDie:SFX.deerHit)();else(e.hp<=0?SFX.slimeDie:SFX.slimeHit)();
-    if(!collide(e.x+dx/d*.7,e.y+dy/d*.7,.28)){e.x+=dx/d*.7;e.y+=dy/d*.7;}
+    if(!isBoss(e)&&!collide(e.x+dx/d*.7,e.y+dy/d*.7,.28)){e.x+=dx/d*.7;e.y+=dy/d*.7;} /* 被动Boss不吃击退,防推离领地 */
     if(best.k==='deer')floatText(e.x,e.y-.5,'-'+dmg,'#ffd0c8');
     if(e.hp<=0){
       if(best.k==='deer'){S.inv.meat+=1;floatText(e.x,e.y-.8,'+1 鹿肉','#ffe3b0');deer.splice(deer.indexOf(e),1);}
@@ -3600,76 +4072,7 @@ updateHud();return;
     }
     return;
   }
-  const k=best.x+','+best.y;
-  if(best.o===8){
-    S.inv.reed=(S.inv.reed||0)+2;S.dep[k]=S.time+90;SFX.berry();
-    floatText(best.x+.5,best.y,'+2 🌾 芦苇','#d8f0a8');spawnP(best.x+.5,best.y+.5,'leaf',5);updateHud();return;
-  }
-  if(best.o===9){
-    S.inv.mushroom=(S.inv.mushroom||0)+2;S.dep[k]=S.time+120;SFX.berry();
-    floatText(best.x+.5,best.y,'+2 🍄 蘑菇','#ffc8a8');spawnP(best.x+.5,best.y+.5,'poison',4);updateHud();return;
-  }
-  if(best.o===12){
-    if(S.tools.pick<1){toast('冰晶需要石镐才能开采');return;}
-    const left=(hits[k]===undefined?2:hits[k])-(1+S.tools.pick);hits[k]=left;shakes[k]=.22;
-    if(left>0){SFX.rock();floatText(best.x+.5,best.y,'铛','#e9e9e9');return;}
-    delete hits[k];S.inv.iceBlock=(S.inv.iceBlock||0)+2;S.dep[k]=S.time+600;SFX.rockBreak();
-    floatText(best.x+.5,best.y,'+2 🧊 冰块','#aef3ff');spawnP(best.x+.5,best.y+.5,'frost',10);updateHud();return;
-  }
- if(best.o>=20&&best.o<40){ /* 3.6.5 建筑部件 o>=40 不误当地下矿石 */
-const need=best.o===23?3:best.o===22?2:best.o===21?2:1;
-if(S.tools.pick<need){toast('⛏️ 这种矿石需要'+TOOL_TIERS[need]+'镐以上才能开采');return;}
-const maxHp=best.o===23?10:best.o===22?7:5;
-const left=(hits[k]===undefined?maxHp:hits[k])-(1+S.tools.pick)+charGatherBonus()*0;
-hits[k]=left;shakes[k]=.22;
-if(left>0){SFX.rock();floatText(best.x+.5,best.y,'铛','#e9e9e9');spawnP(best.x+.5,best.y+.5,'spark',4);return;}
-delete hits[k];S.dep[k]=S.time+1800;SFX.rockBreak();
-const drop={20:['coal',2,'⚫ 煤炭'],21:['gold',2,'🟡 金'],22:['magicCrystal',1,'🔮 魔法水晶'],23:['infShard',1,'♾️ 无尽碎片'],24:['magicCrystal',1,'🔮 魔法水晶']}[best.o];
-S.inv[drop[0]]=(S.inv[drop[0]]||0)+drop[1];
-floatText(best.x+.5,best.y,'+'+drop[1]+' '+drop[2],'#aef3ff');
-spawnP(best.x+.5,best.y+.5,'star',12);updateHud();save();return;
-}
-if(best.o===3){
-const n=2+(Math.random()<.5?1:0);
-    S.inv.berry+=n;S.dep[k]=S.time+70;SFX.berry();
-    floatText(best.x+.5,best.y,'+'+n+' 浆果','#ffb3c1');
-    return;
-  }
-  if(best.o===6&&S.tools.pick<1){toast('铁矿需要石镐,按 C 打开制作界面');return;}
-  if(best.o===7&&S.tools.pick<2){toast('💎 钻石矿!需要铁镐以上才能开采');return;}
-  const max=best.o===1||best.o===10?3:best.o===6?5:best.o===7?8:4;
-  const toolDmg=(best.o===1||best.o===10?1+S.tools.axe:1+S.tools.pick)+charGatherBonus();
-  const left=(hits[k]===undefined?max:hits[k])-toolDmg;
-  hits[k]=left;shakes[k]=.22;
-  if(left>0){(best.o===1||best.o===10?SFX.chop:SFX.rock)();floatText(best.x+.5,best.y,best.o===1||best.o===10?'咔':'铛','#e9e9e9');spawnP(best.x+.5,best.y+.5,best.o===1||best.o===10?'leaf':'dust',4);return;}
-  delete hits[k];
-  (best.o===1||best.o===10?SFX.treeFall:SFX.rockBreak)();
-  if(best.o===10){
-    S.inv.wood+=3;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+3 木材(棕榈)','#ffd9a0');
-    S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 🥥椰子(苹果)','#ffb3b3');spawnP(best.x+.5,best.y+.5,'leaf',10);
-  }else if(best.o===1){
-    const n=2+(Math.random()<.5?1:0)+(S.tools.axe>=2&&Math.random()<.5?1:0);
-    S.inv.wood+=n;S.dep[k]=S.time+240;floatText(best.x+.5,best.y,'+'+n+' 木材','#ffd9a0');
-    /* 3.3 新原木/树叶掉落:按树种掉原木方块,树叶小概率掉落 */
-    try{const sp=typeof tree30Species==='function'?tree30Species(best.x,best.y,getB(best.x,best.y)):'oak';
-      const logK={spruce:'spruceLog',birch:'birchLog',jungle:'jungleLog',cherry:'cherryLog'}[sp];
-      if(logK){S.inv[logK]=(S.inv[logK]||0)+1;spawnDrop(best.x+.5,best.y+.5,logK,1);}
-      const leafK={oak:'oakLeaves',spruce:'spruceLeaves',birch:'birchLeaves',cherry:'cherryLeaves',jungle:'jungleLeaves',mangrove:'mangroveLeaves'}[sp];
-      if(leafK&&Math.random()<.35){S.inv[leafK]=(S.inv[leafK]||0)+1;spawnDrop(best.x+.5,best.y+.5,leafK,1);}
-    }catch(e){}
-    if(Math.random()<.3){S.inv.apple+=1;floatText(best.x+.5,best.y-.6,'+1 苹果','#ffb3b3');}
-  }else if(best.o===7){
-    S.inv.diamond+=1;S.dep[k]=S.time+3600;floatText(best.x+.5,best.y,'+1 💎 钻石!','#aef3ff');
-    if(Math.random()<.2){S.inv.diamond+=1;floatText(best.x+.5,best.y-.6,'+1 💎 钻石!','#aef3ff');}
-  }else if(best.o===6){
-    const n=1+(Math.random()<.5?1:0)+(S.tools.pick>=2&&Math.random()<.5?1:0);
-    S.inv.rawIron+=n;S.dep[k]=S.time+420;floatText(best.x+.5,best.y,'+'+n+' 粗铁(熔炉烧成铁)','#ffc38a');
-    if(Math.random()<.15){S.inv.gold+=1;floatText(best.x+.5,best.y-.6,'+1 金','#ffe27a');}
-  }else{
-    const n=1+(Math.random()<.5?1:0)+(S.tools.pick>=2&&Math.random()<.5?1:0);
-    S.inv.stone+=n;S.dep[k]=S.time+300;floatText(best.x+.5,best.y,'+'+n+' 石头','#d6e2ee');
-    if(Math.random()<.25){S.inv.coal+=1;floatText(best.x+.5,best.y-.6,'+1 煤炭','#cfcfcf');}
-  }
+  gatherObj(best.x,best.y,best.o); /* 与所有武器共用采集段 */
 }
 function tileOverlapsEntity(tx,ty,ex,ey,r){
   const cx=Math.max(tx,Math.min(ex,tx+1)),cy=Math.max(ty,Math.min(ey,ty+1));
@@ -4194,6 +4597,10 @@ if(spellFx.length>40)spellFx.shift();
 spellFx.push(Object.assign({kind,x,y,t:0,dur:dur||.6,col:col||'210,170,255'},extra||{}));
 }
 function updateSpellFx(dt){
+/* 法术冷却全地图递减:updateSpellFx 由 07 updateCore 无条件调用(地下城/
+   两界/主世界都跑);旧版递减在 updateNpcs 里,而 07 地下城分支
+   if(!inDg())updateNpcs(dt) 跳过它,地下城施法后冷却永不恢复。 */
+spellCd=Math.max(0,spellCd-dt);
 for(let i=spellFx.length-1;i>=0;i--){const f=spellFx[i];f.t+=dt;
 if(f.kind==='cloud'||f.kind==='grove'){
 f.tick=(f.tick||0)-dt;
@@ -4474,7 +4881,6 @@ function tryNpcVisit(){
   if(mageHouse&&!npcs.some(n=>n.kind==='mage')&&Math.random()<.15+(mageHouse.lamp?.06:0))spawnNpc('mage',mageHouse);
 }
 function updateNpcs(dt){
-  spellCd=Math.max(0,spellCd-dt);
   houseT-=dt;if(houseT<=0){houseT=2;
     const hk=Math.floor(S.px)+','+Math.floor(S.py);
     if(hk!==updateNpcs._hk||stIndexDirty){updateNpcs._hk=hk;findHouses();}
@@ -4596,7 +5002,7 @@ function goodsFor(npc){
   if(npc.kind==='farmer')return [
     {item:'bread',n:2,price:2,desc:'面包,回35饱食+6生命'},
     {item:'seedWheat',n:4,price:1,desc:'麦种:背包点开种在面前草地,成熟按F收获'},
-    {item:'berry',n:6,price:1,desc:'浆果,回饱食'},
+    {item:'berry',n:4,price:1,desc:'浆果,回饱食'}, /* 收购5颗1金(0.2/颗)<出售成本4颗1金(0.25/颗),堵买6卖5套利 */
     {item:'apple',n:3,price:2,desc:'苹果,回饱食和少量生命'},
     {item:'meat',n:2,price:3,desc:'鹿肉,大补饱食'},
     {item:'bandage',n:1,price:2,desc:'按Q回30生命'},
@@ -4719,6 +5125,13 @@ function buyGood(g){
     toast('卖出 '+(INV_NAME_MAP[g.sell]||g.sell)+' ×'+g.n+',得到 🟡金 ×'+g.price);
     SFX.chest();vibrate(15);updateHud();save();renderTrade();return;
   }
+  /* 陈旧货单防护:升级类货单只在当前等级恰为目标-1时成交,同一货单
+     重复触发(双击/面板未刷新)不得重复扣金却不升级。 */
+  if(g.toolUp&&(S.tools[g.toolUp]||0)!==g.tier-1){toast('这件已经升级过了');renderTrade();return;}
+  if(g.armorUp&&(S.armor||0)!==g.armorUp-1){toast('铠甲已经升级过了');renderTrade();return;}
+  if(g.weaponUp&&((S.weapons&&S.weapons[g.weaponUp])||0)!==g.tier-1){toast('这件武器已经升级过了');renderTrade();return;}
+  if(g.repair&&S.hp>=maxHp()&&(S.mana||0)>=maxMana()&&!(S.curseT>0)&&!(S.burnT>0)&&!(S.slowT>0)){
+    toast('状态全满,不用修理休息');return;}
   if((S.inv[goodCur(g)]||0)<g.price){toast(goodCurName(g)+'不够,需要 '+g.price+' '+goodCurName(g)+(goodCur(g)==='magicStone'?'(击败Boss/遗迹宝箱获得)':'(挖铁矿/雪地有机会掉金,农民收购作物也给金)'));return;}
 if(g.weaponUp&&!weaponAllowed(g.weaponUp)){toast('🔒 '+WEAPON_DEFS[g.weaponUp].name+'不属于'+className()+',铁匠不卖给外行');return;}
 if(g.staff&&S.cls&&S.cls!=='mage'&&S.cls!=='tri'){toast('🔒 法杖是法师专属,'+className()+'不能买');return;}
@@ -4773,6 +5186,15 @@ if((S.inv[k]||0)<1){toast('没有这本附魔书,找魔导士用魔法石买或�
 if(!enchantInfo()){toast('需要站在附魔台旁边才能用附魔书');return;}
 const armorEffect=en.slot==='armor';
 if(armorEffect&&!(S.armor>0)&&!(S.robe>0)){toast('先有一套铠甲或法袍再附魔');return;}
+/* 附魔覆盖防护:低级书/同级同名书不得静默覆盖更强附魔并删掉双附魔第二条,
+   拒绝时不消耗附魔书(旧版Lv1书覆盖Lv3双附魔,书还被吃掉)。 */
+{
+const slotKey=armorEffect?'armor':'weapon';
+const cur=S.ench&&S.ench[slotKey],cur2=S.ench&&S.ench[slotKey+'2'];
+const curLv=cur?(cur.lv||1):0;
+if(cur&&(info.lv<curLv||cur2||(cur.id===en.id&&curLv>=info.lv))){
+toast('✨ 现有附魔更强:'+(cur.name||cur.id)+' Lv'+curLv+(cur2?'+'+(cur2.name||cur2.id)+' Lv'+(cur2.lv||1):'')+',用这本 Lv'+info.lv+' 书会降级覆盖,已保留附魔书');return;}
+}
 S.inv[k]--;
 if(armorEffect){S.ench.armor={id:en.id,name:en.name,lv:info.lv};delete S.ench.armor2;}
 else{S.ench.weapon={id:en.id,name:en.name,lv:info.lv};delete S.ench.weapon2;}
@@ -4812,7 +5234,8 @@ const key=S.selSpell&&S.spells[S.selSpell]?S.selSpell:list[0];
 S.selSpell=key;
 const def=SPELL_DEFS[key],cost=spellCost(def);
 if((S.mana||0)<cost){toast('魔法不够释放'+def.name+'(需'+cost+',现'+Math.floor(S.mana)+'),等蓝条回复或喝魔法药水');return;}
-if(def.kind==='heal'&&S.hp>=100&&def.tier<3){toast('生命已满,不用治疗');return;}
+if(def.kind==='heal'&&S.hp>=maxHp()&&def.tier<3){toast('生命已满,不用治疗');return;}
+if(def.kind==='shield'&&(S.shieldHp||0)>=160){toast('护盾已满,不用再叠');return;}
 let targets=[];
 if(def.kind==='bolt'){
 let pool=[...slimes].filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<10.5);
@@ -4885,7 +5308,9 @@ addSpellFx('pillar',S.px,S.py,1.1,ELEM_COL.heal);
 spawnP(S.px,S.py,'star',26);
 floatText(S.px,S.py-.9,'💚 +'+amt+' 生命','#a8f0c0');SFX.eat();
 }else if(def.kind==='swift'){
-S.swiftT=Math.max(S.swiftT||0,def.dur);S.swiftUp=def.up;
+/* 弱迅捷不得覆盖强迅捷的加速幅度(旧版swift3后swift1把+65%降成+30%) */
+S.swiftUp=Math.max((S.swiftT>0?(S.swiftUp||0):0),def.up);
+S.swiftT=Math.max(S.swiftT||0,def.dur);
 if(def.tier===3)S.safeT=Math.max(S.safeT||0,1.2);
 addSpellFx('rune',S.px,S.py,.9,ELEM_COL.swift);
 floatText(S.px,S.py-.9,def.icon+' '+def.name+' 移速+'+Math.round(def.up*100)+'%','#aef3ff');SFX.berry();
@@ -4908,7 +5333,7 @@ if(!isBoss(e)&&!collide(e.x+dx/dd*1.8,e.y+dy/dd*1.8,.28)){e.x+=dx/dd*1.8;e.y+=dy
 damageMonster(e,d);}
 if(def.elem==='nature'){S.hp=Math.min(maxHp(),S.hp+6);floatText(S.px,S.py-.9,'🌿 +6 生命','#a8f0c0');}
 if(def.elem==='holy'){S.hp=Math.min(maxHp(),S.hp+20);addSpellFx('pillar',S.px,S.py,1,ELEM_COL.holy);floatText(S.px,S.py-.9,'☀️ +20 生命','#fff6c0');}
-if(def.elem==='wind'){S.swiftT=Math.max(S.swiftT||0,def.tier===3?7:4);S.swiftUp=.45;
+if(def.elem==='wind'){S.swiftUp=Math.max((S.swiftT>0?(S.swiftUp||0):0),.45);S.swiftT=Math.max(S.swiftT||0,def.tier===3?7:4);
 if(def.tier===3){S.shieldHp=Math.min(160,(S.shieldHp||0)+25);S.shieldT=Math.max(S.shieldT||0,12);}floatText(S.px,S.py-.9,'🌪️ 疾风加速','#dff6ff');}
 addSpellFx('rune',S.px,S.py,.9,ELEM_COL[def.elem]);SFX.rockBreak();vibrate(30);
 }else if(def.kind==='grove'){
@@ -5127,7 +5552,7 @@ const RECIPES=[
   {id:'steelBoat',give:['steelBoat',1],name:'🚢 钢铁船',cost:{steel:6,iron:4,plank:4},desc:'航行快+船舱储物+撞击伤害',req:'blast'},
   {id:'crystalLamp',give:['lamp',1],name:'🔮 水晶灯',cost:{magicCrystal:2,stick:2},desc:'地下城水晶做的灯,照明驱怪',req:'table'},
 {id:'infShardIngot',give:['infIngot',1],name:'♾️ 无尽锭(碎片合成)',cost:{infShard:4,magicCrystal:2},desc:'无尽碎片×4+魔法水晶×2',req:'blast'},
-{id:'mineArmor',armor:9,name:'💎 矿主铠甲',cost:{mineHeart:1,infIngot:2,steel:4},desc:'减伤84%,深渊矿主之心锻造',req:'blast'},
+{id:'mineArmor',tool:'armor',tier:9,name:'💎 矿主铠甲',cost:{mineHeart:1,infIngot:2,steel:4},desc:'减伤84%,深渊矿主之心锻造',req:'blast'},
 {id:'minePick',tool:'pick',tier:6,name:'⛏️ 无尽镐(矿主)',cost:{mineHeart:1,diamond:2,steel:2},desc:'挖矿极快,矿主之心锻造',req:'blast'},
 {id:'enchArmor',ench:'armor',name:'✨ 附魔铠甲',cost:{magicStone:1},desc:'附魔台旁:荆棘/迅捷/锋利',req:'ench'},
   {id:'redBrick',cat:'🧱 新方块',give:['redBrick',2],name:'🧱 红砖 ×2',cost:{clay:2,stone:2},desc:'红砖方块',req:'table'},
@@ -5215,7 +5640,7 @@ function recipeLocked(r){return r.req&&!nearStation(r.req);}
 function renderCraftPanelBase368(){
   const panel=$('craft');
   if(!panel||!craftOpen)return;
-  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.weapons,S.ench,invCat(),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench')]);
+  const sig=JSON.stringify([S.inv,S.tools,S.armor,S.weapons,S.ench,invCat(),nearStation('table'),nearStation('furnace'),nearStation('blast'),nearStation('ench'),nearStation('infTable'),nearStation('infFurnace'),nearStation('infBlast')]);
   if(sig===craftSig)return;
   craftSig=sig;
   panel.innerHTML='<div style="grid-column:1/-1;font-weight:700;font-size:13px">制作 <span style="color:#7a5f36;font-weight:400">再点一次“制作”或按 C 关闭</span></div>';
@@ -5263,6 +5688,22 @@ function enchantInfo(){
 }
 function craftTool(r){
 if(S.dead>0||!running)return;
+if(!r||typeof r!=='object')return;
+/* 扣材料前校验输出+职业门控:旧版矿主铠甲写 armor:9(无 tool/give/ench),
+   craftTool 照扣材料却不产出任何东西,材料被吞。输出形态不合法或
+   职业不符一律在扣料前拒绝。 */
+if(!classRecipeOk(r)){toast('🔒 '+r.name+'不属于'+className()+'的制作线,不能制作');return;}
+{
+  const costOk=r.cost&&typeof r.cost==='object'&&Object.values(r.cost).every(n=>Number.isFinite(n)&&n>=0);
+  let outOk=false;
+  if(Array.isArray(r.give))outOk=typeof r.give[0]==='string'&&Number.isFinite(r.give[1])&&r.give[1]>0;
+  else if(r.ench)outOk=r.ench==='weapon'||r.ench==='armor';
+  else if(r.tool==='armor')outOk=Number.isFinite(r.tier)&&r.tier>0;
+  else if(r.tool==='robe')outOk=!!ROBE_DEFS[r.tier];
+  else if(r.tool&&S.weapons&&r.tool in S.weapons)outOk=Number.isFinite(r.tier)&&r.tier>0;
+  else if(r.tool&&S.tools&&r.tool in S.tools)outOk=Number.isFinite(r.tier)&&r.tier>0;
+  if(!costOk||!outOk){toast('⚠️ 配方异常:'+(r.name||r.id||'未知')+'没有合法产出,未扣除材料');return;}
+}
 if(r.cls&&S.cls!==r.cls&&S.cls!=='tri'){toast('🔒 '+r.name+'是'+CLASS_DEFS[r.cls].name+'专属武器线,'+className()+'不能制作');return;}
 if(r.id==='triWeapon'){
 if(S.cls!=='tri'){toast('🔒 无尽·三相终焉只有荒野三相者能合成');return;}
@@ -5272,7 +5713,11 @@ if(r.tool&&ownedTier(r)>=r.tier){toast('已经有'+r.name+'了');return;}
   if(r.ench==='armor'&&!(S.armor>0)&&!(S.robe>0)){toast('先制作一套铠甲或法袍再附魔');return;}
   let enchInfo=null;
   if(r.ench){enchInfo=enchantInfo();if(!enchInfo){toast('需要站在附魔台旁边才能附魔');return;}
-    if(S.inv.magicStone<enchInfo.cost){toast('附魔等级'+enchInfo.lv+'需要魔法石×'+enchInfo.cost);return;}}
+    if(S.inv.magicStone<enchInfo.cost){toast('附魔等级'+enchInfo.lv+'需要魔法石×'+enchInfo.cost);return;}
+    /* 附魔覆盖防护:低级附魔台不得随机覆盖更高级/双附魔,扣石前拒绝 */
+    const curEn=S.ench&&S.ench[r.ench],curEn2=S.ench&&S.ench[r.ench+'2'];
+    if(curEn&&(enchInfo.lv<(curEn.lv||1)||(curEn2&&enchInfo.lv<3))){
+      toast('✨ 现有附魔更强:'+(curEn.name||curEn.id)+' Lv'+(curEn.lv||1)+(curEn2?'+'+(curEn2.name||curEn2.id):'')+',当前附魔台等级'+enchInfo.lv+'附魔会降级覆盖,未扣除魔法石');return;}}
   if(recipeLocked(r)){toast('需要站在'+(r.req==='table'?'制作台':r.req==='blast'?'高炉':r.req==='ench'?'附魔台':'熔炉')+'旁边才能做');return;}
 if(r.scribeTier&&scribeLocked(r)){const ei=enchantInfo();toast('📜 抄写'+['','初级','中级','高级'][r.scribeTier]+'书需要附魔台结构等级'+r.scribeTier+(ei?'(现等级'+ei.lv+',书架'+ei.shelf+'/8 营火'+ei.fire+' 法阵'+ei.fancy+'/4)':''));return;}
   if(!canAfford(r.cost)){toast('材料不够:'+costText(r.cost));return;}
@@ -5338,8 +5783,10 @@ function audioApply(){
   const c=AU.ctx;if(!c)return;
   const t=c.currentTime;
   AU.master.gain.setTargetAtTime(AU.mute?0:1,t,.05);
-  AU.musicBus.gain.setTargetAtTime(AU.mv*.5*(AU.menu?.55:1),t,AU.menu?.3:1.2);
-  AU.sfxBus.gain.setTargetAtTime(AU.sv*.9,t,.05);
+  const _mv=Number.isFinite(AU.mv)?Math.min(1,Math.max(0,AU.mv)):0;
+  const _sv=Number.isFinite(AU.sv)?Math.min(1,Math.max(0,AU.sv)):0;
+  AU.musicBus.gain.setTargetAtTime(_mv*.5*(AU.menu?.55:1),t,AU.menu?.3:1.2);
+  AU.sfxBus.gain.setTargetAtTime(_sv*.9,t,.05);
 }
 function audioMenu(on){AU.menu=on;audioApply();}
 function audioInit(){
@@ -5367,6 +5814,9 @@ function audioInit(){
 }
 function tone(f,dur,type,vol,delay,o){
   const c=AU.ctx;if(!c||AU.mute)return;
+  /* F4:vol<=0/非有限时 exponentialRampToValueAtTime(0) 抛
+     NotSupportedError;静音音量直接不发声,正音量钳到 .0001 以上 */
+  if(!(vol>0)||!(dur>0)||!(f>0))return;vol=Math.max(.0001,vol);
   const t=c.currentTime+(delay||0),osc=c.createOscillator(),g=c.createGain();
   osc.type=type;osc.frequency.setValueAtTime(f,t);
   if(o&&o.slide)osc.frequency.exponentialRampToValueAtTime(Math.max(20,o.slide),t+dur);
@@ -5375,9 +5825,10 @@ function tone(f,dur,type,vol,delay,o){
 }
 function noise(dur,vol,delay,ftype,f0,q,f1){
   const c=AU.ctx;if(!c||AU.mute)return;
+  if(!(vol>0)||!(dur>0)||!(f0>0))return;vol=Math.max(.0001,vol);
   const t=c.currentTime+(delay||0),src=c.createBufferSource(),flt=c.createBiquadFilter(),g=c.createGain();
   src.buffer=AU.noise;flt.type=ftype;flt.Q.value=q||1;flt.frequency.setValueAtTime(f0,t);
-  if(f1)flt.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  if(f1>0)flt.frequency.exponentialRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   src.connect(flt);flt.connect(g);g.connect(AU.sfxBus);
   src.start(t,Math.random()*1.5);src.stop(t+dur+.05);
@@ -5442,6 +5893,7 @@ const DAYP=[[48,52,55,59],[45,48,52,55],[41,45,48,52],[43,47,50,53]];
 const NIGHTP=[[45,52,55,59],[41,48,52,57],[48,52,55,60],[43,50,55,59]];
 const DAYS=[67,69,72,74,76,79,81,84],NIGHTS=[57,60,62,64,67,69,72,74];
 function padNote(freq,t,len,vol,cut){
+  if(!(vol>0)||!(len>0)||!(freq>0))return;vol=Math.max(.0001,vol);
   const c=AU.ctx,g=c.createGain(),f=c.createBiquadFilter();
   f.type='lowpass';f.frequency.value=cut;
   g.gain.setValueAtTime(.0001,t);
@@ -5455,6 +5907,7 @@ function padNote(freq,t,len,vol,cut){
   }
 }
 function pluck(freq,t,vol,dur,type){
+  if(!(vol>0)||!(dur>0)||!(freq>0))return;vol=Math.max(.0001,vol);
   const c=AU.ctx,o=c.createOscillator(),g=c.createGain();
   o.type=type||'triangle';o.frequency.value=freq;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
@@ -5525,6 +5978,9 @@ function toggleMute(){
   audioInit();audioApply();audioSaveSettings();muteIcon();
   toast(AU.mute?'声音已关闭':'声音已打开');
 }
+/* 探针面:全游戏在单一 IIFE 内,音频内部函数外不可达;
+   导出只读引用供验收音量 0 不抛错(与 __wilds 探针面同例) */
+try{window.__wildsAudio={AU,tone,noise,padNote,pluck,audioInit,audioApply,SFX};}catch(e){}
 function audioBoot(){
   const mb=$('musicVol'),sb=$('sfxVol');
   mb.value=Math.round(AU.mv*100);sb.value=Math.round(AU.sv*100);
@@ -5540,6 +5996,19 @@ function audioBoot(){
 
 /* ---------- input ---------- */
 const K={};let joy={x:0,y:0},joyId=null,joyO=null,rightAct=false,btnAct=false,isTouch=false;
+/* F4 手机捏合冲突:11 号捏合缩放只清摇杆,06 号仍把第二指当
+   点格/新摇杆,捏合时误放误拆误跳。现 06 自行跟踪画布触点:
+   >=2 指进入多指抑制——取消点格与摇杆,后续 move/up 不触发
+   点格动作,直到全部手指抬起才恢复单指操作。 */
+const _touchPtrs=new Set();let _multiTouch=false;
+function _cancelTouchGesture(){
+  joy.x=joy.y=0;joyId=null;joyO=null;
+  const sb=$('stickBase');if(sb)sb.style.display='none';
+  if(tapInfo&&!tapInfo.joy){btnDestroy=false;destroyTarget=null;
+    buildDragLast=null;buildDestroyQueue=[];
+    try{buildDragging=false;}catch(_){}}
+  tapInfo=null;
+}
 let mouseAim=null; /* 鼠标瞄准格{cx,cy,x,y,t}:建造/破坏模式下预览与目标实时跟随 */
 function aimAt(clientX,clientY){
   const tile=screenToTile(clientX,clientY);
@@ -5555,6 +6024,8 @@ function aimAt(clientX,clientY){
   }
   return tile;
 }
+try{window.__wildsTouch=()=>({tap:!!tapInfo,joyId,multi:_multiTouch,
+  ptrs:_touchPtrs.size,joy:{x:joy.x,y:joy.y}});}catch(e){}
 window.addEventListener('keydown',e=>{
   const tg=e.target;
   if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable))return;
@@ -5607,7 +6078,7 @@ else if(m&&!e.repeat)selectPlace(PLACE_KINDS[m[2]==='0'?9:+m[2]-1]);
   if(e.code==='Backslash'&&!e.repeat)selectPlace('bed');
 });
 window.addEventListener('keyup',e=>{K[e.code]=false;});
-window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;});
+window.addEventListener('blur',()=>{for(const k in K)K[k]=false;rightAct=false;leftAct=false;btnAct=false;_touchPtrs.clear();_multiTouch=false;});
 function screenToTile(clientX,clientY){
   const _p=gyroMap(clientX,clientY),sx=_p.x,sy=_p.y;
   const IW=TS*.82,IH=TS*.41,HS=TS*.42;
@@ -5682,7 +6153,10 @@ cv.addEventListener('pointerdown',e=>{
   if(!running)return;
   if(e.pointerType==='touch'){
     isTouch=true;mouseAim=null;app.classList.add('touch');
-    if(joyId!==null){tryJump();return;} // second finger: jump
+    _touchPtrs.add(e.pointerId);
+    if(_touchPtrs.size>=2){_multiTouch=true;_cancelTouchGesture();
+      try{cv.setPointerCapture(e.pointerId);}catch(_){}
+      return;} /* 捏合/多指:抑制点格与摇杆(跳跃用跳跃按钮) */
     if(gyroMap(e.clientX,e.clientY).x>app.clientWidth*.45){ // right side: tap tile to place/destroy
       const tile=interactTileAtScreen(e.clientX,e.clientY)||screenToTile(e.clientX,e.clientY);
       tapInfo={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),tile};
@@ -5731,6 +6205,7 @@ cv.addEventListener('pointermove',e=>{
     }
     return;
   }
+  if(_multiTouch||_touchPtrs.size>=2)return; /* 多指期间不点格/不摇杆 */
   if(tapInfo&&e.pointerId===tapInfo.id&&!tapInfo.joy){
     const tile=screenToTile(e.clientX,e.clientY);
     if(tile){
@@ -5759,6 +6234,15 @@ cv.addEventListener('pointermove',e=>{
   $('stickKnob').style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';
 });
 function endPtr(e){
+  if(e.pointerType==='touch'){
+    _touchPtrs.delete(e.pointerId);
+    if(_multiTouch){
+      /* 多指手势的抬指不触发点格 up 动作;剩一指也不接管摇杆,
+         全部抬起后才解除抑制 */
+      if(_touchPtrs.size===0)_multiTouch=false;
+      _cancelTouchGesture();return;
+    }
+  }
   if(tapInfo&&e.pointerId===tapInfo.id){
     const quick=performance.now()-tapInfo.t<350&&Math.hypot(e.clientX-tapInfo.x,e.clientY-tapInfo.y)<16;
     if(quick&&tapInfo.tile&&e.type==='pointerup')tapTileAction(tapInfo.tile.x,tapInfo.tile.y,'up');
@@ -5821,7 +6305,7 @@ document.querySelectorAll('.slot').forEach(b=>{
 });
 
 /* ---------- update ---------- */
-let _rescueCd=0,_rescueTgt=null; /* 卡脚救援节流:目标缓存,避免每帧全搜索 */
+let _rescueCd=0,_rescueTgt=null,_pitT=0,_hungerAcc=0; /* 卡脚救援节流:目标缓存,避免每帧全搜索;_pitT=2高坑困住计时 */
 function trySpawnBase368(){
   const di=dayInfo();
   bossCd=Math.max(0,bossCd-1.2);
@@ -5939,10 +6423,104 @@ updateSpellFx(dt);
     try{const _rr=window.__wilds&&window.__wilds.geo&&window.__wilds.geo.riverAt(Math.floor(p.x),Math.floor(p.y));
       if(_rr&&(_rr.dirx||_rr.diry)){const _l=Math.hypot(_rr.dirx,_rr.diry)||1;
         _curX=_rr.dirx/_l*(_rr.speed||.4);_curY=_rr.diry/_l*(_rr.speed||.4);}}catch(e){}
-    const nx=p.x+(ix*bsp+_curX)*dt,ny=p.y+(iy*bsp+_curY)*dt;
-    if(getB(Math.floor(nx),Math.floor(p.y))<2)p.x=nx;
-    if(getB(Math.floor(p.x),Math.floor(ny))<2)p.y=ny;
-    S.boat.vx=mag>.1?ix*bsp:0;S.boat.vy=mag>.1?iy*bsp:0;
+    /* 3.7.2 真修复(船搁浅卡死):旧版只有中心格轴向判定,船体可
+       斜切压进陆地/水上墙,中心进陆地后全向目标都是陆地=永久卡死。
+       现:船体圆半径.45 圆-方碰撞(陆地格+stAt结构件+ARCH部件,
+       水上墙顶出水面才挡,淹没地板可过),对角优先+轴向二分贴障
+       滑动(同人物移动);中心已在陆地/结构内时朝最近水格平滑脱困
+       挪移(不瞬移);船体压障但中心在水时只许不加深嵌入的移动,
+       可自行滑出。 */
+    const _boatR=.45;
+    const _boatPenInfo=(qx,qy)=>{ /* 最大嵌入深度+脱困方向(背离障碍) */
+      let pen=0,ex=0,ey=0;
+      const x0=Math.floor(qx-_boatR),x1=Math.floor(qx+_boatR),
+            y0=Math.floor(qy-_boatR),y1=Math.floor(qy+_boatR);
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const b=getB(x,y);
+        let solid=b>=2;
+        if(!solid){ /* 水格查结构:zTop 出水面才挡(同22游泳口径) */
+          try{solid=zTop(x,y)>-.35;}catch(e){}
+          if(!solid)try{const ap=(typeof archPartAt==='function')?archPartAt(x,y):null;
+            if(ap&&ap.top!==null&&ap.top>.55)solid=true;}catch(e){}
+        }
+        if(!solid)continue;
+        const cx2=Math.max(x,Math.min(qx,x+1)),cy2=Math.max(y,Math.min(qy,y+1));
+        const d=Math.hypot(qx-cx2,qy-cy2);
+        if(d<_boatR){
+          const dep=_boatR-d;pen=Math.max(pen,dep);
+          if(d>1e-6){ex+=(qx-cx2)/d*dep;ey+=(qy-cy2)/d*dep;}
+          else{ex+=(qx-(x+.5))*dep;ey+=(qy-(y+.5))*dep;}
+        }
+      }
+      return{pen,ex,ey};
+    };
+    const _boatPen=(qx,qy)=>_boatPenInfo(qx,qy).pen;
+    const _boatCenterLand=getB(Math.floor(p.x),Math.floor(p.y))>=2
+      ||(()=>{try{return zTop(Math.floor(p.x),Math.floor(p.y))>-.35
+        &&getB(Math.floor(p.x),Math.floor(p.y))<2;}catch(e){return false;}})();
+    if(_boatCenterLand){
+      /* 脱困:环形找最近的无碰撞水格中心,平滑挪过去;玩家输入
+         朝水方向时加速,推反方向也不再卡死(救援优先于输入)。 */
+      let tx=null,ty=null,bd=1e9;
+      const bcx=Math.floor(p.x),bcy=Math.floor(p.y);
+      for(let r=1;r<=8&&tx===null;r++)
+        for(let y=bcy-r;y<=bcy+r;y++)for(let x=bcx-r;x<=bcx+r;x++){
+          if(Math.max(Math.abs(x-bcx),Math.abs(y-bcy))!==r)continue;
+          if(getB(x,y)>=2)continue;
+          const d=Math.hypot(x+.5-p.x,y+.5-p.y);
+          if(d<bd&&_boatPen(x+.5,y+.5)===0){bd=d;tx=x+.5;ty=y+.5;}
+        }
+      if(tx!==null){
+        const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1;
+        const toward=Math.max(0,(ix*dx+iy*dy)/d);
+        const step=Math.min(d,(2.4+toward*bsp)*dt);
+        /* 挪移须真脱困:嵌入深度严格减小(中心在实体内 pen=.45
+           恒定段除外),防借救援挪移蹭穿水上墙(实机探针证实) */
+        const pen0=_boatPen(p.x,p.y),nx2=p.x+dx/d*step,ny2=p.y+dy/d*step;
+        const _rescueOk=(qx,qy)=>{const pp=_boatPen(qx,qy);
+          return pp===0||pp<pen0-.0001||pen0>=_boatR-.001&&pp<=pen0+.001;};
+        if(_rescueOk(nx2,ny2)){p.x=nx2;p.y=ny2;}
+        else if(_rescueOk(nx2,p.y))p.x=nx2;
+        else if(_rescueOk(p.x,ny2))p.y=ny2;
+      }
+    }else{
+      const mx=(ix*bsp+_curX)*dt,my=(iy*bsp+_curY)*dt;
+      const steps=Math.max(1,Math.min(6,Math.ceil(Math.max(Math.abs(mx),Math.abs(my))/.09)));
+      let _pi0=_boatPenInfo(p.x,p.y);
+      if(_pi0.pen>0){ /* 去嵌入:外部推送(32号顺水加速直推S.px,
+           只查 ahead 群系不查结构)会把船蹭进水上墙,每帧沿脱困
+           方向推回,净效果贴墙不穿 */
+        const el=Math.hypot(_pi0.ex,_pi0.ey);
+        if(el>1e-6){const back=Math.min(_pi0.pen,Math.max(.03,3*dt));
+          p.x+=_pi0.ex/el*back;p.y+=_pi0.ey/el*back;
+          _pi0=_boatPenInfo(p.x,p.y);}
+      }
+      const _pen0=_pi0.pen,_bx0=p.x,_by0=p.y;
+      /* 压障脱困只许背离/平行障碍移动:只看嵌入深度不加深会被
+         借道蹭进墙(别处嵌入深时朝墙移动深度未超上限,实机证实) */
+      const _boatOk=(qx,qy)=>{
+        if(_pen0<=0)return _boatPen(qx,qy)===0;
+        if(_boatPen(qx,qy)>_pen0+.001)return false;
+        const el=Math.hypot(_pi0.ex,_pi0.ey);
+        if(el<1e-6)return true;
+        return ((qx-_bx0)*_pi0.ex+(qy-_by0)*_pi0.ey)/el>=-.001;
+      };
+      const _tryBoatAxis=(dx,dy)=>{
+        if(!dx&&!dy)return;
+        if(_boatOk(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;}
+        else{
+          let lo=0,hi=1;
+          for(let i=0;i<6;i++){const mid=(lo+hi)/2;
+            if(_boatOk(p.x+dx*mid,p.y+dy*mid))lo=mid;else hi=mid;}
+          p.x+=dx*lo;p.y+=dy*lo; /* 只前进到贴障点,沿岸滑动 */
+        }
+      };
+      for(let s2=0;s2<steps;s2++){
+        if(_boatOk(p.x+mx/steps,p.y+my/steps)){p.x+=mx/steps;p.y+=my/steps;}
+        else{_tryBoatAxis(mx/steps,0);_tryBoatAxis(0,my/steps);}
+      }
+    }
+    S.boat.vx=dt>0?(p.x-_startX)/dt:0;S.boat.vy=dt>0?(p.y-_startY)/dt:0;
     S.boat.x=p.x;S.boat.y=p.y;
     const spdNow=Math.hypot(S.boat.vx,S.boat.vy);
     if(spdNow>3)for(const e of slimes){
@@ -6020,11 +6598,28 @@ updateSpellFx(dt);
      playerEmbedded 由 22 号地形管线提供,按障碍形状判深陷。 */
   const _embedded=(typeof playerEmbedded==='function')?playerEmbedded()
     :(!S.onBoat&&S.pz<=0&&getB(Math.floor(S.px),Math.floor(S.py))===13);
+  /* 3.7.2 真修复(2高坑兜底救援):四周全超台阶限(邻格可站面均
+     高于脚下1.55)且无梯子=真困住。贴墙跳攀爬(22)是第一自救,
+     连续困住3秒仍出不去(没发现攀爬/体力不足)才扩救援挪移,
+     不抢正常玩法;任一方向可走/跳起/入水即清计时。 */
+  let _pitStuck=false,_pitCx=Math.floor(S.px),_pitCy=Math.floor(S.py);
+  try{
+    const _cx=_pitCx,_cy=_pitCy;
+    const _trapped=!_embedded&&!S.onBoat&&S.pz<=0&&getB(_cx,_cy)>=2
+      &&!(typeof flying!=='undefined'&&flying)
+      &&!(typeof riding!=='undefined'&&riding)
+      &&[[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy])=>
+        zSurf(_cx+dx,_cy+dy)>playerFeetZ()+1.55)
+      &&!nearLadder(S.px,S.py); /* 梯子检查放最后短路,平地不扫 */
+    _pitT=_trapped?_pitT+dt:0;
+    _pitStuck=_trapped&&_pitT>=3;
+  }catch(e){_pitT=0;}
+  const _needRescue=_embedded||_pitStuck;
   /* lastSafe 只记真正无碰撞的位置:贴墙站立时身体圆与墙相切,
      playerCollide 为真,那种位置作救援兜底会被自己的检查否掉 */
-  if(!S.onBoat&&S.pz<=0&&!_embedded){_rescueTgt=null;
+  if(!S.onBoat&&S.pz<=0&&!_needRescue){_rescueTgt=null;
     if(!playerCollide(S.px,S.py))lastSafePos={x:S.px,y:S.py};}
-  if(_embedded){
+  if(_needRescue){
     pvx=0;pvy=0; /* 救援期间清速度:不与救援位移对顶,脱困后不凭惯性再嵌回去 */
     if(_rescueTgt){ /* 目标已被新障碍占住则放弃重搜,不往碰撞点里挪 */
       const keepX=S.px,keepY=S.py;S.px=_rescueTgt.x;S.py=_rescueTgt.y;
@@ -6042,7 +6637,15 @@ updateSpellFx(dt);
         for(let a=0;a<16;a++){
           const nx=S.px+Math.cos(a/16*6.2832)*r,ny=S.py+Math.sin(a/16*6.2832)*r;
           const keepX=S.px,keepY=S.py;S.px=nx;S.py=ny;
-          const ok=!playerCollide(nx,ny)&&getB(Math.floor(nx),Math.floor(ny))>=2;
+          /* 陆地救援目标须陆地;游泳嵌入水上结构时目标可回深水
+             无碰撞点(3.7.2),不把游泳者硬挪上岸 */
+          const _nb=getB(Math.floor(nx),Math.floor(ny));
+          /* 坑救援目标必须落在坑外格:坑内近点本就无碰撞,
+             旧搜索会选坑内.12格点原地打转(实机探针证实) */
+          const _outsidePit=!_pitStuck||_embedded
+            ||Math.floor(nx)!==_pitCx||Math.floor(ny)!==_pitCy;
+          const ok=_outsidePit&&!playerCollide(nx,ny)
+            &&(_nb>=2||(_nb===0&&getB(Math.floor(keepX),Math.floor(keepY))===0));
           S.px=keepX;S.py=keepY;
           if(ok&&r<bestD){best={x:nx,y:ny};bestD=r;}
         }
@@ -6089,7 +6692,9 @@ updateSpellFx(dt);
 
   S.food=Math.max(0,S.food-dt*.35*(sprint?1.6:1));
   charTickStamina(dt,sprint&&moved,moved,crouching);
-  if(S.food<=0)hurtPlayer(dt*1.2,true);
+  if(S.food>0)_hungerAcc=0;
+  if(S.food<=0){_hungerAcc+=dt*1.2; /* quiet真伤整数化:旧版逐帧扣小数血,HUD/浮字与实际不一致 */
+    if(_hungerAcc>=1){const _hn=Math.floor(_hungerAcc);_hungerAcc-=_hn;hurtPlayer(_hn,true);}}
   else if(S.food>40&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+dt*.6);
   if(nearestFire(S.px,S.py,3.5,true)&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+dt*2);
 
@@ -6111,6 +6716,7 @@ updateSpellFx(dt);
   audioAmbient(dt,di);
 
   const playerSafe=inSpawnZone(S.px,S.py)||portalSafeAt(S.px,S.py);
+  const _inDgNow=inDg(); /* 地下城无日光:试炼怪不得被日照烧死自动清波 */
   for(let i=slimes.length-1;i>=0&&!(typeof MP!=='undefined'&&MP.guest);i--){
     const e=slimes[i],dx=S.px-e.x,dy=S.py-e.y,d=Math.hypot(dx,dy)||1;
     /* AI tiering: far, calm monsters tick at 1/4 rate with scaled dt;
@@ -6124,7 +6730,7 @@ updateSpellFx(dt);
     e.vh=e.vh===undefined?ghE:e.vh+(ghE-e.vh)*Math.min(1,dt*5);
     const eDt=dt*(e._dtMul||1);
     e.cd=Math.max(0,e.cd-eDt);e.ph+=eDt;
-    if((!isBoss(e)&&d>40&&!e.mythRealm)||(isBoss(e)&&!e.engaged&&d>72&&!e.dg)||e.hp<=0){slimes.splice(i,1);continue;}
+    if((!isBoss(e)&&d>40&&!e.mythRealm&&!e.trial34)||(isBoss(e)&&!e.engaged&&d>72&&!e.dg)||e.hp<=0){slimes.splice(i,1);continue;} /* trial34 远距不清除:否则离开试炼密室即自动推进波次远程领奖 */
     if(e.hx===undefined){e.hx=e.x;e.hy=e.y;}
     // bosses are passive: only a quest + the player's own attack engages them
     const aggroRange=isBoss(e)?0:(crouching?3.5:12),leashRange=isBoss(e)?27:19;
@@ -6140,7 +6746,7 @@ updateSpellFx(dt);
       else{e.aggro=false;e.returning=true;}
     }
     if(isBoss(e)&&!e.engaged&&d<16)maybeBossIntro(e.kind);
-    if(di.dark<.15&&!e.mythRealm&&(e.kind==='slime'||e.kind==='zombie'||e.kind==='spider'||e.kind==='skeleton'||!e.kind))e.hp-=eDt*.8;
+    if(di.dark<.15&&!_inDgNow&&!e.mythRealm&&!e.trial34&&(e.kind==='slime'||e.kind==='zombie'||e.kind==='spider'||e.kind==='skeleton'||!e.kind))e.hp-=eDt*.8;
     let vx=0,vy=0;
     const f=isBoss(e)||e.kind==='skeleton'||e.kind==='firebug'||e.kind==='magmaSlime'||e.kind==='gargoyle'?null:nearestFire(e.x,e.y,5.5);
     if(isBoss(e)&&!e.engaged){e.burnT=0;e.poisonT=0;}
@@ -6157,19 +6763,19 @@ updateSpellFx(dt);
     const spd=(isBoss(e)?BOSS_DEFS[e.kind].speed*(e.enraged?1.45:1):DG_MONSTERS[e.kind]?DG_MONSTERS[e.kind].speed:e.kind==='zombie'?2.0:e.kind==='skeleton'?1.7:e.kind==='spider'?2.7:e.kind==='ghost'?2.4:e.kind==='vine'?1.2:e.kind==='firebug'?2.5:e.kind==='frostling'?2.1:e.kind==='swampling'?1.55:1.8)*(e.slowT>0?.45:1)*(e.freezeT>0?0:1);
     const bossMove=isBoss(e)?updateBoss(e,dt,d,dx,dy):null;
     if(bossMove){vx=bossMove[0]*(e.freezeT>0?0:1);vy=bossMove[1]*(e.freezeT>0?0:1);}
-    else if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;e.hp-=dt*1.2;}
+    else if(f){const fx=e.x-f.x,fy=e.y-f.y,fd=Math.hypot(fx,fy)||1;vx=fx/fd*2.2;vy=fy/fd*2.2;if(!e.trial34)e.hp-=dt*1.2;} /* 试炼怪避火不烧死,防自动清波 */
     else if((e.kind==='skeleton'||e.kind==='minerSkeleton')&&e.aggro){
       if(d<4.5){vx=-dx/d*spd;vy=-dy/d*spd;}
       else if(d>8){vx=dx/d*spd;vy=dy/d*spd;}
       if(d<10&&e.cd<=0&&!losBlocked(e.x,e.y,S.px,S.py)){
         e.cd=2.2;
-        arrows.push({x:e.x,y:e.y,vx:dx/d*9,vy:dy/d*9,t:1.6});
+        arrows.push({x:e.x,y:e.y,vx:dx/d*9,vy:dy/d*9,t:1.6,z:entZ(e)+1.2});
         SFX.swing();
       }
     }
     else if(e.kind==='vine'&&e.aggro){
       if(d>5){vx=dx/d*spd;vy=dy/d*spd;}
-      if(d<7&&e.cd<=0){e.cd=2.4;arrows.push({x:e.x,y:e.y,vx:dx/d*8,vy:dy/d*8,t:1.2,kind:'vine'});SFX.swing();}
+      if(d<7&&e.cd<=0&&!losBlocked(e.x,e.y,S.px,S.py)){e.cd=2.4;arrows.push({x:e.x,y:e.y,vx:dx/d*8,vy:dy/d*8,t:1.2,kind:'vine',z:entZ(e)+1.2});SFX.swing();}
     }
     else if(e.aggro){vx=dx/d*spd;vy=dy/d*spd;}
     else if(isBoss(e)){
@@ -6192,8 +6798,11 @@ updateSpellFx(dt);
     if((vx||vy)&&e.kind!=='ghost'&&e.kind!=='vine'&&!(e.burrowT>0)&&!(e.leapT>0)){
       const spdNow=Math.hypot(vx,vy);
       let gx=S.px,gy=S.py;
-      if(f){gx=e.x+vx/spdNow*7;gy=e.y+vy/spdNow*7;}
-      else if(!e.aggro&&!bossMove){gx=(e.tx!==undefined&&isBoss(e))?e.tx:e.hx;
+      if(f||e.kind==='skeleton'||e.kind==='minerSkeleton'||bossMove){
+        /* 远程风筝/Boss走位:寻路目标沿意图速度方向。旧版一律以玩家为目标,
+           骷髅后退拉距被A*改成冲向玩家贴脸(实机探针:骷髅贴到0.22格) */
+        gx=e.x+vx/spdNow*7;gy=e.y+vy/spdNow*7;}
+      else if(!e.aggro){gx=(e.tx!==undefined&&isBoss(e))?e.tx:e.hx;
         gy=(e.ty!==undefined&&isBoss(e))?e.ty:e.hy;}
       const dir=pathSteer(e,gx,gy,eDt,isBoss(e)?'boss':undefined,
         {range:isBoss(e)?24:20,replan:isBoss(e)?1.1:1.6});
@@ -6247,7 +6856,7 @@ updateSpellFx(dt);
       if(!e.returning)e.stuckCount=0;
     }
     const reach=isBoss(e)?1.35:.8;
-    if(e.kind!=='skeleton'&&e.kind!=='minerSkeleton'&&e.aggro&&d<reach&&e.cd<=0&&!(e.burrowT>0)){
+    if(e.kind!=='skeleton'&&e.kind!=='minerSkeleton'&&e.aggro&&d<reach&&e.cd<=0&&!(e.burrowT>0)&&(d<.9||!losBlocked(e.x,e.y,S.px,S.py))){ /* Boss reach1.35 旧版可隔墙打人 */
       hurtPlayer(isBoss(e)?BOSS_DEFS[e.kind].dmg*(e.enraged?1.3:1):DG_MONSTERS[e.kind]?DG_MONSTERS[e.kind].dmg+(e.dg?Math.floor((e.dg-1)*1.5):0):e.kind==='zombie'?15:e.kind==='spider'?7:e.kind==='ghost'?11:e.kind==='vine'?8:e.kind==='firebug'?10:e.kind==='frostling'?9:e.kind==='swampling'?11:9);
       if(e.kind==='firebug')S.burnT=1.6;
       if(e.kind==='frostling')S.slowT=Math.max(S.slowT||0,1.6);
@@ -6270,7 +6879,10 @@ updateSpellFx(dt);
     }
     if(a.kind==='bomb'){a.z=Math.max(0,(a.z||1)-dt*1.15);if(Math.random()<dt*18)spawnP(a.x,a.y,'smoke',1);}
     if(a.elem&&Math.random()<dt*30)spawnP(a.x,a.y,a.elem==='fire'?'flame':a.elem==='frost'?'frost':a.elem==='poison'?'poison':a.elem==='earth'?'dust':a.elem==='bolt'?'spark':a.elem==='nature'?'leaf':a.elem==='heal'?'star':'star',1);
-if(a.homing){let bt=null,bd=9;for(const e of slimes){const d=Math.hypot(e.x-a.x,e.y-a.y);if(d<bd){bd=d;bt=e;}}
+if(a.homing){let bt=null,bd=9;
+if(a.friendly){for(const e of slimes){if(e.kind==='god'||(isBoss(e)&&!e.engaged))continue;
+const d=Math.hypot(e.x-a.x,e.y-a.y);if(d<bd){bd=d;bt=e;}}}
+else bt={x:S.px,y:S.py}; /* 敌方追踪弹(32号spellProj)旧版追最近怪含发射者,永远打不中玩家 */
 if(bt){const d=Math.hypot(bt.x-a.x,bt.y-a.y)||1,sp=Math.hypot(a.vx,a.vy)||12;
 a.vx+=((bt.x-a.x)/d*sp-a.vx)*Math.min(1,dt*6);a.vy+=((bt.y-a.y)/d*sp-a.vy)*Math.min(1,dt*6);}}
     a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;
@@ -6281,7 +6893,7 @@ a.vx+=((bt.x-a.x)/d*sp-a.vx)*Math.min(1,dt*6);a.vy+=((bt.y-a.y)/d*sp-a.vy)*Math.
 if((a.kind==='boomerang'||a.pierce)&&a.hitSet&&a.hitSet.includes(e))continue;
         if(Math.hypot(a.x-e.x,a.y-e.y)<(isBoss(e)?.85:.5)&&Math.abs((Number.isFinite(a.z)?a.z:playerFeetZ()+1.2)-(entZ(e)+1))<2.2){
           damageMonster(e,a.dmg||3);
-          applyElemHit(e,a);if(a.spell&&SPELL_DEFS[a.spell]){
+          applyElemHit(e,a);if(a.spell&&SPELL_DEFS[a.spell]&&!(isBoss(e)&&!e.engaged)){ /* 被动Boss门控拒绝后不叠燃烧/冰冻/AoE */
 const sd=SPELL_DEFS[a.spell];
 spawnP(e.x,e.y,sd.elem==='fire'?'flame':sd.elem==='frost'?'frost':sd.elem==='poison'?'poison':sd.elem==='earth'?'dust':'star',18);
 addRing(e.x,e.y,sd.aoe?1.4:.8,ELEM_COL[sd.elem]);
@@ -6582,7 +7194,7 @@ function maybeBossIntroBase368(kind){
   });
 })();
 function engageBoss(e){
-  if(!e||e.engaged)return;
+  if(!e||e.engaged||!BOSS_DEFS[e.kind])return; /* 神/帝等非BOSS_DEFS实体误入不崩 */
   e.engaged=true;e.passive=false;e.aggro=true;e.returning=false;
   const def=BOSS_DEFS[e.kind];
   if(e.kind==='bossNightmare'){e.phase=1;const ds=Math.floor(S.time/DAY)*DAY;S.time=ds+DAY*.88;
@@ -6593,7 +7205,7 @@ else toast('⚔️ 讨伐开始:'+def.icon+def.name+'被激怒了!左键攻击,�
   maybeBossIntro(e.kind);
 }
 function disengageBoss(e,why){
-  if(!e)return;
+  if(!e||!BOSS_DEFS[e.kind])return;
   e.engaged=false;e.passive=true;e.aggro=false;e.returning=true;
   e.hp=e.maxHp;e.enraged=false;e.burrowT=0;e.leapT=0;e.burnT=0;e.poisonT=0;
   toast(BOSS_DEFS[e.kind].name+(why||'放弃追击')+',回到领地(血量回满,恢复被动)');
@@ -6603,14 +7215,15 @@ function spawnBossBase368(kind){
   const d=BOSS_DEFS[kind],home=bossHome(kind);
   if(!d||!home)return null;
   // materialise at the fixed home (nearest free tile if a player built there)
-  let bx=home.x,by=home.y;
+  let bx=null,by=null;
   outer:
-  for(let r=0;r<=3;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+  for(let r=0;r<=5;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
     const tx=Math.floor(home.x)+i,ty=Math.floor(home.y)+j;
     if(getB(tx,ty)<2||blockedTile(tx,ty))continue;
     if(Math.hypot(tx+.5-S.px,ty+.5-S.py)<2.2)continue;
     bx=tx+.5;by=ty+.5;break outer;
   }
+  if(bx===null)return null; /* 领地全被建筑/水堵死:等ensureFixedBosses重试,不把Boss塞进墙里变不可达 */
   const e={x:bx,y:by,hx:home.x,hy:home.y,hp:d.hp,maxHp:d.hp,cd:0,ph:Math.random()*6,kind,
     aggro:false,passive:true,engaged:false,wanderT:0,tx:home.x,ty:home.y,
     skillCd:2.2,summonCd:5,burrowT:0,leapT:0,leapX:bx,leapY:by,enraged:false,castT:0,skillAlt:false,returning:false};
@@ -6671,7 +7284,7 @@ function useTotem(item){
 
 function usePotionBase366(k){
   if((S.inv[k]||0)<1){toast('没有这瓶药水,先在制作面板里做');return;}
-  if(k==='potionHp'&&S.hp>=100){toast('生命已满,不用喝');return;}
+  if(k==='potionHp'&&S.hp>=maxHp()){toast('生命已满,不用喝');return;}
 ensureMage();
 if(k==='potionMana'&&(S.mana||0)>=maxMana()-5){toast('魔法已满,不用喝');return;}
   S.inv[k]--;
@@ -6698,7 +7311,7 @@ function explodeBomb(x,y,dmg){
   rebuildFires();updateHud();save();
 }
 function bossShoot(e,ang,speed,kind,dmg,life){
-  arrows.push({x:e.x+Math.cos(ang)*.7,y:e.y+Math.sin(ang)*.7,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,t:life||1.8,kind,dmg,boss:true});
+  arrows.push({x:e.x+Math.cos(ang)*.7,y:e.y+Math.sin(ang)*.7,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,t:life||1.8,kind,dmg,boss:true,z:entZ(e)+1.2});
 }
 function bossSummonBase368(e,kind,n,hp){
   let made=0;
@@ -9089,9 +9702,16 @@ function renderCore(t){
   for(const e of slimes)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('m',e.x+e.y,e);
   for(const e of deer)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('d',e.x+e.y,e);
   for(const e of npcs)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('npc',e.x+e.y,e);
-  if(typeof petEnt!=='undefined'&&petEnt&&S.pet&&S.pet.mode!=='rest')entPush('pet',petEnt.x+petEnt.y);
-  if(typeof mountEnt!=='undefined'&&mountEnt&&S.mount&&!riding)entPush('mount',mountEnt.x+mountEnt.y);
-  if(typeof wildPets!=='undefined')for(const e of wildPets)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('wild',e.x+e.y,e);
+  /* F4 真修复:petEnt/mountEnt/wildPets 是 12 号嵌套 IIFE 局部变量,
+     旧版此处 typeof petEnt 恒 'undefined',宠物/坐骑/野宠从不入
+     深度排序表、drawPets 永不被调用。现经 12 号注册表
+     window.petEnt/mountEnt/wildPets getter 读取真实实体。 */
+  const _petEnt=(typeof window!=='undefined')?window.petEnt:null;
+  const _mountEnt=(typeof window!=='undefined')?window.mountEnt:null;
+  const _wildPets=(typeof window!=='undefined'&&window.wildPets)||[];
+  if(_petEnt&&S.pet&&S.pet.mode!=='rest')entPush('pet',_petEnt.x+_petEnt.y);
+  if(_mountEnt&&S.mount&&!riding)entPush('mount',_mountEnt.x+_mountEnt.y);
+  for(const e of _wildPets)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('wild',e.x+e.y,e);
   const flatDepth=s=>(s.t==='rfloor'||s.t==='road'||s.t==='vfloor'||s.t==='crop')?-.7:(s.t==='roofWood'||s.t==='roofStone'||s.t==='rroof')?.9:0;
   if(stIndexDirty)rebuildStIndex();
   {const cR=Math.ceil(R/16)+1,pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
@@ -9477,6 +10097,17 @@ function renderMiniMarkers(cx,cy){
 
 /* ---------- big map, explored fog & boss hunt tracking ---------- */
 let mapOpen=false,mapCx=0,mapCy=0,mapScale=5,mapFog=true,exploreT=0;
+/* F4 位面地图缩放错位根因:13/24/29 号位面地形用
+   Math.max(2,mapScale) 绘制,13 传送门标记/32 结构图标/09 拖动
+   却用原始 mapScale;mapScale<2 时地形不动、标记与拖动按小比例
+   漂移。统一口径:effectiveScale=位面内至少 2,并把 mapScale
+   本身钳到 effectiveScale,使所有只读 mapScale 的绘制层与
+   拖动/缩放手势共用同一比例(回主世界保留该比例,不再错位)。 */
+function mapEffectiveScale(){
+  const inPlane=(typeof planeAt==='function'&&planeAt()!=='main');
+  return Math.max(inPlane?2:.32,Math.min(16,mapScale));
+}
+function syncMapScale(){mapScale=mapEffectiveScale();return mapScale;}
 const bossTargets={};
 function markExplored(dt){
   exploreT-=dt;if(exploreT>0)return;exploreT=.45;
@@ -9634,6 +10265,7 @@ function drawBigMapPostOuter(){
   bigMapPost32Structs();
 }
 function drawBigMap(){
+  syncMapScale(); /* 先统一比例,缓存键/位面地形/标记同口径 */
   const _c17=bigMap17CacheCheck();
   if(_c17.st!=='hit'){
     bigMap13Draw();
@@ -9653,7 +10285,7 @@ function drawBigMapCore(){
  if(dgFloorNow()){const el=$('bigMapTitle');if(el)el.textContent='⛏️ 地下城 · 第'+dgFloorNow()+'层(已探索区域)';}
   c.setTransform(dpr,0,0,dpr,0,0);
   c.fillStyle='#144574';c.fillRect(0,0,w,h); /* 界外深海底色=深海格色,无边界线 */
-  const sc=mapScale,step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
+  const sc=syncMapScale(),step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
   /* 采样锚定世界网格:拖动/缩放时同一地点色块位置颜色稳定,
      不随中心小数漂移;统一色块渲染(取消平滑虚化图,缩放前后
      同一地点不再两套配色) */
@@ -9844,11 +10476,12 @@ function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
     if(pointers.size===2){
       const pts=[...pointers.values()];
       const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-      if(lastPinch>0&&d>0)mapScale=Math.max(.32,Math.min(16,mapScale*d/lastPinch));
+      if(lastPinch>0&&d>0){mapScale=mapScale*d/lastPinch;syncMapScale();}
       lastPinch=d;
     }else{
       const _v=gyroVec(e.clientX-prev.x,e.clientY-prev.y);
-      mapCx-=_v.x/mapScale;mapCy-=_v.y/mapScale;
+      const _sc=mapEffectiveScale();
+      mapCx-=_v.x/_sc;mapCy-=_v.y/_sc;
     }
     drawBigMap();
   });
@@ -9857,13 +10490,13 @@ function toggleBigMap(){if(mapOpen)closeBigMap();else openBigMap();}
   cv2.addEventListener('pointercancel',endP);
   cv2.addEventListener('wheel',e=>{
     e.preventDefault();
-    mapScale=Math.max(.32,Math.min(16,mapScale*(e.deltaY<0?1.18:.85)));
+    mapScale=mapScale*(e.deltaY<0?1.18:.85);syncMapScale();
     drawBigMap();
   },{passive:false});
   $('bigMapClose').addEventListener('click',closeBigMap);
   $('bigMapFog').addEventListener('click',()=>{mapFog=!mapFog;$('bigMapFog').textContent=mapFog?'🌫️ 迷雾:开':'🗺️ 迷雾:关';drawBigMap();});
-  $('bigMapZoomIn').addEventListener('click',()=>{mapScale=Math.min(16,mapScale*1.3);drawBigMap();});
-  $('bigMapZoomOut').addEventListener('click',()=>{mapScale=Math.max(.32,mapScale/1.3);drawBigMap();});
+  $('bigMapZoomIn').addEventListener('click',()=>{mapScale=mapScale*1.3;syncMapScale();drawBigMap();});
+  $('bigMapZoomOut').addEventListener('click',()=>{mapScale=mapScale/1.3;syncMapScale();drawBigMap();});
   $('bigMapCenter').addEventListener('click',()=>{mapCx=S.px;mapCy=S.py;drawBigMap();});
   const miniEl=$('mini');
   if(miniEl){
@@ -10000,7 +10633,7 @@ function saveMeta(){try{localStorage.setItem(META_KEY,JSON.stringify(meta));}cat
 const CLASS_DEFS={
   warrior:{name:'战士',icon:'⚔️',weapons:['melee','spear','whip','hammer','blade'],desc:'剑/矛/战锤/鞭子 · 重甲全效+受伤-10%',detail:'近战伤害随等级成长,技能:旋风斩/冲锋/格挡反击/震地/狂暴。专属武器线:荒野剑刃→无尽剑刃。法袍减伤减半,不能用法杖法术书与弓枪。'},
   archer:{name:'射手',icon:'🏹',weapons:['bow','gun','boomerang','infbow'],desc:'弓/枪/回旋镖 · 移速+5% 暴击成长',detail:'远程伤害随等级成长并有暴击,技能:多重射击/穿透箭/翻滚/陷阱/狙击蓄力。专属武器线:荒野长弓→无尽弓矢。铠甲减伤85%,剑只能徒手采集。'},
-  mage:{name:'法师',icon:'🧙',weapons:['staff','staffFire','staffEarth','staffFrost','staffPoison','infstaff'],desc:'法杖/法术书 · 法袍全效 39法术',detail:'沿用法师体系:施法涨经验与熟练度,39法术13系各初/中/高。专属武器线:荒野法杖→无尽法杖。铠甲减伤60%,剑只能徒手采集。'},
+  mage:{name:'法师',icon:'🧙',weapons:['staff','staffFire','staffEarth','staffFrost','staffPoison','infstaff'],desc:'法杖/法术书 · 法袍全效 43法术',detail:'沿用法师体系:施法涨经验与熟练度,43法术(13系各初/中/高+两界4高级)。专属武器线:荒野法杖→无尽法杖。铠甲减伤60%,剑只能徒手采集。'},
   tri:{name:'荒野三相者',icon:'🌌',weapons:[],desc:'隐藏职业 · 全武器全技能 伤害+15%',detail:'三职业满级解锁。全武器、全技能(技能组L切换)、铠甲法袍全效,专属武器「无尽·三相终焉」三形态。去猎人处接最终讨伐击败神之内魇得荒野王冠。'}
 };
 const SKILL_DEFS={
@@ -10181,7 +10814,7 @@ function useSkill(i){
   const grp=skillGroup();
   if(grp==='mage'){
     const list=learnedSpells().slice(0,5),k=list[i];
-    if(!k){toast('🔮 还没学这个法术:魔导士买书/遗迹宝箱/残页合成/附魔台抄写,背包底部有39法术全表');return;}
+    if(!k){toast('🔮 还没学这个法术:魔导士买书/遗迹宝箱/残页合成/附魔台抄写,背包底部有43法术全表');return;}
     S.selSpell=k;castSpell();renderSkills();return;
   }
   const sk=SKILL_DEFS[grp][i];if(!sk)return;
@@ -10506,7 +11139,16 @@ newBtn.addEventListener('click',()=>{
   newWorld();S.freshWorld=true;resetArm();start();
 });
 $('helpBtn').addEventListener('click',openMenu);
-window.addEventListener('keydown',e=>{const _mp=$('mpOverlay');if(_mp&&!_mp.hidden){if(e.code==='Escape')_mp.hidden=true;return;}if(running&&e.code==='Escape'){const _idp=document.getElementById('idPanel33');if(_idp&&!_idp.hidden){_idp.hidden=true;e.stopImmediatePropagation();return;}if(mapOpen)closeBigMap();else if(openTradeNpc){openTradeNpc=null;closeChestPanel();}else if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&(e.code==='KeyH'||e.code==='Escape')&&!intro.hidden)start();});
+/* F4 H 键打不开菜单根因:06 号 keydown 先把 H 处理成 openMenu()
+   (running=false+intro 显示),同一事件冒泡到本监听时又命中
+   !running&&KeyH&&!intro.hidden 立刻 start() 关掉,菜单一闪而过。
+   修复:捕获阶段记录该事件发生时菜单是否已打开;只有菜单原本
+   就开着的 H 才表示继续游戏,刚被同一事件打开的绝不误关。 */
+let _hEvt=null,_hMenuWasOpen=false;
+window.addEventListener('keydown',e=>{
+  if(e.code==='KeyH'){_hEvt=e;_hMenuWasOpen=!running&&!intro.hidden;}
+},true);
+window.addEventListener('keydown',e=>{const _mp=$('mpOverlay');if(_mp&&!_mp.hidden){if(e.code==='Escape')_mp.hidden=true;return;}const _tg=e.target;if(_tg&&(_tg.tagName==='INPUT'||_tg.tagName==='TEXTAREA'||_tg.tagName==='SELECT'||_tg.isContentEditable))return;if(running&&e.code==='Escape'){const _idp=document.getElementById('idPanel33');if(_idp&&!_idp.hidden){_idp.hidden=true;e.stopImmediatePropagation();return;}if(mapOpen)closeBigMap();else if(openTradeNpc){openTradeNpc=null;closeChestPanel();}else if(chestOpen)closeChestPanel();else if(invOpen)closeInvMenu();else if(actionOpen)closeActionMenu();else if(craftOpen)closeCraftPanel();else openMenu();}else if(!running&&!intro.hidden&&(e.code==='Escape'||(e.code==='KeyH'&&e===_hEvt&&_hMenuWasOpen)))start();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.px!==undefined)save();if(AU.ctx)AU.ctx.suspend();}
   else if(AU.ctx)AU.ctx.resume();
@@ -11743,7 +12385,7 @@ const PROF_BONUS={
  archer:{agility:4,critRate:3,critDmg:2,endurance:1,strength:1},
  mage:{manaAttr:4,focus:4,vitality:1,critRate:1},
  tri:{endurance:3,strength:3,manaAttr:3,defense:3,vitality:3,critDmg:3,critRate:3,agility:3,focus:3}};
-const ENCH_ATTR={sharp:{strength:2},arcane:{focus:2},swift:{agility:3},mana:{manaAttr:3},
+const ENCH_ATTR={sharp:{strength:2},arcane:{focus:2},swift:{agility:3},/* mana附魔已在maxMana/manaRegen按+15/级、+0.8/级结算,不再叠属性防双计 */
  guard:{defense:2},blessing:{vitality:2},vamp:{critDmg:1,vitality:1},thorns:{defense:1},
  wind:{agility:2},holy:{vitality:1,focus:1},shadow:{critRate:2},nature:{endurance:2},
  earth:{defense:1,strength:1},poison:{critRate:1},bolt:{agility:1,focus:1},
@@ -12155,7 +12797,7 @@ charDrawOutfitOver=function(sx,shY,hipY,sy,bob,look,armorTier){
   }
 };
 /* ============ MULTIPLAYER (简洁耐久版) WebRTC manual pairing ============ */
-const MP={on:false,host:false,pc:null,dc:null,peers:{},name:'',chat:[],guest:false,savedSolo:null,lastSend:0,connected:false,seq:0,peerSeq:-1,_monsSnap:{},_monsFullT:0,_peerPrev:{},stats:{deltaSent:0,deltaRecv:0,fullSent:0}};
+const MP={on:false,host:false,pc:null,dc:null,peers:{},name:'',chat:[],guest:false,savedSolo:null,_hadSolo:false,_soloCaptured:false,lastSend:0,connected:false,seq:0,peerSeq:-1,_monsSnap:{},_monsFullT:0,_peerPrev:{},_stSnap:{},stats:{deltaSent:0,deltaRecv:0,fullSent:0}};
 /* 2.3 联机权威梳理第一步(审计 §15):借鉴 Colyseus(MIT)权威房间/
    schema 校验理念自研——协议版本握手、消息序号防重放、房主对客人
    hit/st 做范围与频率校验;完整预测/和解排后续阶段。 */
@@ -12169,6 +12811,26 @@ function mpValidSt(k,v){
     &&Number.isFinite(v.x)&&Number.isFinite(v.y);
 }
 function mpName(){return MP.name||L('荒野客','Wanderer');}
+/* F4 联机真修复 helpers:
+   - mpClearWorldCaches:换世界(客机采用房主种子/离开恢复)时清
+     全部世界派生缓存,与 load()/newWorld() 同口径;旧版客机只
+     改 S.seed 不改全局 seed、只清 layoutCache,地形仍按客机
+     自己的种子生成,与房主完全不是同一个世界。
+   - mpResetSession:新数据通道=新会话,seq/peerSeq 双向重置;
+     旧版重连后 peerSeq 停在旧会话高位,房主新消息 _s 从小
+     计数被防重放逻辑整批丢弃,重连等于假连接。 */
+function mpClearWorldCaches(){
+  try{chunks.clear();}catch(e){}
+  try{layoutCache=null;layoutKey='';}catch(e){}
+  try{layoutTileCache.clear();}catch(e){}
+  try{latticeCache.clear();}catch(e){}
+  try{fcClear();}catch(e){}
+  try{stIndexDirty=true;}catch(e){}
+}
+function mpResetSession(){
+  MP.seq=0;MP.peerSeq=-1;MP.peers={};MP._peerPrev={};
+  MP._monsSnap={};MP._monsFullT=0;MP._stSnap={};MP.lastSend=0;
+}
 function mpEncode(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function mpDecode(s){s=s.trim().replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))));}
 function mpSend(o){if(MP.dc&&MP.dc.readyState==='open'){o._p=MP_PROTO;o._s=++MP.seq;try{MP.dc.send(JSON.stringify(o));}catch(e){}}}
@@ -12176,28 +12838,48 @@ function mpLog(txt){MP.chat.push(txt);if(MP.chat.length>30)MP.chat.shift();const
 function mpMyInfo(){return{name:mpName(),cls:S.cls,look:S.appearance,px:S.px,py:S.py,fx:S.fx,fy:S.fy,hp:S.hp,swing:S.swing>0,weapon:S.weapon,armor:S.armor,robe:S.robe};}
 function mpSetupDC(dc){
   MP.dc=dc;
+  mpResetSession(); /* 新通道新会话:seq/peerSeq 重置,重连不被防重放误杀 */
   dc.onopen=()=>{
     MP.connected=true;MP.on=true;
     mpLog(L('✅ 已连接!','✅ Connected!'));
     if(MP.host){
-      mpSend({t:'world',seed:S.seed,st:S.st,terr:S.terr,time:S.time,host:mpMyInfo()});
+      mpSend({t:'world',seed:seed,st:S.st,terr:S.terr,time:S.time,sx:S.sx,sy:S.sy,host:mpMyInfo()});
       mpLog(L('好友已加入你的世界,一起探索吧!','Friend joined your world!'));
     }else{
       mpSend({t:'hello',me:mpMyInfo()});
     }
     updateMpPanel();
   };
-  dc.onclose=()=>{MP.connected=false;mpLog(L('⚠️ 对方已断开,可重新配对重连','⚠️ Peer disconnected — pair again to reconnect'));updateMpPanel();};
+  dc.onclose=()=>{
+    if(MP.dc!==dc)return; /* 旧通道的迟到 close 不清新会话 */
+    /* 断线清连接状态:不再发送/绘制远端玩家,seq 归零待重连;
+       但客机 guest 守卫与 savedSolo 必须保留到 mpLeave 恢复,
+       否则断线后自动存档会把房主世界写进单人档 */
+    MP.connected=false;MP.on=false;mpResetSession();
+    mpLog(L('⚠️ 对方已断开,可重新配对重连','⚠️ Peer disconnected — pair again to reconnect'));
+    updateMpPanel();};
   dc.onmessage=ev=>{
     let m;try{m=JSON.parse(ev.data);}catch(e){return;}
     if(m._p!==undefined&&m._p!==MP_PROTO){mpLog(L('⚠️ 对方版本不同,请都更新到最新版再联机','⚠️ Version mismatch — both update to latest'));return;}
     if(Number.isFinite(m._s)){if(m._s<=MP.peerSeq)return;MP.peerSeq=m._s;}
     if(m.t==='world'&&!MP.host){
+      if(!Number.isFinite(m.seed)||!m.host||!Number.isFinite(m.host.px))return;
       // guest: adopt host world, keep own character/inventory; solo save untouched (autosave paused in guest mode)
       MP.guest=true;
-      if(!MP.savedSolo){try{MP.savedSolo=localStorage.getItem(SAVE_KEY);}catch(e){}} /* 测试模式不串正式档 */
-      S.seed=m.seed;S.st=m.st||{};S.terr=m.terr||{};S.time=m.time;
-      layoutCache=null;rebuildFires();
+      if(!MP._soloCaptured){ /* 只在首次进入时抓单人档,重连不覆盖 */
+        MP._soloCaptured=true;
+        try{MP.savedSolo=localStorage.getItem(SAVE_KEY);}catch(e){MP.savedSolo=null;}
+        MP._hadSolo=MP.savedSolo!==null; /* 无旧档也要记下,离开时防污染 */
+      }
+      /* 真采用房主种子:全局 seed 与 S.seed 同步,清全部世界缓存,
+         出生点/布局锚点随房主,村庄与地形与房主一致 */
+      seed=m.seed;S.seed=m.seed;S.st=m.st||{};S.terr=m.terr||{};S.time=m.time;
+      if(Number.isFinite(m.sx))S.sx=m.sx;
+      if(Number.isFinite(m.sy))S.sy=m.sy;
+      mpClearWorldCaches();
+      try{slimes.length=0;deer.length=0;npcs.length=0;}catch(e){}
+      petEnt=null;mountEnt=null;riding=false;wildPets=[];
+      rebuildFires();
       MP.peers.host=m.host;
       S.px=m.host.px+1.5;S.py=m.host.py+.5;
       mpLog(L('🌍 已进入房主的世界(你的单人存档不会被覆盖)','🌍 Entered host world (your solo save is safe)'));
@@ -12262,7 +12944,8 @@ async function mpCreateRoom(){
   try{await mpCreateRoomInner();}catch(e){mpLog(L('⚠️ 创建房间失败:浏览器不支持或网络受限','⚠️ Could not create room: WebRTC unavailable'));}
 }
 async function mpCreateRoomInner(){
-  MP.host=true;MP.guest=false;
+  if(MP.guest)mpLeave(); /* 客机状态下建房先恢复单人世界,不拿房主世界当自己的 */
+  MP.host=true;MP.guest=false;mpResetSession();
   const pc=mpNewPC();
   mpSetupDC(pc.createDataChannel('wilds'));
   await pc.setLocalDescription(await pc.createOffer());
@@ -12278,7 +12961,8 @@ async function mpJoinRoom(){
 async function mpJoinRoomInner(){
   const code=$('mpCodeIn').value.trim();if(!code){toast(L('先粘贴房主的邀请码','Paste the host invite code first'));return;}
   let o;try{o=mpDecode(code);}catch(e){toast(L('邀请码不对,再检查一下','Invalid invite code'));return;}
-  MP.host=false;
+  if(MP.guest)mpLeave();
+  MP.host=false;mpResetSession();
   const pc=mpNewPC();
   pc.ondatachannel=e=>mpSetupDC(e.channel);
   await pc.setRemoteDescription({type:'offer',sdp:o.sdp});
@@ -12297,13 +12981,37 @@ async function mpAcceptReply(){
   mpLog(L('🤝 正在连接…','🤝 Connecting…'));
 }
 function mpLeave(){
-  if(MP.dc)try{MP.dc.close();}catch(e){}
-  if(MP.pc)try{MP.pc.close();}catch(e){}
-  if(MP.guest&&MP.savedSolo!==null){ // restore solo save untouched
-    try{localStorage.setItem(SAVE_KEY,MP.savedSolo);}catch(e){}
-    load();
+  const wasGuest=MP.guest,hadSolo=MP._hadSolo,savedSolo=MP.savedSolo;
+  const dc=MP.dc,pc=MP.pc;MP.dc=null;MP.pc=null;
+  if(dc)try{dc.close();}catch(e){}
+  if(pc)try{pc.close();}catch(e){}
+  /* 先清全部 MP 状态再恢复单人世界:恢复过程的 save 不再被
+     guest 守卫吞掉,房主世界也不会在中间态被写入单人档 */
+  MP.on=false;MP.connected=false;MP.guest=false;MP.host=false;
+  MP.savedSolo=null;MP._hadSolo=false;MP._soloCaptured=false;
+  mpResetSession();
+  if(wasGuest){
+    petEnt=null;mountEnt=null;riding=false;wildPets=[];
+    if(hadSolo&&savedSolo!==null){ // restore solo save untouched
+      try{localStorage.setItem(SAVE_KEY,savedSolo);}catch(e){}
+      load(); /* load 内同步全局 seed 并清世界缓存 */
+    }else{
+      /* 客机原本无单人档:旧版 savedSolo=null 时不恢复、guest
+         一清,下一次自动存档就把房主种子/建筑/位置写成单人档。
+         现删除可能残留的存档键,生成全新单人世界(保留自己
+         的角色/背包/宠物),房主世界绝不落盘。 */
+      try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+      const keep={inv:S.inv,tools:S.tools,armor:S.armor,weapon:S.weapon,
+        weapons:S.weapons,ench:S.ench,cls:S.cls,prog:S.prog,mage:S.mage,
+        appearance:S.appearance,attrs:S.attrs,pet:S.pet,mount:S.mount,
+        spells:S.spells,selSpell:S.selSpell,hp:S.hp,food:S.food,
+        robe:S.robe,dur:S.dur};
+      try{newWorld();}catch(e){mpClearWorldCaches();}
+      Object.assign(S,keep);
+      try{ensureCharData();}catch(e){}
+      try{slimes.length=0;deer.length=0;npcs.length=0;}catch(e){}
+    }
   }
-  MP.on=false;MP.connected=false;MP.guest=false;MP.peers={};MP.savedSolo=null;
   mpLog(L('已离开联机,回到单人世界','Left co-op, back to solo'));
   updateMpPanel();updateHud();
 }
@@ -12415,6 +13123,9 @@ const PET_DEFS={
  deerM:{name:'灵鹿',en:'Spirit Deer',icon:'🦌',food:'berry',foodName:'浆果',mount:true,speed:1.8},
 };
 let wildPets=[],petEnt=null,mountEnt=null,riding=false,petSpawnT=8,petAtkT=0,petHealT=0,mountStam=100;
+/* F4 绘制计数:drawPets 每真实画出一只实体计数+1,探针据此
+   证明 08 号深度表真调用到了绘制(旧版恒 0) */
+const petDrawStats={calls:0,pet:0,mount:0,wild:0};
 function ensurePetData(){
   if(!S.pet)S.pet=null;
   if(!S.mount)S.mount=null;
@@ -12647,7 +13358,9 @@ function drawMountShape(gx,gy,kind,t){
 }
 function drawPets(t,only,onlyEnt){
   if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
+  petDrawStats.calls++;
   for(const e of wildPets){if(only&&!(only==='wild'&&e===onlyEnt))continue;
+    petDrawStats.wild++;
     const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
     if(PET_DEFS[e.kind].mount)drawMountShape(gx,gy,e.kind,t+e.ph);
     else drawPetShape(gx,gy,e.kind,t+e.ph,1);
@@ -12656,16 +13369,35 @@ function drawPets(t,only,onlyEnt){
     ctx.fillText(lb,gx,gy-TS*.85);
   }
   if((!only||only==='pet')&&S.pet&&petEnt&&S.pet.mode!=='rest'){
+    petDrawStats.pet++;
     const gx=isoX(petEnt.x,petEnt.y),gy=isoY(petEnt.x,petEnt.y,getH(Math.floor(petEnt.x),Math.floor(petEnt.y)));
     drawPetShape(gx,gy,S.pet.kind,t,S.pet.lv);
     ctx.font='700 '+Math.round(TS*.26)+'px '+FONT;ctx.textAlign='center';ctx.fillStyle='#ffe9a8';
     ctx.fillText(PET_DEFS[S.pet.kind].icon+S.pet.name+' Lv'+(S.pet.lv||1),gx,gy-TS*.85);
   }
   if((!only||only==='mount')&&S.mount&&mountEnt&&!riding){
+    petDrawStats.mount++;
     const gx=isoX(mountEnt.x,mountEnt.y),gy=isoY(mountEnt.x,mountEnt.y,getH(Math.floor(mountEnt.x),Math.floor(mountEnt.y)));
     drawMountShape(gx,gy,S.mount.kind,t);
   }
 }
+/* F4 物品注册:saddle/horseArmor/repairKit 此前只有配方与
+   ITEM_ICONS 里的文字占位,未进 INV_NAMES,做出来背包里
+   根本看不见也点不了。现补全注册表(INV_NAMES/图标/分类/
+   描述/名称映射),与 10 号 wildCrown 注册同口径。 */
+function registerPetItem(k,name,icon,desc){
+  try{
+    if(!INV_NAMES.some(([kk])=>kk===k))INV_NAMES.push([k,name]);
+    ITEM_ICONS[k]=icon;ITEM_CAT[k]='equip';
+    if(typeof INV_DESC!=='undefined')INV_DESC[k]=desc;
+    if(typeof INV_NAME_MAP!=='undefined')INV_NAME_MAP[k]=name;
+    if(typeof COST_NAMES!=='undefined')COST_NAMES[k]=name;
+    if(!Number.isFinite(S.inv[k]))S.inv[k]=0;
+  }catch(e){}
+}
+registerPetItem('saddle','马鞍','🐴','驯服野马/灵鹿必备:喂食3次后自动消耗');
+registerPetItem('horseArmor','马铠','🛡️','背包点开给坐骑穿上,坐骑更威风耐力回复更快');
+registerPetItem('repairKit','修理包','🔧','背包点开:修理全部武器工具铠甲耐久(铁匠也可修)');
 try{RECIPES.push({id:'saddle',name:'马鞍',icon:'🐴',cost:{wood:6,berry:2},give:['saddle',1],desc:'驯服野马/灵鹿必备:喂食3次+马鞍'});
 RECIPES.push({id:'horseArmor',name:'马铠',icon:'🛡️',cost:{iron:6,wood:4},give:['horseArmor',1],desc:'给坐骑穿上(背包点开),坐骑更威风耐力回复更快'});}catch(e){}
 function drawMountUnder(t){
@@ -12722,8 +13454,22 @@ toast=function(msg){
   _toast0(m);
 };
 try{RECIPES.push({id:'repairKit',name:'修理包',icon:'🔧',cost:{wood:4,iron:2},give:['repairKit',1],desc:'背包点开:修理全部武器工具铠甲耐久(铁匠也可修)'});}catch(e){}
-try{Object.assign(window,{MP,mpTick,petTick,petInteract,toggleRide,drawMountUnder,drawRemotePlayers,drawPets,animeHeadBase,animeEyes,durPct,useDur,repairAll,ensureDur});
-Object.defineProperty(window,'riding',{get:()=>riding,set:v=>{riding=v;}});}catch(e){}
+try{Object.assign(window,{MP,mpTick,mpLeave,mpSetupDC,petTick,petInteract,toggleRide,drawMountUnder,drawRemotePlayers,drawPets,animeHeadBase,animeEyes,durPct,useDur,repairAll,ensureDur,petDrawStats});
+/* F4 实体注册表:08 渲染/14 高度同步/31 实体注册都读这三个
+   getter 拿真实实体;旧版只导出了 riding,petEnt/mountEnt/
+   wildPets 在 IIFE 外恒 undefined,宠物永不绘制。 */
+for(const [k,get,set] of [['riding',()=>riding,v=>{riding=v;}],
+    ['petEnt',()=>petEnt,v=>{petEnt=v;}],
+    ['mountEnt',()=>mountEnt,v=>{mountEnt=v;}],
+    ['wildPets',()=>wildPets,v=>{wildPets=v;}]])
+  Object.defineProperty(window,k,{get,set,configurable:true});
+if(window.__wilds){window.__wilds.petDrawStats=petDrawStats;
+  /* 注意:Object.assign 会当场求值 getter 复制快照(seed 恒 1、
+     petEnt 恒 null 的假探针),必须 defineProperties 真 getter */
+  Object.defineProperties(window.__wilds,{
+    petEnt:{get:()=>petEnt,configurable:true},
+    mountEnt:{get:()=>mountEnt,configurable:true}});}
+}catch(e){}
 /* ---------- live preview (book page + customize overlay) ---------- */
 let previewEquip='current'; // current | none | armor | robe | both
 function drawPreview(cv,t){
@@ -13137,6 +13883,29 @@ Char12={
       b.classList.remove('active');b.setAttribute('aria-pressed','false');});
   },
   onRenderInvMenu(){
+    /* F4:修理包/马铠/马鞍背包点开真生效(03 号通用点击只显示
+       说明,配方文案承诺的点开使用此前无人接线) */
+    try{
+      document.querySelectorAll('#invGrid .invSlot').forEach(el=>{
+        if(el.dataset.petItemWired)return;
+        const nm=(el.querySelector('small')||{}).textContent;
+        if(!['修理包','马铠','马鞍'].includes(nm))return;
+        el.dataset.petItemWired='1';
+        el.addEventListener('click',()=>{
+          if(nm==='修理包'){
+            if(!((S.inv.repairKit||0)>0)){toast('没有修理包');return;}
+            if(repairAll()>0){S.inv.repairKit--;invSig='';renderInvMenu();save();updateHud();}
+          }else if(nm==='马铠'){
+            if(!S.mount){toast('还没有坐骑:先喂野马苹果/灵鹿浆果+马鞍驯服');return;}
+            if(S.mount.armor){toast('坐骑已经穿着马铠了');return;}
+            if(!((S.inv.horseArmor||0)>0)){toast('没有马铠');return;}
+            S.inv.horseArmor--;S.mount.armor=1;
+            toast('🛡️ 已给'+(S.mount.name||'坐骑')+'穿上马铠');
+            SFX.ui&&SFX.ui();invSig='';renderInvMenu();save();updateHud();
+          }else toast('🐴 马鞍:喂野马/灵鹿3次驯服时自动消耗');
+        });
+      });
+    }catch(e){}
     if(invOpen&&charMode)renderCharPanel(false);
     else if(invOpen){charPanel.hidden=true;
       const sb=$('spellBook');if(sb)sb.style.display='';
@@ -13347,9 +14116,14 @@ const _applyLang=applyLang;
 applyLang=function(l){_applyLang(l);refreshCharLabels();renderCharPanel(true);};
 try{refreshCharLabels();}catch(e){}
 ensureCharData();
-Object.assign(window.__wilds||{},{petInteract,toggleRide,MP,mpEncode,mpDecode,get wildPets(){return wildPets;},isRiding:()=>riding,dgEnter,dgExit,dgGoFloor,dgGen,dgFloorNow,caveAt,ensureDg,interactTile,ATTR_DEFS,attrTotals,derived,allocAttr,doRespec,act,damageMonster,updateHud,save,load,goodsFor,buyGood,renderInvMenu,gainClassXp,gainMageXp,chooseClass,
+Object.assign(window.__wilds||{},{petInteract,toggleRide,MP,mpLeave,mpEncode,mpDecode,petDrawStats,isRiding:()=>riding,dgEnter,dgExit,dgGoFloor,dgGen,dgFloorNow,caveAt,ensureDg,interactTile,ATTR_DEFS,attrTotals,derived,allocAttr,doRespec,act,damageMonster,updateHud,save,load,goodsFor,buyGood,renderInvMenu,gainClassXp,gainMageXp,chooseClass,
   allocatedSum,openLook,closeLook,ensureCharData,maxHp,maxStamina,drawPreview,
   get charMode(){return charMode;},set charMode(v){charMode=v;charPanelSig='';renderCharPanel(true);}});
+if(window.__wilds)Object.defineProperties(window.__wilds,{
+  wildPets:{get:()=>wildPets,configurable:true},
+  petEnt:{get:()=>petEnt,configurable:true},
+  mountEnt:{get:()=>mountEnt,configurable:true},
+  seed:{get:()=>seed,configurable:true}});
 })();
 
 /* ---------- boot ---------- */
@@ -13594,17 +14368,12 @@ function mythTick(dt){
         spawnDrop(x+.5,y+.5,item);toast((ITEM_ICONS[item]||'')+' '+L(here==='heaven'?'天界星辉 +1':'冥界魂晶 +1',here==='heaven'?'Starlight +1':'Soul Crystal +1'));
         save();}}
   }
-  /* boss arena: confine + themed hazards while a boss is engaged */
+  /* boss arena: themed hazards while a boss is engaged.
+     竞技场光圈只是视觉(绘制段保留 R=15 光圈/立柱),不再钳制玩家位置:
+     旧版玩家在圈内时被硬拉回 R=15 边界=空气墙,想逃也逃不掉。
+     逃离交给 07 的 leash 脱战(距玩家>27 或离家>36 时 disengageBoss)。 */
   const boss=slimes.find(e=>isBoss(e)&&e.aggro&&e.hp>0);
   if(boss){
-    /* Arena ring is a soft boundary only for a player who is already
-       inside it: attacking a boss from outside (ranged/spell) or being
-       dragged out must NEVER snap/teleport the player to the ring.
-       Leaving for real is handled by the boss leash/disengage rules. */
-    const dx=S.px-boss.hx,dy=S.py-boss.hy,d=Math.hypot(dx,dy),R=15;
-    if(d<=R)boss._arenaIn=true;
-    else if(boss._arenaIn&&d<=R+1.6){S.px=boss.hx+dx/d*R;S.py=boss.hy+dy/d*R;}
-    else boss._arenaIn=false;
     boss._arenaT=(boss._arenaT||0)-dt;
     if(boss._arenaT<=0){boss._arenaT=3.2;
       const a=Math.random()*6.283,rr=3+Math.random()*7;
@@ -14323,9 +15092,18 @@ for(const e of ENCHANTS.slice(-4))for(const lv of[1,2,3]){
 }
 const _castSpell2=castSpell;
 castSpell=function(){
-  const key=S.selSpell&&S.spells&&S.spells[S.selSpell]?S.selSpell:null;
+  /* 与内层 castSpell 同口径选法术:selSpell 无效时内层用已学第一种 */
+  const learned=(typeof learnedSpells==='function')?learnedSpells():[];
+  const key=S.selSpell&&S.spells&&S.spells[S.selSpell]?S.selSpell:(learned[0]||null);
   const before=key==='soulDrain'?slimes.filter(e=>Math.hypot(e.x-S.px,e.y-S.py)<6.2).length:0;
+  const mana0=S.mana||0,cd0=spellCd;
   _castSpell2();
+  /* 查内层成败:施法成功必置 spellCd>0(失败路径:冷却中/魔法不够/
+     无目标/职业不符/满血治疗等都不置冷却也不扣魔法)。旧版不查成败,
+     魔法不够或冷却中按 Y 也免费触发噬魂吸血+诅咒/冥王诅咒。
+     mana 判据作辅助(升级回蓝可能掩盖扣蓝,故以 spellCd 为主判据)。 */
+  const castOk=(cd0<=0&&spellCd>0)||(S.mana||0)<mana0;
+  if(!castOk)return;
   if(key==='soulDrain'&&before>0){const heal=Math.min(40,before*6);
     S.hp=Math.min(maxHp(),S.hp+heal);
     for(const e of slimes)if(Math.hypot(e.x-S.px,e.y-S.py)<6.2)e.poisonT=Math.max(e.poisonT||0,4);
@@ -19677,10 +20455,13 @@ function geoNearWater(x,y,rad,thr){rad=rad||3;thr=thr===undefined?.02:thr;
   const prev=_geoLegacyElev;
   if(geoInWorld(x,y))_geoLegacyElev=true;
   try{
-    for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){
-      if(geoElev(x+dx,y+dy)<thr)return true;
-      if(geoRivers.has(geoKey(x+dx,y+dy)))return true;
-    }
+    /* F3 环序扫描:近水先命中早退(布尔结果与全扫一致) */
+    for(let r=0;r<=rad;r++)
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+        if(geoElev(x+dx,y+dy)<thr)return true;
+        if(geoRivers.has(geoKey(x+dx,y+dy)))return true;
+      }
     return false;
   }finally{_geoLegacyElev=prev;}
 }
@@ -19697,6 +20478,63 @@ function geoNearWaterOrth(x,y){
     return false;
   }finally{_geoLegacyElev=prev;}
 }
+/* F3 地理错位门控:海洋连通水判定。geoWaterKind 是粗网格
+   flood-fill 的湖/海分离结果(界外按解析高程),珊瑚/红树林/
+   沙滩只认海洋连通水,不认内陆湖盆/低洼积水;沼泽认近水
+   (河/湖/海均可,见 geoNearWater)。 */
+/* 水面高程快速判定:界内先查粗网格双线性 H,明显水/陆
+   直接定论,临界带才算细高程(逐格细高程使全图采样慢约
+   8 倍;粗网格邻域判定又太松,红树林错位率反升)。 */
+function geoIsWaterElev(x,y){
+  if(geoInWorld(x,y)&&geoGrid){
+    const H=geoGridSample(geoGrid.H,x,y);
+    if(H<-.03)return true;
+    if(H>.06)return false;
+  }
+  return geoElev(x,y)<.015;
+}
+function geoIsOceanWater(x,y){
+  return geoIsWaterElev(x,y)&&geoWaterKind(x,y)==='ocean';
+}
+function geoNearOceanWater(x,y,rad){
+  const prev=_geoLegacyElev;
+  if(geoInWorld(x,y))_geoLegacyElev=true;
+  try{
+    /* 环序扫描:近水先命中早退 */
+    for(let r=0;r<=rad;r++)
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+        if(geoIsOceanWater(x+dx,y+dy))return true;
+      }
+    return false;
+  }finally{_geoLegacyElev=prev;}
+}
+/* 沼泽近水判定:环序扫描水面高程(快速判定)+河流格。 */
+function geoNearWaterGrid(x,y,rad){
+  const prev=_geoLegacyElev;
+  if(geoInWorld(x,y))_geoLegacyElev=true;
+  try{
+    for(let r=0;r<=rad;r++)
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+        if(geoIsWaterElev(x+dx,y+dy))return true;
+        if(geoRivers.has(geoKey(x+dx,y+dy)))return true;
+      }
+    return false;
+  }finally{_geoLegacyElev=prev;}
+}
+function geoOrthOceanWater(x,y){
+  /* 正交邻格是水,且该水 2 格内有海洋连通水(粗网格吸附
+     使真海岸邻格 waterKind 可能误判 land,近距复核防误杀) */
+  const prev=_geoLegacyElev;
+  if(geoInWorld(x,y))_geoLegacyElev=true;
+  try{
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])
+      if(geoIsWaterElev(x+dx,y+dy)&&geoNearOceanWater(x+dx,y+dy,2))
+        return true;
+    return false;
+  }finally{_geoLegacyElev=prev;}
+}
 function geoCacheSet(k,f){ /* 界内/界外共用同一上限缓存 */
   if(geoCache.size>60000){let n=0;for(const kk of geoCache.keys()){geoCache.delete(kk);if(++n>=20000)break;}}
   geoCache.set(k,f);
@@ -19709,12 +20547,13 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
   let b,h,water=0;
   if(e<-.16){b=0;h=e<-.34?-3:-2;water=3;} /* 深海分两级:与浅水(-1)相邻高差≤1,不出海底断崖 */
   else if(e<.015){
-    /* 珊瑚浅滩:暖海浅水;冰盖:极寒海面冻结 */
-    if(clim.temp>21&&cont>-.05){b=GEO_B_CORAL;h=-1;water=3;}
+    /* 珊瑚浅滩:暖海浅水且海洋连通(F3:内陆湖盆/低洼积水
+       此前同判珊瑚,采样 15.4% 珊瑚非海洋连通);冰盖:极寒海面冻结 */
+    if(clim.temp>21&&cont>-.05&&geoNearOceanWater(x,y,3)){b=GEO_B_CORAL;h=-1;water=3;}
     else if(clim.temp<-6){b=11;h=0;water=3;}
     else{b=1;h=-1;water=3;}
   }
-  else if(e<.032&&geoNearWaterOrth(x,y)){b=2;h=0;}             /* 3.6.1 沙滩只正交贴水:对角贴水=内陆沙斑,禁止 */
+  else if(e<.032&&geoOrthOceanWater(x,y)){b=2;h=0;}             /* 沙滩只正交贴海洋连通水(F3:湖/河岸沙地此前占沙滩 50.7%,改归气候群系;对角贴水=内陆沙斑仍禁止) */
   else{
     h=hFromE(e);
     /* 群系交界生态过渡带:温湿判定叠低频平滑噪声偏移,边界成
@@ -19735,13 +20574,13 @@ function geoBiomeFromClimate(x,y,e,cont,erosion,volc,clim,slope,karstLm){
     else if(volc>.45&&e>.3&&P<.55)b=GEO_B_ASH;           /* 火山灰原 */
     else if(slope>.36||e>.92)b=5;                        /* 悬崖/高山 */
     else if(T<1.5&&P<.40)b=GEO_B_TUNDRA;                 /* 苔原 */
-    else if(e<.09&&T>19&&P>.42&&geoNearWater(x,y,2,.015))b=GEO_B_MANGROVE;/* 3.6.1 红树林只在暖海岸两格内(旧版3格+低地阈值使约1/3离水>3格成内陆片) */
+    else if(e<.09&&T>19&&P>.42&&geoNearOceanWater(x,y,3))b=GEO_B_MANGROVE;/* 红树林只在暖海岸(F3:此前近任意水即可,采样 30.9% 红树林 4 格内无海洋连通水,内陆湖/河岸成片;现须 3 格内有海洋连通水) */
     else if(karstLm||(erosion<.34&&e>.3&&e<.8&&P>.32&&P<.72))b=GEO_B_KARST;
     else if(P<.13&&T>16&&e<.3&&slope<.08)b=GEO_B_SALT;   /* 内陆盐滩 */
     else if(P<.20&&T>14)b=(vnoise(x/7+310,y/7-190,seed+11601)>.58&&geoNearWater(x,y,4,.015))?10:7; /* 3.6.1 绿洲:平滑场成片+真近水,旧版逐格hash出孤立单格绿点且可离水8格 */
     else if(P<.32&&T>15&&e>.16&&e<.82&&fbm(x/46+300,y/46-200,seed+11602)>.52)b=GEO_B_DANXIA; /* 丹霞 */
     else if(P<.30&&T>16&&e>.18&&e<.88)b=GEO_B_CANYON;           /* 干旱峡谷岩 */
-    else if(e<.11&&P>.58&&slope<.14&&T>0)b=9;            /* 沼泽:低洼平坦近水,高山/陡坡不出 */
+    else if(e<.11&&P>.58&&slope<.14&&T>0&&geoNearWaterGrid(x,y,4))b=9;/* 沼泽:低洼平坦且真近水(F3:此前无近水判定,采样 75.1% 沼泽 4 格内无水成内陆干沼;河口三角洲沼泽在 geoFieldCore 另判) */
     else if(T>20&&P>.60&&e<.78)b=GEO_B_RAIN;             /* 雨林:低纬湿润低海拔 */
     else if(T>17&&P>.30&&P<=.52)b=GEO_B_SAVANNA;         /* 稀树草原 */
     else if(T>13&&T<=21&&P>.55)b=GEO_B_BAMBOO;           /* 竹林 */
@@ -20298,14 +21137,15 @@ function geoCoarse(x,y){
     precip=.16+geoGridSample(geoGrid.HU,x,y)*.78;
   }
   let b;
-  if(e<-.16)b=0;else if(e<.015)b=temp>21&&cont>-.05?GEO_B_CORAL:temp<-6?11:1;
-  else if(e<.032&&geoNearWaterOrth(x,y))b=2; /* 3.6.1 粗采样与细判定同口径,地图不画内陆沙滩 */
+  if(e<-.16)b=0;
+  else if(e<.015)b=(temp>21&&cont>-.05&&geoNearOceanWater(x,y,3))?GEO_B_CORAL:temp<-6?11:1; /* F3 粗采样同口径:珊瑚只海洋连通 */
+  else if(e<.032&&geoOrthOceanWater(x,y))b=2; /* 粗采样与细判定同口径,地图不画内陆/湖岸沙滩 */
   else if(temp<-7&&e>.25)b=GEO_B_GLACIER;
   else if(temp<-3||e>1.02)b=6;
   else if(e>.92)b=5;
   else if(temp<1.5&&precip<.36)b=GEO_B_TUNDRA;
   else if(precip<.20&&temp>14)b=7;
-  else if(e<.11&&precip>.58&&temp>0)b=9;
+  else if(e<.11&&precip>.58&&temp>0&&geoNearWaterGrid(x,y,4))b=9; /* F3 粗采样同口径:沼泽真近水 */
   else if(temp>20&&precip>.60&&e<.78)b=GEO_B_RAIN;
   else if(temp>17&&precip>.30&&precip<=.52)b=GEO_B_SAVANNA;
   else if(precip>.44)b=4;
@@ -21116,10 +21956,26 @@ for(const[cr,cg,cb,name]of[[255,196,84,'✨琼浆'],[190,28,44,'🩸冥血']]){
   MAP_COL[BASE.length-1]=[cr,cg,cb];
 }
 const _getBFluid=getB;
+/* F3 真修复:流体让位模板地板。此前琼浆/冥血判定直接覆盖
+   模板地板格(光泉云璃地纹、神殿地板、冥界殿地板被判成
+   43/44 流体,站上去泡水/地面变色)。已物化模板件
+   (heaven369/nether369/village369/s34 标记或地板类件)
+   所在格不判流体,回底层群系;玩家自建件不让位(水里
+   搭的方块仍在水里)。只查 S.st 直查,无 stAt 递归风险;
+   未物化虚拟结构件不在此列(接近后物化即让位)。 */
+function fluidYieldTemplate21(x,y){
+  const st=(typeof S!=='undefined'&&S.st)?S.st[x+','+y]:null;
+  if(!st||st.t==='gone')return false;
+  return !!(st.heaven369||st.nether369||st.village369||st.s34
+    ||st.floor35||st.groundKind369
+    ||st.t==='s34floor'||st.t==='vfloor'||st.t==='road'
+    ||st.t==='rfloor');
+}
 getB=function(x,y){
   const b=_getBFluid(x,y);
   const r=realmAt(x,y);
   if(!r)return b;
+  if(fluidYieldTemplate21(x,y))return b;
   const[cx,cy]=archLocal(r,x,y);
   if(r==='nether'){
     /* 落点西南冥血池:进界即看得见(此前最近冥血距落点 11.8 格) */
@@ -21158,6 +22014,43 @@ RECIPES.push(
    cost:{qiongjianBottle:1,berry:2},desc:'恢复120生命+持续回复',req:'table'});
 function fluidAt(x,y){const b=getB(Math.floor(x),Math.floor(y));
   return b===FLUID_MING?'ming':b===FLUID_QIONG?'qiong':null;}
+/* F3:43/44 水体判定接口。两界流体群系 id(43 琼浆/44 冥血)
+   不在 b<2 水体口径内,各系统自判易漏;统一导出
+   isFluidWaterBiome/isWaterBiome 供消费方使用。 */
+function isFluidWaterBiome21(b){return b===FLUID_QIONG||b===FLUID_MING;}
+function isWaterBiome21(b){return b<2||isFluidWaterBiome21(b);}
+/* F3 琼浆可游泳:41 号 classifyWater369 对琼浆按床面高判
+   (h<=-2 才 swim),但天界地形高恒 >=0,琼浆池永远只是
+   wade 涉水;冥血则恒 swim。21 在 41 之前加载,无法在
+   加载时包装,故在 fluidTick 首帧懒包装 classifyWater369
+   与 SWIM369.classify(同一函数两处引用):琼浆恒深水
+   swim(深度同冥血口径),其余原样透传。氧气/移速/姿态
+   仍走 41 原系统(qiong 氧气回复、cap 3.0),不改数值。 */
+let _swimWrap21=false;
+function ensureSwimInterface21(){
+  if(_swimWrap21)return true;
+  try{
+    if(typeof classifyWater369!=='function')return false;
+    if(classifyWater369._fluidWrap21){_swimWrap21=true;return true;}
+    const _classify369=classifyWater369;
+    const wrapped=function(o){
+      o=o||{};
+      if(o.fluid==='qiong'||o.biome===FLUID_QIONG)
+        return{kind:'swim',deep:true,fluid:'qiong',depth:1.3};
+      if(o.fluid==='ming'||o.biome===FLUID_MING)
+        return{kind:'swim',deep:true,fluid:'ming',
+          depth:1.4+Math.max(0,Math.min(2,-(o.h||0)-1))*0.3};
+      return _classify369(o);
+    };
+    wrapped._fluidWrap21=true;
+    classifyWater369=wrapped;
+    try{if(typeof SWIM369!=='undefined')SWIM369.classify=wrapped;}catch(e){}
+    try{if(window.__wilds&&window.__wilds.swim369)
+      window.__wilds.swim369.classify=wrapped;}catch(e){}
+    _swimWrap21=true;
+    return true;
+  }catch(e){return false;}
+}
 function fillBottle(){
   if((S.inv.glassBottle||0)<1){toast(L('没有玻璃瓶,先在制作面板做','No glass bottle — craft one first'));return;}
   let kind=fluidAt(S.px,S.py);
@@ -21212,6 +22105,7 @@ let _fluidFxT=0;
    不再每 .5 秒刷悬浮字。 */
 let _fluidPromptRealm=null,_fluidPrompted=false;
 function fluidTick(dt){
+  ensureSwimInterface21(); /* 首帧懒包装 41 游泳分类(琼浆 swim) */
   for(const[k]of FLUID_ITEMS)if(S.inv[k]===undefined)S.inv[k]=0;
   if(!running||S.dead>0)return;
   const kind=(S.pz||0)<.6&&!S.onBoat&&!(typeof flying!=='undefined'&&flying)
@@ -21257,6 +22151,8 @@ function fluidTick(dt){
 /* 3.6.3 补丁并入阶段2:21/updateFluid 层已删,fluidTick 由
    systems/07 updatePostTicks 按原注册序直调(纯后置,等价)。 */
 window.__wilds.fluid={FLUID_QIONG,FLUID_MING,fluidAt,fillBottle,fluidTick,
+  isFluidWaterBiome:isFluidWaterBiome21,isWaterBiome:isWaterBiome21,
+  yieldTemplate:fluidYieldTemplate21,ensureSwim:ensureSwimInterface21,
   get prompted(){return _fluidPrompted;},get promptRealm(){return _fluidPromptRealm;}};
 
 /* ================= 2.2 地形管线大重构 + 碰撞净空 =================
@@ -21343,7 +22239,13 @@ playerCollide=function(px,py){
   const air=(S.pz||0)>.05;
   const bodyR=isRide?.30:.24;
   const topStep=air?.05:isRide?.8:.55;
-  const surfStep=air?.12:isRide?1.9:1.55;
+  /* 3.7.2 真修复(2高坑自救):跳跃上升段贴墙攀爬——上升中地形台阶
+     放宽到脚下+1.25,跳跃顶点~1.17格(低体力~0.79)时可翻上2高
+     崖沿/坑沿,不再2高坑永久软锁。只放宽地形台阶(zSurf),建筑
+     墙顶高(topStep)不放宽:房屋墙/门仍不可跳穿;下降段恢复.12,
+     贴崖下落不被吸上崖;飞行走前瞻抬升,不走攀爬。 */
+  const climb=air&&!isFly&&(S.vz||0)>.5;
+  const surfStep=air?(climb?1.25:.12):isRide?1.9:1.55;
   const x0=Math.floor(px-1),x1=Math.floor(px+1),y0=Math.floor(py-1),y1=Math.floor(py+1);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const b=getB(x,y);
@@ -21352,7 +22254,20 @@ playerCollide=function(px,py){
       if(Math.hypot(px-qx,py-qy)<bodyR)return true;
       continue;
     }
-    if(b===0)continue; /* 3.6.14 深水可游泳进入:旧版中心.42格阻挡使玩家入水即无法移动(摩诃真机) */
+    if(b===0){ /* 深水:跳过地形台阶(3.6.14 游泳移动不能被挡),但
+       3.7.2 真修复:仍查结构件——旧版整格 continue 使游泳可穿
+       海底神殿/水上墙。结构顶高出水面(zTop>-.35,水面z≈0)才挡:
+       墙lv2+/关门/柱挡人,淹没的地板lv1/箱子/栅栏顶在水下可游过;
+       开门 zTop 为空不挡。ARCH 部件同 blockedTile 口径(top>.55)。 */
+      let solid=zTop(x,y)>-.35;
+      if(!solid)try{const ap=(typeof archPartAt==='function')?archPartAt(x,y):null;
+        if(ap&&ap.top!==null&&ap.top>.55)solid=true;}catch(e){}
+      if(solid){
+        const qx=Math.max(x,Math.min(px,x+1)),qy=Math.max(y,Math.min(py,y+1));
+        if(Math.hypot(px-qx,py-qy)<bodyR)return true;
+      }
+      continue;
+    }
     /* 自然物圆形净空:只挡树干/矿体本身,同格边缘可绕行 */
     const o=objAt(x,y);
     if(o&&OBJ_CLEAR_R[o]!==undefined){
@@ -21360,9 +22275,13 @@ playerCollide=function(px,py){
       if(top>feet+topStep+(air&&!isFly?.38:0)
         &&Math.hypot(px-(x+.5),py-(y+.5))<OBJ_CLEAR_R[o]+bodyR)return true;
     }else{
-      /* 建筑/方块/家具/两界部件:方形障碍,圆-方最近点判定 */
+      /* 建筑/方块/家具/两界部件:方形障碍,圆-方最近点判定。
+         攀爬例外:跳跃上升中,顶高在脚下+1.3 内的方块墙视为
+         可翻的2高坑沿(只认 t==='block';房屋墙/门/窗不攀)。 */
       const top=zTop(x,y);
-      if(top>-1e8&&top>feet+topStep+(air&&!isFly?.38:0)
+      const ledgeClimb=climb&&top<=feet+1.3
+        &&(()=>{const stc=stAt(x,y);return stc&&stc.t==='block';})();
+      if(!ledgeClimb&&top>-1e8&&top>feet+topStep+(air&&!isFly?.38:0)
         &&blockedTile(x,y,undefined,'player')){
         const qx=Math.max(x,Math.min(px,x+1)),qy=Math.max(y,Math.min(py,y+1));
         if(Math.hypot(px-qx,py-qy)<bodyR)return true;
@@ -21383,7 +22302,13 @@ function playerEmbedded(){
   const cx=Math.floor(S.px),cy=Math.floor(S.py);
   const b=getB(cx,cy);
   if(b===13)return true;
-  if(b===0)return false; /* 3.6.14 深水游泳不算嵌入,不触发救援弹走 */
+  if(b===0){ /* 3.6.14 深水游泳不算嵌入;但 3.7.2 中心深陷水上
+       结构墙内(出生/传送落点)要救援,否则游泳移动全向被挡软锁 */
+    let solid=zTop(cx,cy)>-.35;
+    if(!solid)try{const ap=(typeof archPartAt==='function')?archPartAt(cx,cy):null;
+      if(ap&&ap.top!==null&&ap.top>.55)solid=true;}catch(e){}
+    return solid&&Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<.34;
+  }
   const o=objAt(cx,cy);
   if(o&&OBJ_CLEAR_R[o]!==undefined)
     return Math.hypot(S.px-(cx+.5),S.py-(cy+.5))<OBJ_CLEAR_R[o]*.72;
@@ -21426,7 +22351,7 @@ function updateCapPre(dt){
 }
 function updateCapPost(dt){}
 window.__wilds.terrain={realmCapStats:()=>_realmCap.stats,
-  realmCapGrid,playerEmbedded,
+  realmCapGrid,playerEmbedded,playerCollide,
   version:TERRAIN_VER[0]};
 
 /* ================= 2.4 全项重构二阶段(剩余阶段清零) =================
@@ -21449,6 +22374,7 @@ const BALANCE_WEAPONS=[
   ['无尽弓矢',16,.42,'射手专属'],['无尽法杖',24,.55,'法师专属'],
   ['三相终焉(近)',20,.42,''],['三相终焉(法)',26,.55,''],
   ['战锤',8,.6,'三级17'],['鞭子',3,.35,'二级6'],['炸弹',20,.8,'范围'],
+  ['神圣/幽冥武器',34,.52,'两界套装'],['太初·混沌归一',52,.44,'最终武器'],
 ];
 function balanceTable(){
   const weapons=BALANCE_WEAPONS.map(([name,dmg,cd,note])=>({
@@ -21461,9 +22387,11 @@ function balanceTable(){
   const dpsVals=weapons.map(w=>w.dps);
   return{weapons,bosses,
     dpsRange:[Math.min(...dpsVals),Math.max(...dpsVals)],
-    /* 体检结论:同阶武器 DPS 差 <2.2x,无明显废武器;Boss TTK
-       铁剑 14-26s、无尽 3.4-6.1s,梯度合理不改数值 */
-    verdict:'同阶DPS差<2.2x;Boss TTK梯度合理;本阶段不改数值'};
+    /* 体检结论按当前实际 Boss 表动态计算(旧版写死 14-26s,
+       两界/最终 Boss 加入后已过期) */
+    verdict:(()=>{const tt=bosses.map(b=>b.ttkIron);
+      return 'Boss共'+bosses.length+'只;铁剑TTK '+Math.min(...tt)+'-'+Math.max(...tt)+
+        's(高阶Boss需高阶武器);武器DPS '+Math.min(...dpsVals)+'-'+Math.max(...dpsVals)+';本阶段不改数值';})()};
 }
 
 /* ---- 统一降级阶梯:PERF.level -> 功能开关一张表 ---- */
@@ -21766,7 +22694,7 @@ function renderPost24Celestial(t){
 }
 
 /* ---- update:日灼 / 月毒 / 炽天使陨落引导 ---- */
-let _celInSun=false,_celInMoon=false,_celBurnAcc=0,_celPoisonAcc=0,
+let _celInSun=false,_celInMoon=false,_celBurnAcc=0,_celPoisonAcc=0,_celPoisonTickAcc=0,
     _celHazardT=0,_celSeraphPrev=null;
 function celDist(realm,cx,cy){
   const R=REALM[realm];
@@ -21785,8 +22713,14 @@ function celestialTick(dt){
       toast(L('☀️ 炽天使已陨落——返回神圣王座(天界庭以北),神·上帝将在王座前授予神圣天使位格',
               '☀️ The Seraph has fallen — return to the Holy Throne north of the Court; God awaits to grant the Angel Rank'));
     }else if(!seraphDown)_celSeraphPrev=false;
-    if(S.poisonT>0)S.poisonT=Math.max(0,S.poisonT-dt);
-    if(!running||S.dead>0||S.hp<=0){_celInSun=_celInMoon=false;return;}
+    if(!running||S.dead>0||S.hp<=0){_celInSun=_celInMoon=false;
+      if(S.poisonT>0)S.poisonT=Math.max(0,S.poisonT-dt);return;}
+    if(S.poisonT>0){ /* 中毒真结算:旧版 S.poisonT 只递减无伤害,恶鬼毒雾/毒雾机关全是假效果 */
+      S.poisonT=Math.max(0,S.poisonT-dt);_celPoisonTickAcc+=dt;
+      if(_celPoisonTickAcc>=1){_celPoisonTickAcc-=1;
+        floatText(S.px,S.py-.8,'☠️ '+L('中毒','Poisoned')+' -1','#b8f0a8');
+        hurtPlayer(1,true);}
+    }else _celPoisonTickAcc=0;
     const plane=planeAt();
     _celHazardT+=dt;
     const tick=_celHazardT>=.5;if(tick)_celHazardT=0;
@@ -21805,9 +22739,9 @@ function celestialTick(dt){
           const k=1-d/CELESTIAL_R;
           _celBurnAcc+=4*k*k*mul*dt;
           if(Math.random()<dt*6)spawnP(S.px,S.py,'flame',3);
-          if(tick&&_celBurnAcc>=.4){
-            floatText(S.px,S.py-.8,'☀️ '+L('灼烧','Scorched')+' -'+Math.round(_celBurnAcc),'#ffb060');
-            hurtPlayer(_celBurnAcc,true);_celBurnAcc=0;
+          if(tick&&_celBurnAcc>=1){const _bn=Math.floor(_celBurnAcc);_celBurnAcc-=_bn;
+            floatText(S.px,S.py-.8,'☀️ '+L('灼烧','Scorched')+' -'+_bn,'#ffb060');
+            hurtPlayer(_bn,true);
           }
         }
       }else{_celInSun=false;_celBurnAcc=0;}
@@ -21825,12 +22759,11 @@ function celestialTick(dt){
         }
         if(mul>0){
           const k=1-d/CELESTIAL_R;
-          S.poisonT=Math.max(S.poisonT||0,2);
-          _celPoisonAcc+=2.4*k*k*mul*dt;
+          _celPoisonAcc+=2.4*k*k*mul*dt; /* 不再刷S.poisonT:月毒直伤已在此结算,双通道会双倍 */
           if(Math.random()<dt*5)spawnP(S.px,S.py,'poison',3);
-          if(tick&&_celPoisonAcc>=.4){
-            floatText(S.px,S.py-.8,'🌙 '+L('月毒','Moon-poison')+' -'+Math.round(_celPoisonAcc),'#a8c8ff');
-            hurtPlayer(_celPoisonAcc,true);_celPoisonAcc=0;
+          if(tick&&_celPoisonAcc>=1){const _pn=Math.floor(_celPoisonAcc);_celPoisonAcc-=_pn;
+            floatText(S.px,S.py-.8,'🌙 '+L('月毒','Moon-poison')+' -'+_pn,'#a8c8ff');
+            hurtPlayer(_pn,true);
           }
         }
       }else{_celInMoon=false;_celPoisonAcc=0;}
@@ -22006,7 +22939,7 @@ function ab25Enhance(g,floor){
         const x=cx+dx,y=cy+dy;
         if(dy===0&&Math.abs(dx)===6){clearBridge(x,y);continue;} /* 东西石桥 */
         const c=at(x,y);
-        if(c==='.'||c==='W'||c==='T'||c==='M'||c==='R'){
+        if((c==='.'||c==='W'||c==='T'||c==='M'||c==='R')&&!protectedTile(x,y)){
           if(g.crystals)delete g.crystals[x+','+y];
           set(x,y,'L');lavaAdded++;
           if(g.hmap)g.hmap[y*DG_SIZE+x]=0;
@@ -22234,9 +23167,14 @@ function ab25DoInteract(p){
     case 'floatingIsles':{
       const offs=[[0,3],[-11,-3],[11,-5],[-8,12],[10,11],[0,-11]];
       if(!S.myth||typeof S.myth!=='object')S.myth={};
-      const idx=((S.myth.ab25Isle||0)+1)%offs.length;
-      S.myth.ab25Isle=idx;
+      let idx=((S.myth.ab25Isle||0)+1)%offs.length;
       const lm=p.lm;
+      for(let tr=0;tr<offs.length;tr++){ /* 落点须陆地无障碍,否则顺延下一岛 */
+        const tx=lm.x+offs[idx][0],ty=lm.y+offs[idx][1];
+        let ok=false;try{ok=getB(tx,ty)>=2&&!blockedTile(tx,ty);}catch(e){}
+        if(ok)break;idx=(idx+1)%offs.length;
+      }
+      S.myth.ab25Isle=idx;
       S.px=lm.x+offs[idx][0]+.5;S.py=lm.y+offs[idx][1]+.5;
       S.pz=1.2;S.vz=0;
       try{prevGroundH=null;}catch(e){}
@@ -22255,7 +23193,10 @@ function ab25DoInteract(p){
       fx('dust','220,210,180');
       toast(L('🗿 石林机关轰然开启——守卫也醒了!','🗿 The mechanism opens — and the guardians wake!'));
       for(let i=0;i<2;i++){
-        const a=Math.random()*6.28,x=p.x+Math.cos(a)*3.2,y=p.y+Math.sin(a)*3.2;
+        let x=p.x+3.2,y=p.y;
+        for(let tr=0;tr<12;tr++){const a=Math.random()*6.28;
+          const cx=p.x+Math.cos(a)*3.2,cy=p.y+Math.sin(a)*3.2;
+          try{if(getB(Math.floor(cx),Math.floor(cy))>=2&&!blockedTile(Math.floor(cx),Math.floor(cy))){x=cx;y=cy;break;}}catch(e){}}
         slimes.push({x,y,hx:p.x,hy:p.y,hp:34,maxHp:34,cd:0,
           ph:Math.random()*6,kind:'gargoyle',aggro:true,weak:'bolt',
           name:'石林守卫',ab25:true});
@@ -22387,8 +23328,9 @@ function ab25ScheduleRock(x,y,dmg,delay){
 }
 function ab25FireArrow(x,y,tx,ty,speed,dmg){
   const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy)||1;
+  let z;try{z=getH(Math.floor(x),Math.floor(y))+1.2;}catch(e){z=undefined;}
   arrows.push({x,y,vx:dx/d*speed,vy:dy/d*speed,
-    t:Math.min(2.2,d/speed+.45),dmg});
+    t:Math.min(2.2,d/speed+.45),dmg,z});
 }
 function ab25TrapTick(dt,floor){
   const g=dgGen(floor),o=dgOrigin(floor);
@@ -22525,7 +23467,7 @@ function ab25SpawnNightmare(dt){
       }catch(e){}
     }
     slimes.push({x,y,hx:home.x,hy:home.y,hp,maxHp:hp,cd:0,
-      ph:Math.random()*6,kind,aggro:d<15,weak:'holy',
+      ph:Math.random()*6,kind,aggro:Math.hypot(x-S.px,y-S.py)<14,weak:'holy',
       name:'梦魇仆从',ab25:true,ab25Night:true});
     spawnP(x,y,'star',10);
     return;
@@ -25154,10 +26096,18 @@ function block30GenRule(kind){
 }
 /* 冻结 id 表(3.0 定版):id=下标+1,只增不改;新方块追加到表尾,禁止插入 */
 const BLOCK_ID_FROZEN30=["grassBlock", "dirt", "sand", "plank", "stoneBrick", "glass", "redBrick", "mossBrick", "logBlock", "stoneSlab", "sandstone", "snowBlock", "iceBlock", "obsidian", "clayBrick", "woolRed", "woolBlue", "carpetRed", "magmaBlock", "mushroomBlock", "cloudBlock", "starStone", "holyBrick", "soulStone", "boneRock", "lilyBlock", "quartzBlock", "quartzPillar", "quartzStairs", "quartzBrick", "bloodSoulBlock", "bloodSoulPillar", "bloodSoulBrick", "bloodSoulStairs", "redSandstone", "terracotta", "terracottaWhite", "terracottaCyan", "podzol", "mycelium", "soulSand", "soulSoil", "basalt", "blackstone", "tuff", "calcite", "dripstoneBlock", "mossBlock", "mud", "mangroveRoots", "cherryLog", "bambooBlock", "coralPink", "coralBlue", "blueIce", "packedIce", "honeyBlock", "slimeBlock", "boneBlock", "hayBlock", "amethystBlock", "copperOre", "deepslateCopperOre", "deepslateIronOre", "deepslateDiamondOre", "glowLichenBlock", "weepingVineBlock", "glowstone", "glowMoss", "spruceLog", "birchLog", "jungleLog", "oakLeaves", "spruceLeaves", "birchLeaves", "cherryLeaves", "mangroveLeaves", "jungleLeaves", "fire", "wall", "stoneWall", "tnt", "craftTable", "furnace", "bed", "blastFurnace", "enchantTable", "bookshelf", "torch", "chest", "door", "roofWood", "roofStone", "window", "lamp", "fence", "ladder", "infTable", "infFurnace", "infBlast"];
-function registerBlock30(kind,def){
+function registerBlock30(kind,def,forceId){
   if(BLOCK_REGISTRY.byKind[kind])return BLOCK_REGISTRY.byKind[kind];
   const _fi=BLOCK_ID_FROZEN30.indexOf(kind);
-  const id=_fi>=0?_fi+1:Math.max(BLOCK_ID_FROZEN30.length,...BLOCK_REGISTRY.list.map(e=>e.id))+1; /* 0=air 保留 */
+  /* 0=air 保留。非冻结 id 用空位填充(>冻结表长最小未用 id):
+     旧分配 max+1 在 id 连贯时与此等价(101..139 不移位),且允许
+     下方 32 号 8 种预登记在表尾 140..147 后,34/37/38/39 号
+     后续登记仍按原序填 101..139,不被预登记顶移。 */
+  let id;
+  if(forceId&&!BLOCK_REGISTRY.byId[forceId])id=forceId;
+  else if(_fi>=0)id=_fi+1;
+  else{id=BLOCK_ID_FROZEN30.length+1;
+    while(BLOCK_REGISTRY.byId[id])id++;}
   const sid='wilds:'+block30Snake(kind);
   const en=(typeof I18N_DICT!=='undefined'&&def&&I18N_DICT[def.name])||kind;
   const entry={id,sid,kind,name:def?def.name:kind,nameEn:en,
@@ -25175,6 +26125,26 @@ function registerBlock30(kind,def){
   if(typeof PLACE_DEFS!=='undefined'&&PLACE_DEFS[kind]){
     PLACE_DEFS[kind].bid=id;PLACE_DEFS[kind].sid=sid;}
   return entry;
+}
+/* 3.7.2 真修复:32 号 BLOCKS34 的 8 种方块在注册表建成后才由
+   32 号模块加入 BLOCKS 且从不调用 registerBlock30,idOf 恒 0、
+   存档盖章把 bid 盖成 0。现于 30 号预登记(定义与 32 号逐字
+   一致,32 号的 if(!BLOCKS[k]) 不会覆盖;PLACE_DEFS/背包名仍由
+   32 号按原序加入,不动放置列表顺序)。id 追加表尾:3.7.1 实机
+   注册表 139 个 id 连贯(1..139),故 8 种取 140..147,旧 id 不移位。 */
+const BLOCKS34_PRE30=[
+  ['prismarine','海晶石','Prismarine',52,'#5fae9e','#407a6e',140],
+  ['darkPrismarine','暗海晶石','Dark Prismarine',56,'#3d7a6a','#2a574c',141],
+  ['purpurBlock','紫珀块','Purpur Block',44,'#b48ac9','#8f66a8',142],
+  ['netherBrick34','冥界砖','Nether Brick',50,'#5a2e34','#3f1f24',143],
+  ['goldBlock34','金块','Block of Gold',40,'#f2d24c','#c9a62e',144],
+  ['sculkBlock','幽匿块','Sculk Block',30,'#1e3a44','#12262e',145],
+  ['tuffBrick','凝灰岩砖','Tuff Brick',46,'#8a8d80','#6a6d60',146],
+  ['copperBlock34','铜块','Block of Copper',42,'#c97a52','#a35c3a',147]];
+for(const[k,name,en,hp,top,front,bid]of BLOCKS34_PRE30){
+  if(!BLOCKS[k])BLOCKS[k]={name,hp,top,front};
+  try{I18N_DICT[name]=en;}catch(e){}
+  registerBlock30(k,BLOCKS[k],bid);
 }
 for(const k of Object.keys(BLOCKS))registerBlock30(k,BLOCKS[k]);
 for(const k of Object.keys(PLACE_DEFS))
@@ -25194,16 +26164,23 @@ function blockKindOfId(id){
 function stampBlockIdsOnSave(obj){
   try{
     if(obj&&obj.st)for(const k in obj.st){const st=obj.st[k];
-      if(st&&st.t==='block'&&st.kind)st.bid=blockIdOf(st.kind);}
+      /* 未知 kind(未来版本方块)保留原 bid,不盖 0 抹除身份 */
+      if(st&&st.t==='block'&&st.kind){const bid=blockIdOf(st.kind);
+        if(bid>0)st.bid=bid;}}
     if(obj)obj.blockIds=Object.fromEntries(
       BLOCK_REGISTRY.list.map(e=>[e.sid,e.id]));
   }catch(e){}
 }
-let _block30RepairT=0;
+let _block30RepairT=0,_placeBidSynced30=false;
 try{Wilds.on('update',dt=>{
   _block30RepairT-=dt||0;
   if(_block30RepairT>0||!S||!S.st)return;
   _block30RepairT=2;
+  if(!_placeBidSynced30){_placeBidSynced30=true;
+    /* 32 号后加入的 PLACE_DEFS 条目补 bid/sid(预登记时还不存在) */
+    try{for(const e of BLOCK_REGISTRY.list)
+      if(PLACE_DEFS[e.kind]){PLACE_DEFS[e.kind].bid=e.id;
+        PLACE_DEFS[e.kind].sid=e.sid;}}catch(e){}}
   for(const k in S.st){const st=S.st[k];
     if(!st||st.t!=='block')continue;
     if(!st.kind&&st.bid)st.kind=blockKindOfId(st.bid);
@@ -25219,7 +26196,8 @@ try{
       const tx=placeTarget?placeTarget.x:Math.floor(S.px+S.fx*1.05),
             ty=placeTarget?placeTarget.y:Math.floor(S.py+S.fy*1.05),
             st=S.st&&S.st[tx+','+ty];
-      if(st&&st.t==='block'&&st.kind)st.bid=blockIdOf(st.kind);
+      if(st&&st.t==='block'&&st.kind){const bid=blockIdOf(st.kind);
+        if(bid>0)st.bid=bid;}
     }catch(e){}
     return r;
   };
@@ -25329,8 +26307,11 @@ function drawTree(sx,sy,x,y,b,spName){
 
 /* ---- 验收定位钩子 ---- */
 window.__wilds=window.__wilds||{};
+try{window.__wilds.saveFix={flushSave,parseSaveOk,saveUnknownVer,
+  exploredShapeOk,get blockedUnknownVer(){return saveBlockedUnknownVer;}};
+}catch(e){}
 window.__wilds.blocks={
-  count:BLOCK_REGISTRY.list.length,
+  get count(){return BLOCK_REGISTRY.list.length;}, /* 后续模块登记后实时计数 */
   list:()=>BLOCK_REGISTRY.list.map(e=>({...e})),
   idOf:blockIdOf,kindOf:blockKindOfId,
   at:(x,y)=>{const st=stAt(Math.floor(x),Math.floor(y));
@@ -25428,10 +26409,41 @@ const TD_SOLID=new Set(['block','wall','stoneWall','door','window','fence','tabl
 function tdIsTemplate31(st){
   /* 3.6.14 模板结构件不参与悬空倒塌:旧版 lv>1/baseH 判悬空,
      破坏任意一格(甚至被保护拦截时)整座连通结构倒塌删光并
-     随机掉几百块——摩诃报「结构中方块破坏掉落有问题」根因。 */
-  return !!(st.village||st.ruin||st.s34||st.heaven369||st.nether369
+     随机掉几百块——摩诃报「结构中方块破坏掉落有问题」根因。
+     F3:同一标记集亦作爆炸保护(见 tdExplodeBlocks),补齐
+     village369/tpl369/机关标记/地面纹等主线标记,防漏网。 */
+  return !!(st.village||st.village369||st.ruin||st.s34
+    ||st.heaven369||st.nether369||st.tpl369
+    ||st.mech36||st.mechNether369||st.groundKind369
     ||st.floor35||st.roofOnly35||st.roofKind||st.deckKind
-    ||st.struct36||st.structure||st.natural26||st.glow29);
+    ||st.struct36||st.structure||st.natural26||st.glow29
+    ||st.t==='treasure'||st.t==='s34lever'||st.t==='s34trap'
+    ||st.t==='s34plate'||st.t==='trialSpawner'||st.t==='s34floor'
+    ||st.t==='dgGate'||st.t==='dgChest'||st.t==='dgDown'
+    ||st.t==='dgUp'||st.t==='dgLever'||st.t==='cave');
+}
+/* 倒塌/爆炸返还:与 03 destroyAct 返还表同口径,全额确定性
+   (旧版倒塌只对 block/wall/stoneWall 60% 概率返 1 个且
+   不按 lv,箱子储物与家具材料直接丢失)。 */
+const TD_REFUND31={wall:['wood',1],stoneWall:['stone',2],
+  fire:['wood',2],tnt:['stone',2],table:['craftTable',1],
+  furnace:['furnace',1],bed:['bed',1],blast:['blastFurnace',1],
+  ench:['enchantTable',1],shelf:['bookshelf',1],torch:['torch',1],
+  chest:['chest',1],door:['door',1],window:['window',1],
+  lamp:['lamp',1],fence:['fence',1],ladder:['ladder',1],
+  rwall:['stone',2],rroof:['wood',2],rfloor:['plank',1],
+  vwall:['wood',1],vfloor:['plank',1],sign:['wood',1],well:['stone',2]};
+function tdRefund31(st){
+  const give=(k,n)=>{if(k&&n>0&&S.inv){
+    S.inv[k]=(S.inv[k]||0)+n;
+    try{spawnDrop(st.x+.5,st.y+.5,k,n);}catch(e){}}};
+  if(st.t==='block')give(st.kind,st.lv||1); /* 按层数全额 */
+  else if(TD_REFUND31[st.t])give(TD_REFUND31[st.t][0],TD_REFUND31[st.t][1]);
+  if(st.roofKind)give(st.roofKind,st.roofLv||1);
+  if(st.deckKind)give(st.deckKind,1);
+  if(st.roof==='roofWood'||st.roof==='roofStone')give(st.roof,1);
+  if(st.storage)for(const ik in st.storage)
+    if(st.storage[ik]>0)give(ik,st.storage[ik]); /* 储物全额不丢 */
 }
 function tdSupported(st){
   const gh=typeof layoutTileMemo==='function'?layoutTileMemo(st.x,st.y)[1]:getH(st.x,st.y);
@@ -25466,9 +26478,9 @@ function tdCollapseAround(cx,cy,radius){
         delete S.st[cst.x+','+cst.y];
         collapsed.push(cst);
         spawnP(cst.x+.5,cst.y+.5,'dust',6);
-        /* 倒塌返还一半材料(掉落物) */
-        const kind=cst.t==='block'?cst.kind:cst.t==='wall'?'wood':cst.t==='stoneWall'?'stone':null;
-        if(kind&&S.inv[kind]!==undefined&&Math.random()<.6){S.inv[kind]++;spawnDrop(cst.x+.5,cst.y+.5,kind,1);}
+        /* F3:倒塌全额返还(block 按 lv、家具按返还表、箱子
+           储物全额),不再 60% 概率返 1 个丢储物 */
+        tdRefund31(cst);
       }
     }
   }
@@ -25488,15 +26500,27 @@ function tdExplodeBlocks(cx,cy,power,radius){
   for(let xx=Math.floor(cx-radius);xx<=cx+radius;xx++){
     const d=Math.hypot(xx+.5-cx,yy+.5-cy);
     if(d>radius)continue;
-    const st=stAt(xx,yy);
-    if(!st||st.t==='treasure'||st.village)continue;
+    /* S.st 直查优先:stAt 帧缓存可能残留刚放置/盖章前的 null */
+    const st=(S.st&&S.st[xx+','+yy]&&S.st[xx+','+yy].t!=='gone')
+      ?S.st[xx+','+yy]:stAt(xx,yy);
+    /* F3 真修复:爆炸跳过全部模板/主线标记件(此前只跳
+       treasure/village,天界/冥界/结构模板件可被炸弹/TNT
+       绕过不可破坏保护整片删除)。玩家件仍按硬度档破坏。 */
+    if(!st||tdIsTemplate31(st))continue;
     const dmg=power*(1-d/(radius+.6));
     const hard=st.t==='block'&&BLOCKS[st.kind]?(BLOCKS[st.kind].hardness||BLOCKS[st.kind].hp||10)
       :st.t==='stoneWall'||st.t==='rwall'?26:st.t==='wall'?12:8;
     if(dmg<=hard)continue;               /* 硬度档挡住爆炸 */
     if(st.t==='block'&&(st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;broken++;}
-    else if(st.ruin&&!S.st[xx+','+yy]){S.st[xx+','+yy]={t:'gone',x:xx,y:yy};broken++;}
-    else if(S.st[xx+','+yy]){delete S.st[xx+','+yy];broken++;}
+    else if(S.st[xx+','+yy]){
+      /* 箱子等带储物件被炸:储物全额返还背包,不随件丢失 */
+      if(st.storage)for(const ik in st.storage)
+        if(st.storage[ik]>0&&S.inv){
+          S.inv[ik]=(S.inv[ik]||0)+st.storage[ik];
+          try{spawnDrop(xx+.5,yy+.5,ik,st.storage[ik]);}catch(e){}}
+      delete S.st[xx+','+yy];broken++;}
+    /* 虚拟件(未物化)不写墓碑:模板/遗迹已在上方跳过,
+       其余虚拟件爆炸不删除,避免绕过保护写 gone 墓碑 */
   }
   tdCollapseAround(Math.round(cx),Math.round(cy),Math.ceil(radius)+8);
   return broken;
@@ -25606,7 +26630,8 @@ window.__wilds.stage2={
   collapse:(x,y,r)=>tdCollapseAround(x,y,r),
   explodeBlocks:(x,y,p,r)=>tdExplodeBlocks(x,y,p,r),
   blueprint:BP31,
-  counts:()=>ECS.counts(),_supported:st=>tdSupported(st),_gh:(x,y)=>getH(x,y)
+  counts:()=>ECS.counts(),_supported:st=>tdSupported(st),_gh:(x,y)=>getH(x,y),
+  isTemplate:st=>tdIsTemplate31(st),refund:st=>tdRefund31(st)
 };
 
 /* ================= 3.4 群系过渡+全结构+村庄交易+海洋更新 =================
@@ -25615,7 +26640,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.7.1 · 精 修 版','3.7.1 · REFINED EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER34=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新物品/方块注册 ---------- */
 const ITEMS34=[
@@ -26407,6 +27432,8 @@ const _goodsFor34=goodsFor;
 goodsFor=function(npc){
   const base=(NPC34_PROFS[npc.kind]||npc.kind==='wanderingTrader')?[]:_goodsFor34(npc);
   const extra=(TRADE34_GOODS[npc.kind]||[]).map((g,i)=>Object.assign({},g,{
+    basePrice:g.price,
+    price:g.sell?g.price:Math.max(1,Math.round(g.price*(1+(tradeState34(npc.kind).demand[i]||0)*.18))), /* 标价=实扣(含需求涨价) */
     cur:g.cur||'emerald',emeraldTrade:true,tradeIdx:i,
     name:g.name||(g.sell?'💚 出售'+(INV_NAME_MAP[g.sell]||g.sell)+' ×'+g.n:
       (ITEM_ICONS[g.item]||'')+' '+(INV_NAME_MAP[g.item]||g.item)+(g.n>1?' ×'+g.n:'')),
@@ -26419,7 +27446,7 @@ function goodCurName(g){return goodCur(g)==='emerald'?'绿宝石':goodCurNameBas
 function tradePrice34(npc,g){
   const st=tradeState34(npc.kind);
   const dem=st.demand[g.tradeIdx]||0;
-  return Math.max(1,Math.round(g.price*(1+dem*.18)));
+  return Math.max(1,Math.round((g.basePrice!=null?g.basePrice:g.price)*(1+dem*.18)));
 }
 const _buyGood34=buyGood;
 buyGood=function(g){
@@ -26692,9 +27719,14 @@ interactTile=function(tx,ty){
             '🆘 A trapped villager! Rescued: 💚Emerald×5 + Bread×3'));
     SFX.chest();updateHud();save();return true;
   }
-  if(st&&st.t==='s34lever'){ /* 丛林神庙拉杆谜题:顺序由坐标哈希定 */
+  if(st&&st.t==='s34lever'){ /* 丛林神庙拉杆谜题:顺序由神庙锚点哈希定 */
     const d=ensure34(),key='jungle@'+st.s34key;
-    const seq=[0,1,2].sort((a,b)=>hash(a,7,seed+34300+tx)-hash(b,7,seed+34300+tx));
+    /* F3 真修复:此前哈希种子含被点击拉杆的 tx,每根拉杆算出的
+       顺序都不同,谜题无解/随点击变。改用 s34key 中的神庙
+       锚点坐标(jungleTemple@cx,cy),同庙三杆同序、不同庙不同序。 */
+    const _am=String(st.s34key||'').match(/@(-?\d+),(-?\d+)$/);
+    const _ax=_am?+_am[1]:tx,_ay=_am?+_am[2]:ty;
+    const seq=[0,1,2].sort((a,b)=>hash(a,_ay,seed+34300+_ax)-hash(b,_ay,seed+34300+_ax));
     d.leverSeq=d.leverSeq||{};const cur=d.leverSeq[key]||[];
     SFX.door();playAnim('open',.4);
     if(seq[cur.length]===st.idx){cur.push(st.idx);d.leverSeq[key]=cur;
@@ -26719,6 +27751,42 @@ interactTile=function(tx,ty){
   }
   return _interact34(tx,ty);
 };
+/* F3 真修复:机关件不可拆。s34lever/s34trap/s34plate/
+   trialSpawner 虽标 hp:999,但底层破坏按 maxHp 兜底/工具伤害
+   结算且无返还,拆掉后谜题/陷阱/试炼永久失效。32 内拦截
+   destroyActInner:复用村庄 37 号吸附目标解析(无显式格时
+   底层吸附 3×3 最近件,只查朝向格会被吸附绕过)先解析
+   真实目标,机关件一律拦截,互动(F/踩踏)不受影响。 */
+const MECH34_PROTECTED=new Set(['s34lever','s34trap','s34plate','trialSpawner']);
+try{
+  if(typeof destroyActInner==='function'){
+    const _destroyMech34=destroyActInner;
+    destroyActInner=function(etx,ety){
+      try{
+        let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+            ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+        if(etx===undefined){
+          const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+          let bestD=1.35,bx=null,by=null;
+          for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+            /* S.st 直查优先:stAt 帧缓存可能残留刚物化前的 null */
+            const cst=(S.st&&S.st[x+','+y]&&S.st[x+','+y].t!=='gone')
+              ?S.st[x+','+y]:stAt(x,y);
+            if(!cst)continue;
+            const d=Math.hypot(x+.5-ax,y+.5-ay);
+            if(d<bestD){bestD=d;bx=x;by=y;}}
+          if(bx!==null){tx=bx;ty=by;}}
+        const st=(S.st&&S.st[tx+','+ty]&&S.st[tx+','+ty].t!=='gone')
+          ?S.st[tx+','+ty]:stAt(tx,ty);
+        if(st&&MECH34_PROTECTED.has(st.t)){
+          toast(L('🕹️ 机关不能拆,靠近按 F / 踩踏触发',
+            '🕹️ Mechanisms cannot be dismantled — interact instead'));
+          return;}
+      }catch(e){}
+      return _destroyMech34(etx,ety);
+    };
+  }
+}catch(e){}
 const _interactNearest34=interactNearest;
 interactNearest=function(){
   /* 被动生物互动:产出/驯服跟随 */
@@ -26774,7 +27842,7 @@ function struct34Tick(dt){
     mobAi34(dt);spawnMobs34(dt);critterTick34(dt);npcTick34(dt);oceanTick34(dt);
     /* 试炼波次推进 */
     const d=ensure34();
-    if(d.trialActive){
+    if(d.trialActive&&Math.hypot(S.px-d.trialActive.x,S.py-d.trialActive.y)<24){ /* 玩家不在试炼附近不推进/不领奖(远程清波双保险) */
       const alive=slimes.some(e=>e.trial34);
       if(!alive){
         d.trialActive.wave++;
@@ -26894,7 +27962,7 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.7.1 · 精 修 版','3.7.1 · REFINED EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER35=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
 function mk35(w,d){
@@ -27843,7 +28911,7 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.7.1 · 精 修 版','3.7.1 · REFINED EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER36=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
 const BLOCKS36=[
@@ -28354,7 +29422,7 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.7.1 · 精 修 版','3.7.1 · REFINED EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER37=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* 新建方块(只增不改) */
 for(const[k,name,en,hp,top,front,icon]of[
@@ -31212,15 +32280,32 @@ playerUnderRoof=function(){
   }catch(e){}
   return _playerUnderRoof369();
 };
-/* 主线建筑方块不可破坏(与旧 ARCH 神话建筑同规;宝箱/机关/灯
-   仍可交互,地面/墙柱/梁顶真实方块保留完整性) */
+/* 主线建筑全部件不可破坏(与旧 ARCH 神话建筑同规;宝箱/机关/灯
+   仍可交互。F3 真修复:此前只查朝向格且只护 t==='block',
+   无显式格时底层 destroyActInner 会吸附到 3×3 内最近结构件,
+   朝向格为空/邻格为天界件时保护被吸附绕过,灯/拉杆/宝箱亦可
+   一击拆。现复用村庄 37 号吸附目标解析(同算法同半径)先解析
+   真实目标再判保护,并扩至全部 heaven369 件。) */
 const _destroyHeaven369=destroyActInner;
 destroyActInner=function(etx,ety){
   try{
-    const tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx;
-    const ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
-    const st=typeof stAt==='function'?stAt(tx,ty):null;
-    if(st&&st.heaven369&&st.t==='block'){
+    let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+        ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+    if(etx===undefined){
+      const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+      let bestD=1.35,bx=null,by=null;
+      for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+        /* S.st 直查优先:stAt 有帧缓存(FC.s),刚盖章/物化件
+           缓存里可能是旧 null,直查防保护被缓存绕过 */
+        const cst=(S.st&&S.st[x+','+y]&&S.st[x+','+y].t!=='gone')
+          ?S.st[x+','+y]:stAt(x,y);
+        if(!cst)continue;
+        const d=Math.hypot(x+.5-ax,y+.5-ay);
+        if(d<bestD){bestD=d;bx=x;by=y;}}
+      if(bx!==null){tx=bx;ty=by;}}
+    const st=(S.st&&S.st[tx+','+ty]&&S.st[tx+','+ty].t!=='gone')
+      ?S.st[tx+','+ty]:(typeof stAt==='function'?stAt(tx,ty):null);
+    if(st&&st.heaven369){
       toast(L('🏛️ 神话建筑不可破坏','🏛️ Mythic architecture cannot be destroyed'));
       return;}
   }catch(e){}
@@ -32252,15 +33337,32 @@ try{
   }
 }catch(e){}
 
-/* 主线建筑不可破坏(与旧 ARCH 神话建筑同规则;宝箱/拉杆/门互动不受影响) */
+/* 主线建筑不可破坏(与旧 ARCH 神话建筑同规则;宝箱/拉杆/门互动
+   不受影响。F3 真修复:此前只查朝向格的 S.st,无显式格时底层
+   destroyActInner 吸附到 3×3 内最近结构件,保护被吸附绕过;
+   现复用村庄 37 号吸附目标解析(同算法同半径)先解析真实
+   目标再判保护,查询改 stAt 与底层同口径。) */
 try{
   if(typeof destroyActInner==='function'){
     const _destroyNether369=destroyActInner;
     destroyActInner=function(etx,ety){
       try{
-        const tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx;
-        const ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
-        const st=(typeof S!=='undefined'&&S.st)?S.st[tx+','+ty]:null;
+        let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+            ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+        if(etx===undefined){
+          const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+          let bestD=1.35,bx=null,by=null;
+          for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+            /* S.st 直查优先:stAt 帧缓存可能残留刚盖章前的 null */
+            const cst=(S.st&&S.st[x+','+y]&&S.st[x+','+y].t!=='gone')
+              ?S.st[x+','+y]:stAt(x,y);
+            if(!cst)continue;
+            const d=Math.hypot(x+.5-ax,y+.5-ay);
+            if(d<bestD){bestD=d;bx=x;by=y;}}
+          if(bx!==null){tx=bx;ty=by;}}
+        const st=(S.st&&S.st[tx+','+ty]&&S.st[tx+','+ty].t!=='gone')
+          ?S.st[tx+','+ty]
+          :((typeof stAt==='function')?stAt(tx,ty):null);
         if(st&&st.nether369){
           try{toast(L('🏛️ 神话建筑不可破坏',
             '🏛️ Mythic architecture cannot be destroyed'));}catch(e){}
@@ -33586,142 +34688,108 @@ try{if(typeof module!=='undefined'&&module.exports)
   try{globalThis.SWIM369_API=api;}catch(e){}
 })();
 
-/* ================= 3.6.12 多进程/显存/内存预加载 =================
-   CPU 多进程:单文件内联 Web Worker(Blob)预计算玩家周边区块的
-   噪声场(elevation/moisture,与主线程同一 hash/vnoise/fbm 源码
-   经 toString 注入,数值一致),结果 Float32Array 零拷贝转移回
-   主线程进 LRU 缓存,并驱动空闲分片预热 chunk()/warmAround,
-   移动时区块已生成、无黑边无同步生成卡帧。
-   边界如实:权威世界生成(geo 管线依赖存档/布局/结构占位)仍在
-   主线程分片执行,Worker 承担噪声场预计算与预热调度;Electron
-   版为单渲染进程+Worker 线程,非多渲染进程。
-   GPU 显存:精灵图集离屏合成后 texImage2D 预上传为常驻纹理
-   (GPUFX.atlasTex),后处理纹理 texSubImage2D 复用见 17 号。
-   内存:区块噪声 LRU(96)+结构精灵 LRU(08)+区块流式环形预取。 */
+/* ================= 3.6.12 预加载(真修复 F4:删假优化) =================
+   如实标注:旧版两项为假优化,已删除,不再冒充——
+   ① Web Worker 噪声场:算出的 elevation/moisture Float32Array
+      只进 LRU 从无人消费,且公式(seed+11/77)与真实地形管线
+      不一致,接线也无法等价;Worker 线程与转移开销纯属浪费。
+   ② 精灵图集 GPU 上传:texImage2D 上传后从未被任何着色器
+      采样(atlasTex 无消费者),只占显存。
+   保留的真预加载:预生成 17 号 streamChunks 预取环(半径
+   <=5 区块)之外、朝向一侧 6~7 区块环的未生成区块——旧版
+   半径 2 的环被 streamChunks 完全覆盖、排队项在预热前就
+   被它生成,等于又一层假预热。chunk() 真实生成并被渲染/
+   地形查询消费,每 600ms 至多
+   一块、渲染忙时让路、渲染忙让路有上限(defer 5 次后照常预热,之后 tick
+   若仍在附近会重新入队),队列有界且随玩家移动清理远项。
+   旧 warm 闭包在渲染持续忙时 setTimeout 无限重试的缺陷
+   随之根除。stats 中 worker/atlas 字段保留为 0/false 以
+   兼容旧探针读取,并以 fakeRemoved 明确标注已删除。 */
 const Preload42=(()=>{
   const stats={workerOk:false,workerJobs:0,workerTiles:0,workerMs:0,
     lruHits:0,lruSize:0,prewarmed:0,atlasBytes:0,atlasSprites:0,
-    errors:0};
-  const lru=new Map(); /* key cx,cy -> Float32Array(16x16x2) */
-  const LRU_CAP=96;
-  let worker=null,seq=0;const pending=new Map();
-  function workerSource(){
-    return [hash,vnoise,fbm].map(f=>f.toString()).join('\n')+`
-      onmessage=e=>{
-        const {id,cx,cy,seed}=e.data;
-        const out=new Float32Array(16*16*2);
-        let i=0;
-        for(let y=0;y<16;y++)for(let x=0;x<16;x++){
-          const wx=cx*16+x,wy=cy*16+y;
-          out[i++]=fbm(wx/46,wy/46,seed+11);
-          out[i++]=fbm(wx/38,wy/38,seed+77);
-        }
-        postMessage({id,cx,cy,buf:out.buffer},[out.buffer]);
-      };`;
+    errors:0,dropped:0,queueSize:0,fakeRemoved:true,
+    note:'worker-noise+atlas removed (no consumer); idle chunk prewarm only'};
+  const queue=new Map(); /* key cx,cy -> {cx,cy,tries} */
+  const QUEUE_CAP=25,MAX_TRIES=5,WARM_GAP_MS=600;
+  let scheduled=false,lastWarm=0,lastCx=null,lastCy=null,tickT=0;
+  const chunkKey=(cx,cy)=>(cx+32768)*65536+(cy+32768);
+  function schedule(){
+    if(scheduled||!queue.size)return;
+    scheduled=true;
+    /* 不用 requestIdleCallback:渲染忙时它拖到 timeout(2.5s)才
+       回调,每次 defer 都叠一层,预热实际永不发生。warmStep
+       自带 600ms 节流+有界让路,setTimeout 即可。 */
+    setTimeout(()=>{scheduled=false;warmStep();},30);
   }
-  function ensureWorker(){
-    if(worker||stats.workerOk===false&&stats.errors>2)return worker;
+  function warmStep(){
     try{
-      worker=new Worker(URL.createObjectURL(
-        new Blob([workerSource()],{type:'text/javascript'})));
-      worker.onmessage=e=>{
-        const {id,cx,cy,buf}=e.data;
-        const t0=pending.get(id);pending.delete(id);
-        if(t0)stats.workerMs=stats.workerMs*.8+(performance.now()-t0)*.2;
-        stats.workerJobs++;stats.workerTiles+=256;
-        const key=cx+','+cy;
-        if(lru.has(key))lru.delete(key);
-        lru.set(key,new Float32Array(buf));
-        while(lru.size>LRU_CAP)lru.delete(lru.keys().next().value);
-        stats.lruSize=lru.size;
-        /* 预热:空闲分片生成该区块,移动到达时已就绪 */
-        /* 预热节流:渲染忙时不抢主线程,每 600ms 至多一块 */
-        const warm=()=>{
-          try{
-            if(typeof PERF!=='undefined'&&PERF.renderEma>12){
-              setTimeout(warm,600);return;}
-            const now=performance.now();
-            if(now-(stats._lastWarm||0)<600){setTimeout(warm,600);return;}
-            stats._lastWarm=now;
-            if(typeof chunk==='function'&&!chunks.has((cx+32768)*65536+(cy+32768))){
-              chunk(cx,cy);stats.prewarmed++;}}catch(err){}
-        };
-        if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:2500});
-        else setTimeout(warm,30);
-      };
-      worker.onerror=()=>{stats.errors++;stats.workerOk=false;};
-      stats.workerOk=true;
-    }catch(e){stats.errors++;stats.workerOk=false;worker=null;}
-    return worker;
+      const first=queue.values().next();
+      if(first.done)return;
+      const it=first.value;
+      const gapBusy=performance.now()-lastWarm<WARM_GAP_MS;
+      const renderBusy=(typeof PERF!=='undefined'&&PERF.renderEma>12);
+      if(gapBusy||(renderBusy&&it.tries<MAX_TRIES)){
+        /* 有界让路:渲染忙最多 defer 5 次(约 3s),之后照常预热
+           一块——600ms 节流已把开销钳到每 600ms 至多一块,
+           不再无限 setTimeout 重试、也不会永远预热不了 */
+        it.tries++;
+        setTimeout(schedule,600);
+        return;
+      }
+      queue.delete(it.cx+','+it.cy);stats.queueSize=queue.size;
+      lastWarm=performance.now();
+      if(typeof chunk==='function'&&typeof chunks!=='undefined'
+         &&!chunks.has(chunkKey(it.cx,it.cy))){
+        chunk(it.cx,it.cy);
+        if(chunks.has(chunkKey(it.cx,it.cy)))stats.prewarmed++;
+      }
+      if(queue.size)setTimeout(schedule,WARM_GAP_MS);
+    }catch(e){stats.errors++;}
   }
-  let lastCx=null,lastCy=null,tickT=0;
   function tick(dt){
     try{
       if(!running||S.dead>0)return;
       if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
       tickT-=dt;if(tickT>0)return;tickT=.8;
       const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
-      if(pcx===lastCx&&pcy===lastCy&&lru.size>20)return;
+      /* 清理已远离玩家的排队项,队列不随移动无限积压 */
+      for(const [k,it] of queue)
+        if(Math.max(Math.abs(it.cx-pcx),Math.abs(it.cy-pcy))>9){
+          queue.delete(k);stats.dropped++;}
+      if(pcx===lastCx&&pcy===lastCy&&queue.size)return;
       lastCx=pcx;lastCy=pcy;
-      const w=ensureWorker();if(!w)return;
-      /* 前方优先环形 5x5 区块噪声预计算 */
       const fx=S.fx||0,fy=S.fy||0,jobs=[];
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-        const cx=pcx+dx,cy=pcy+dy,key=cx+','+cy;
-        if(lru.has(key)){stats.lruHits++;
-          const v=lru.get(key);lru.delete(key);lru.set(key,v);continue;}
-        jobs.push([Math.hypot(dx,dy)-(dx*fx+dy*fy)*1.4,cx,cy]);
+      /* 只预热 streamChunks 半径(<=5)之外的 6~7 环、朝向半区 */
+      for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){
+        const ring=Math.max(Math.abs(dx),Math.abs(dy));
+        if(ring<6||ring>7)continue;
+        if(dx*fx+dy*fy<-2)continue; /* 背后不预热 */
+        const cx=pcx+dx,cy=pcy+dy;
+        if(typeof chunks!=='undefined'&&chunks.has(chunkKey(cx,cy)))continue;
+        if(queue.has(cx+','+cy))continue;
+        jobs.push([ring-(dx*fx+dy*fy)*1.4,cx,cy]);
       }
       jobs.sort((a,b)=>a[0]-b[0]);
-      for(const[,cx,cy]of jobs.slice(0,10)){
-        const id=++seq;pending.set(id,performance.now());
-        w.postMessage({id,cx,cy,seed});
+      for(const[,cx,cy]of jobs){
+        if(queue.size>=QUEUE_CAP)break;
+        queue.set(cx+','+cy,{cx,cy,tries:0});
       }
+      stats.queueSize=queue.size;
+      schedule();
     }catch(e){stats.errors++;}
-  }
-  /* GPU 图集驻留:把已烘焙结构/方块精灵拼图集预上传显存 */
-  function uploadAtlas(){
-    try{
-      if(typeof GPUFX==='undefined'||!GPUFX.ok||GPUFX.atlasTex)return false;
-      const sprites=[];
-      if(typeof structSpriteCache!=='undefined')
-        for(const sp of structSpriteCache.values()){
-          sprites.push(sp.c);if(sprites.length>=48)break;}
-      if(sprites.length<4)return false;
-      const cell=128,cols=8,rows=Math.ceil(sprites.length/cols);
-      const cv2=document.createElement('canvas');
-      cv2.width=cols*cell;cv2.height=rows*cell;
-      const g=cv2.getContext('2d');
-      sprites.forEach((c,i)=>{
-        g.drawImage(c,(i%cols)*cell,Math.floor(i/cols)*cell,cell,cell);});
-      const gl=GPUFX.gl;
-      const tex=gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D,tex);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv2);
-      GPUFX.atlasTex=tex; /* 常驻显存,不随帧释放 */
-      stats.atlasBytes=cv2.width*cv2.height*4;
-      stats.atlasSprites=sprites.length;
-      return true;
-    }catch(e){stats.errors++;return false;}
-  }
-  let atlasT=0;
-  function tickAtlas(dt){
-    atlasT-=dt;if(atlasT>0)return;atlasT=5;
-    uploadAtlas();
   }
   try{
     if(typeof Wilds!=='undefined'&&Wilds.on){
-      Wilds.on('update',dt=>{tick(dt);tickAtlas(dt);},5);
+      Wilds.on('update',dt=>{tick(dt);},5);
     }
   }catch(e){}
   try{
     window.__wilds=window.__wilds||{};
-    window.__wilds.preload={stats:()=>({...stats,lruSize:lru.size}),
-      field:(cx,cy)=>lru.get(cx+','+cy)||null,uploadAtlas};
+    window.__wilds.preload={stats:()=>({...stats,queueSize:queue.size}),tick,
+      /* 已删除的假优化:field 恒 null、uploadAtlas 恒 false,
+         不再假装有噪声缓存/图集纹理可供消费 */
+      field:()=>null,uploadAtlas:()=>false};
     /* 3.6.12 验收探针面 */
     Object.assign(window.__wilds,{toggleFly,charSpeedMul,screenToTile,
       camHNow,groundHAt,layout,stAt,getB,getH,PERF,
@@ -33730,7 +34798,7 @@ const Preload42=(()=>{
         ['flyH',()=>flyH]])
       Object.defineProperty(window.__wilds,k,{get,configurable:true});
   }catch(e){}
-  return{stats,tick,uploadAtlas};
+  return{stats,tick,uploadAtlas:()=>false};
 })();
 
 /* ================= 3.6.13 屋顶虚化补齐 + 卡顿根治 =================
@@ -33818,7 +34886,7 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.7.1 · 精 修 版','3.7.1 · REFINED EDITION'];
+const BUILD_VER=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION'];
 window.__wildsBuildVer=BUILD_VER;
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
