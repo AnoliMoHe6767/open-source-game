@@ -1234,7 +1234,9 @@ function dgGenBase368(floor){
       if(at(x,y)==='.')wallNear=true;
     }
     if(allWall&&wallNear){
-      for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++)set(x,y,'.');
+      /* 只挖 ±1(3x3),±2 留整圈墙层:挖墙一格可入,不挖不可达
+         (此前整块挖 5x5,边缘与 ±3 走廊地板直通,隐藏房不隐藏) */
+      for(let y=hy-1;y<=hy+1;y++)for(let x=hx-1;x<=hx+1;x++)set(x,y,'.');
       set(hx,hy,'C');chests.push({x:hx,y:hy});hidden={x:hx,y:hy};
       break outerH;
     }
@@ -1498,8 +1500,16 @@ function dgEnter(floor,fromX,fromY){
 function dgExit(){
   const d=ensureDg();
   slimes=[];arrows=[];lockTarget=null;
-  S.px=Number.isFinite(d.returnX)?d.returnX:S.sx;
-  S.py=Number.isFinite(d.returnY)?d.returnY:S.sy;
+  /* 回程点校验:落在地下城/两界坐标区的 return 点(坏档/合成档)
+     不得把人送回地下城循环,回退出生点;出生点本身异常再回退原点 */
+  let rx=Number.isFinite(d.returnX)?d.returnX:S.sx;
+  let ry=Number.isFinite(d.returnY)?d.returnY:S.sy;
+  const badPt=(x,y)=>!Number.isFinite(x)||!Number.isFinite(y)||
+    dgLoc(Math.floor(x),Math.floor(y))||
+    (typeof realmAt==='function'&&!!realmAt(Math.floor(x),Math.floor(y)));
+  if(badPt(rx,ry)){rx=S.sx;ry=S.sy;}
+  if(badPt(rx,ry)){rx=0.5;ry=0.5;}
+  S.px=rx;S.py=ry;
   S.pz=0;S.vz=0;prevGroundH=null;warmSync(S.px,S.py);
   dgFade('🌤️ 回到地面');
   toast('回到地面了,地下进度与宝箱记录已保存');
@@ -2120,9 +2130,9 @@ if(getB(x,y)===8)return 0;
   try{
     const b=getB(x,y);
     if(b<2||b===36){ if(o!==8||b===0)return 0; }        /* 深水无浅水植物:芦苇/海草只浅水,海带由海洋层另加 */
-    else if(o===8&&![2,9,10,35].includes(b))return 0;   /* 芦苇只水边/沼泽/绿洲/红树林 */
-    else if(o===5&&![7,40].includes(b))return 0;        /* 仙人掌只沙漠/稀树草原 */
-    else if(o===10&&![2,10,29,35].includes(b))return 0; /* 棕榈只海岸/绿洲/雨林/红树林 */
+    else if(o===8&&![2,9,10,34,35].includes(b))return 0; /* 芦苇只水边/沼泽/绿洲/镜湖/红树林 */
+    else if(o===5&&![7,38,40].includes(b))return 0;     /* 仙人掌只沙漠/丹霞/稀树草原 */
+    else if(o===10&&![2,10,29,35,40].includes(b))return 0; /* 棕榈只海岸/绿洲/雨林/红树林/稀树草原 */
     else if(o===12&&![6,11,30,39].includes(b))return 0; /* 冰晶只雪地/冰湖/冰川 */
     else if(o===1&&[7,37,38].includes(b))return 0;      /* 沙漠/盐滩/峡谷不长橡树 */
     else if((o===6||o===7)&&b===2)return 0;             /* 沙滩不出矿 */
@@ -2230,7 +2240,11 @@ function playerUnderRoof(){
     if(rx>=x0&&rx<x1+1&&ry>=y0&&ry<y1+1)return true;
   const ri=ruinInfo(Math.floor(S.px/64),Math.floor(S.py/64));
   if(ri&&S.px>=ri.x0&&S.px<ri.x0+ri.w&&S.py>=ri.y0&&S.py<ri.y0+ri.d)return true;
-  return !!(typeof houseCache!=='undefined'&&houseCache.player);
+  /* 3.7.4:houseCache 2s刷新,走出后旧 player 会让屋顶不恢复;
+     当前格须真在 tileSet 内 */
+  return !!(typeof houseCache!=='undefined'&&houseCache.player&&
+    houseCache.player.tileSet&&
+    houseCache.player.tileSet.has(Math.floor(S.px)+','+Math.floor(S.py)));
 }
 let stChunks=new Map(),tntList=[],magmaList=[],bedList=[],fireList=[],stIndexDirty=true;
 function rebuildStIndex(){
@@ -3333,7 +3347,12 @@ if(!st){const o0=objAt(tx,ty);
          删记录必须标脏索引,否则已拆方块仍被画出来(幽灵方块) */
       if((st.lv||1)>1){st.lv--;st.hp=BLOCKS[st.kind].hp;
         if(S.st[k]!==st){S.st[k]=st;stIndexDirty=true;}}
-      else{delete S.st[k];stIndexDirty=true;}
+      else{/* 探针第3批A:整件销毁时屋顶/甲板层材料一并返还
+         (正常路径 35 号包装先逐层拆,这里防绕过包装时丢材料;
+         与 31 号倒塌返还 tdRefund31 同口径) */
+        if(st.roofKind)S.inv[st.roofKind]=(S.inv[st.roofKind]||0)+(st.roofLv||1);
+        if(st.deckKind)S.inv[st.deckKind]=(S.inv[st.deckKind]||0)+1;
+        delete S.st[k];stIndexDirty=true;}
       updateHud();save();return;
     }
     const wasRuin=st.ruin&&!S.st[k];
@@ -3344,6 +3363,9 @@ if(!st){const o0=objAt(tx,ty);
     const refund={wall:['wood',1,'木材'],stoneWall:['stone',2,'石头'],fire:['wood',2,'木材'],tnt:['stone',2,'石头'],table:['craftTable',1,'制作台'],furnace:['furnace',1,'熔炉'],bed:['bed',1,'床'],blast:['blastFurnace',1,'高炉'],ench:['enchantTable',1,'附魔台'],shelf:['bookshelf',1,'书架'],torch:['torch',1,'火把'],chest:['chest',1,'箱子'],door:['door',1,'木门'],window:['window',1,'窗户'],roofWood:['roofWood',1,'木屋顶'],roofStone:['roofStone',1,'石屋顶'],lamp:['lamp',1,'灯'],fence:['fence',1,'栅栏'],ladder:['ladder',1,'梯子'],rwall:['stone',2,'石头'],rroof:['wood',2,'木材'],rfloor:['plank',1,'木板'],vwall:['wood',1,'木材'],vfloor:['plank',1,'木板'],fire:['wood',2,'木材'],sign:['wood',1,'木材'],well:['stone',2,'石头']} /* inf* 由 13 号包装返还,此处不重复 */[st.t];
     if(refund){S.inv[refund[0]]=(S.inv[refund[0]]||0)+refund[1];floatText(tx+.5,ty,'拆掉了 +'+refund[1]+' '+refund[2],'#ffd9a0');}
     else floatText(tx+.5,ty,'拆掉了','#ffd9a0');
+    /* 探针第3批A:非 block 件的屋顶/甲板层同样返还(防丢材料) */
+    if(st.roofKind)S.inv[st.roofKind]=(S.inv[st.roofKind]||0)+(st.roofLv||1);
+    if(st.deckKind)S.inv[st.deckKind]=(S.inv[st.deckKind]||0)+1;
     updateHud();save();return;
   }
   const o=objAt(tx,ty);
@@ -4400,13 +4422,19 @@ function interactNearest(){
   if(!running||S.dead>0||invOpen||chestOpen||mapOpen)return false;
   let npcBest=null,npcBd=2.9;
   for(const e of npcs){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<npcBd){npcBd=d;npcBest=e;}}
-  let best=null,bd=2.7;
+  let best=null,bd=2.7,doorBest=null,doorBd=2.7;
   for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
     const st=stAt(x,y);
     if(!st||!INTERACT_TYPES.includes(st.t))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);
     if(d<bd){bd=d;best={x,y,t:st.t};}
+    if(st.t==='door'&&d<doorBd){doorBd=d;doorBest={x,y,t:st.t};}
   }
+  /* 3.7.4真修复(结构走不动):门优先于贴门的 lamp/家具/NPC。
+     旧版取最近互动件,村庄门内侧 lamp/barrel 与门边 NPC 常比
+     门近,F 反复开灯/交易,门永远不开,看起来像门坏了进不去。
+     朝向侧 2.2 格内有门就先开关门(关着的门尤其)。 */
+  if(doorBest&&doorBd<=2.2)return interactTile(doorBest.x,doorBest.y);
   // A door/chest/bed/station right in front wins over an NPC loitering
   // nearby (village NPCs stand beside their doors), unless the NPC is
   // clearly the closest thing to the player.
@@ -6563,9 +6591,15 @@ updateSpellFx(dt);
     const mx=pvx*dt,my=pvy*dt;
     const steps=Math.max(1,Math.min(8,Math.ceil(Math.max(Math.abs(mx),Math.abs(my))/.08)));
     let movedX=0,movedY=0;
+    /* 3.7.4真修复(结构走不动):身体已与障碍重叠时(门洞里关门、
+       结构盖章/迁移压人、传送落点压墙),旧二分假设单调——小步
+       仍碰撞就把 lo 压到 0,整步能走出的位置被否掉,双轴钉死。
+       现:当前已碰撞=脱困模式,整步放行(步长≤.08格,只能慢慢
+       走出重叠区,不能穿正常墙:贴墙站立 current 不碰撞)。 */
+    const _stepOk=(qx,qy)=>!playerCollide(qx,qy)||playerCollide(p.x,p.y);
     const tryAxis=(dx,dy)=>{
       if(!dx&&!dy)return;
-      if(!playerCollide(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;}
+      if(_stepOk(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;}
       else{
         let lo=0,hi=1;
         for(let i=0;i<5;i++){const mid=(lo+hi)/2;
@@ -6577,7 +6611,7 @@ updateSpellFx(dt);
     for(let s2=0;s2<steps;s2++){
       const bx=p.x,by=p.y;
       /* 对角优先:能直走就不拆轴,沿崖边/斜坡不被轴向分解挂住 */
-      if(!playerCollide(p.x+mx/steps,p.y+my/steps)){p.x+=mx/steps;p.y+=my/steps;}
+      if(_stepOk(p.x+mx/steps,p.y+my/steps)){p.x+=mx/steps;p.y+=my/steps;}
       else{tryAxis(mx/steps,0);tryAxis(0,my/steps);}
       S.px=p.x;S.py=p.y;
       movedX+=(p.x-bx)*Math.sign(mx);movedY+=(p.y-by)*Math.sign(my);
@@ -7005,6 +7039,7 @@ function updatePostTicks(dt){
    重建的语义不变;与链上其余前置段(14 位格等)的相对顺序
    交换,迁移/豁免只动结构件与 mythRealm 标记,无可观察差异。 */
 function updatePreTicks(dt){
+  try{migrate375();}catch(e){}
   try{migrate362();}catch(e){}
   try{migrate361();}catch(e){}
   try{migrate37();}catch(e){}
@@ -9144,7 +9179,8 @@ function drawStructSprite(st,sx,sy,HS,layer){
     st.gableRise||0,st.bandKind||'',st.bandZ||0,st.skirtKind||'',
     st.deckKind||'',st.deckZ||0,st.zOff35||0,st.roofOnly35?1:0,
     st.floor35?1:0,st.natural26?1:0,st.mark35||'',st.win369?1:0,
-    st.chimney37?1:0,st.support37||'',variant,TS,DPR].join('|');
+    st.chimney37?1:0,st.support37||'',st.s34||'',st.pier37||'',
+    st.islandEdge37||0,variant,TS,DPR].join('|');
   st._sk3613=key;st._skTS=TS;st._skDPR=DPR;st._skVar=variant;
   key=key+'|'+(layer||'');}
   let sp=structSpriteCache.get(key);
@@ -9697,6 +9733,8 @@ function renderCore(t){
     r.roofStyle=st.roofStyle;r.vine=st.vine;
     entPush(st.roof,x+y+1.9,null,r);};
   const _underRoof=playerUnderRoof(); /* 每帧只判一次 */
+  const _fadeA=(typeof fade36!=='undefined')?fade36:1;
+  const _fading=_fadeA<.99; /* 3.7.5:含走出恢复过渡,归属见 fadeOwns36 */
   if(S.boat)entPush('boat',S.boat.x+S.boat.y-.1);
   entPush('p',S.px+S.py);
   for(const e of slimes)if(Math.abs(e.x-S.px)<=R&&Math.abs(e.y-S.py)<=R)entPush('m',e.x+e.y,e);
@@ -9813,7 +9851,7 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       if(sx<-TS*2||sx>W+TS||sy<-TS*3.5||sy>H+TS)continue;
       if(e.k==='fire')drawFire(sx,sy,t);
       else if(e.k==='torch')drawTorch(sx,sy,t);
-      else if((e.k==='wall'||e.k==='stoneWall')&&_underRoof&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
+      else if((e.k==='wall'||e.k==='stoneWall')&&_fading&&fadeOwns36(st)&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
         /* 3.6.13 自建木/石墙前墙虚化:旧版精灵分支排在虚化分支前,
            前墙分支对 wall/stoneWall 永远不可达,进屋墙挡玩家 */
         ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);
@@ -9824,7 +9862,7 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
       else if(e.k==='stoneWall')drawStoneWall(sx,sy);
       else if(e.k==='tnt')drawTnt(sx,sy,t,st.fuse);
       else if(e.k==='block'&&st.natural26&&(st.lv||1)<=1){/* 3.0.1 已在地面管线画为地表材质,实体层不重画 */}
-      else if(e.k==='block'&&(st.roofKind||st.deckKind||st.zOff35||st.mark35)){
+      else if(e.k==='block'&&(st.roofKind||st.deckKind||st.zOff35||st.mark35||st.bandKind||st.skirtKind||st.gableKind)){
         /* 3.6.12 多结构同屏+进结构不卡:分层方块精灵烘焙缓存
            屋内外都走缓存;屋内虚化以 globalAlpha=fade36 作用于
            精灵(与 35 号 drawBlock 虚化规则同口径:屋顶件/遮挡
@@ -9836,9 +9874,12 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
              屋顶坡面整排实心漂浮(天界实证)。现 roof 层室内无条件
              alpha=fade36;base 仅前排遮挡高墙连续虚化(斜走不逐格跳);
              deck/裙边属 base 不陪虚化。室外两层同绘画面不变。 */
-          const _fade=(typeof fade36!=='undefined')?fade36:1;
+          /* 3.7.5:fade 只作用当前结构同 s34key 件(删 14 格
+             口径:栋距 12 的村庄四栋曾同消失,邻居不陪虚化) */
+          const _fade=_fadeA;
+          const _nearFade=fadeOwns36(st)?_fade:1;
           const _hasRoof=!!(st.roofKind||st.gableKind||st.bandKind||st.roofOnly35);
-          if(_fade<.99&&st.s34&&_hasRoof&&!st.roofOnly35){
+          if(_nearFade<.99&&st.s34&&_hasRoof&&!st.roofOnly35){
             const _front=(st.x+st.y)-(S.px+S.py);
             const _wallA=(!st.floor35&&(st.lv||1)>=2)
               ?Math.max(_fade,Math.min(1,1-(_front+.5)*.9*(1-_fade))):1;
@@ -9847,14 +9888,14 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
             else drawStructSprite(st,sx,sy,HS,'base');
             ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_fade);
             drawStructSprite(st,sx,sy,HS,'roof');ctx.restore();
-          }else if(_fade<.99&&st.s34&&st.roofOnly35){
-            ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_fade);
+          }else if(_nearFade<.99&&st.s34&&st.roofOnly35){
+            ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,_nearFade);
             drawStructSprite(st,sx,sy,HS);ctx.restore();
           }else drawStructSprite(st,sx,sy,HS);
         }else drawBlock(sx,sy,st,HS);}
       else if(e.k==='block'&&!shakes[st.x+','+st.y]){
         /* 3.6.13 普通方块墙(自建/无 roofKind 结构墙)前排遮挡连续虚化 */
-        const _fd=(typeof fade36!=='undefined')?fade36:1;
+        const _fd=fadeOwns36(st)?_fadeA:1; /* 3.7.5 自建房前墙按 tileSet 归属 */
         const _fr=(st.x+st.y)-(S.px+S.py);
         if(_fd<.99&&(st.lv||1)>=2&&!st.floor35&&_fr>-.5&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<5){
           ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,
@@ -9863,11 +9904,11 @@ else if(e.e.kind==='ghost')drawWaterGhost(gx,gy,e.e,t);
           ctx.restore();
         }else drawSprite('block_'+st.kind+'_'+(st.lv||1)+(st.natural26?'_nat':'')+'_'+TS+'_'+DPR,sx,sy,(ox,oy)=>drawBlock(ox,oy,st,HS),!!st.natural26);}
       else if(e.k==='block')drawBlock(sx,sy,st,HS);
-      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&_underRoof){
+      else if((e.k==='roofWood'||e.k==='roofStone'||e.k==='rroof')&&_fading&&fadeOwns36(st)){
         ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);drawStation(sx,sy,st,t,HS);ctx.restore();
       }
       else if(st.dg||st.t==='cave')drawDgStation(sx,sy,st,t);
-      else if(_underRoof&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall'||(st.t==='block'&&st.s34))&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
+      else if(_fading&&fadeOwns36(st)&&(st.t==='vwall'||st.t==='wall'||st.t==='stoneWall'||st.t==='window'||st.t==='door'||st.t==='rwall'||(st.t==='block'&&st.s34))&&st.x+st.y>S.px+S.py+.4&&Math.hypot(st.x+.5-S.px,st.y+.5-S.py)<4.2){
         ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,(typeof fade36!=='undefined')?fade36:.12);drawStation(sx,sy,st,t,HS);ctx.restore(); // 3.6.13 统一 fade36 平滑,不再瞬时 .12
       }
  else drawStation(sx,sy,st,t,HS);
@@ -11735,8 +11776,10 @@ const w=wxWeights();let tot=0;for(const k in w)tot+=Math.max(0,w[k]);
 let r=Math.random()*tot;
 for(const k in w){r-=Math.max(0,w[k]);if(r<=0)return k;}
 return 'sunny';}
+const wxOff=()=>{try{return (typeof inDg==='function'&&inDg())||(typeof realmAt==='function'&&!!realmAt(Math.floor(S.px),Math.floor(S.py)));}catch(e){return false;}}; /* 地下城/两界无天气效果 */
 function wxElemMul(elem){
 if(typeof inDg==='function'&&inDg())return 1; /* 地下城无天气克制 */
+try{if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return 1;}catch(e){} /* 两界永远晴天无克制(旧存档残留天气亦然) */
 elem=normElem(elem);if(!elem)return 1;
 if(wxKind==='rain')return elem==='fire'?.7:elem==='bolt'?1.3:1;
 if(wxKind==='storm')return elem==='fire'?.7:elem==='bolt'?1.4:1;
@@ -11745,8 +11788,8 @@ if(wxKind==='sand')return elem==='earth'?1.3:elem==='wind'?.8:1;
 if(wxKind==='sunny')return (elem==='holy'||elem==='nature')?1.2:1;
 if(wxKind==='fog')return elem==='shadow'?1.15:elem==='holy'?.85:1;
 return 1;}
-const wxSpeedMul=()=>(typeof inDg==='function'&&inDg())?1:wxKind==='snow'?.85:wxKind==='sand'?.9:wxKind==='storm'?.95:1;
-const wxBowMul=()=>(typeof inDg==='function'&&inDg())?1:(wxKind==='rain'||wxKind==='storm')?.8:wxKind==='fog'?.85:1;
+const wxSpeedMul=()=>((typeof inDg==='function'&&inDg())||(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))))?1:wxKind==='snow'?.85:wxKind==='sand'?.9:wxKind==='storm'?.95:1;
+const wxBowMul=()=>((typeof inDg==='function'&&inDg())||(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))))?1:(wxKind==='rain'||wxKind==='storm')?.8:wxKind==='fog'?.85:1;
 /* ---------- layered SFX + category volumes ---------- */
 let VOL={amb:.8,ui:.8,combat:.9,weather:.8};
 try{const v=JSON.parse(localStorage.getItem('endless-wilds-vol2')||'null');
@@ -11802,6 +11845,8 @@ sfx2.weather(kind);}
 updateWxChip();}
 function ensureWeather(){
 if(wxInit)return;wxInit=true;
+/* 旧存档人在天界/冥界且存档天气非晴:两界永远晴天,不得恢复残留天气 */
+try{if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){setWeather('sunny',false);updateWxChip();return;}}catch(e){}
 if(S.wx&&WX[S.wx.kind]&&S.wx.until>S.time){wxKind=S.wx.kind;wxPrev=wxKind;wxBlend=1;wxUntil=S.wx.until;}
 else setWeather(pickWeather(),false);
 updateWxChip();}
@@ -11864,7 +11909,7 @@ elem={staffFire:'fire',staffEarth:'earth',staffFrost:'frost',staffPoison:'poison
 if(!elem&&S.weapon==='whip'&&(S.weapons.whip||0)>=2)elem='fire';
 if(!elem&&S.weapon==='hammer'&&(S.weapons.hammer||0)>=3)elem='frost';
 const ench=[S.ench&&S.ench.weapon,S.ench&&S.ench.weapon2].filter(x=>x&&x.elem);
-if(wxKind==='sand'&&!(typeof inDg==='function'&&inDg())&&Math.random()<(['bow','gun','infbow'].includes(atkKind)?.25:.12)){
+if(wxKind==='sand'&&!wxOff()&&Math.random()<(['bow','gun','infbow'].includes(atkKind)?.25:.12)){
 floatText(e.x,e.y-.8,L('🏜️ 沙尘偏了!','🏜️ Sandstorm miss!'),'#e8c890');
 spawnP(e.x,e.y,'dust',6);return false;}
 let mul=1,note=null;
@@ -12055,12 +12100,12 @@ if(S.time>=wxUntil&&!(typeof inDg==='function'&&inDg()))setWeather(pickWeather()
 if(wxKind==='sunny'&&dayInfo().dark<.35&&S.hp<maxHp()&&S.food>15)S.hp=Math.min(maxHp(),S.hp+dt*.4); /* 晴天回血只在白天;晴夜改走星尘夜幕回魔 */
 updateStardust(dt);
 /* fog: detection halved, crouch stealth much stronger */
-if(wxKind==='fog'&&!(typeof inDg==='function'&&inDg())){
+if(wxKind==='fog'&&!wxOff()){
 const range=crouching?2.2:6;
 for(const e of slimes)if(!isBoss(e)&&e.aggro&&!e.provoked&&
 Math.hypot(e.x-S.px,e.y-S.py)>range){e.aggro=false;e.returning=true;}}
 /* thunderstorm lightning with warning ring */
-if(wxKind==='storm'&&!(typeof inDg==='function'&&inDg())){
+if(wxKind==='storm'&&!wxOff()){
 boltT-=dt;
 if(!boltWarn&&boltT<=0){const a=Math.random()*6.2832,d=Math.random()*4.5;
 boltWarn={x:S.px+Math.cos(a)*d,y:S.py+Math.sin(a)*d,t:1.2};
@@ -12080,7 +12125,7 @@ boltFlash=Math.max(0,boltFlash-dt);
 wxAmbT-=dt;
 if(wxAmbT<=0){wxAmbT=2.5+Math.random()*2;
 /* 地下城无天气音效(雨声/风沙/雪声不得漏进地下) */
-if(typeof inDg==='function'&&inDg()){}
+if(wxOff()){}
 else if(wxKind==='rain'||wxKind==='storm')N('weather',2.2,.16,0,'highpass',2000,.6);
 else if(wxKind==='sand')N('weather',2.2,.2,0,'bandpass',500,.6,1400);
 else if(wxKind==='snow'&&Math.random()<.5)N('weather',1.8,.06,0,'highpass',6000,.6);}
@@ -17916,7 +17961,14 @@ function zSurfBase366(x,y){ /* 可站面绝对高度:地形+方块叠放,屋顶/
   let h=groundHAt(x,y);
   const st=stAt(x,y);
   if(st){
-    if(st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone')h=Math.max(h,getH(x,y)+2.7);
+    /* 3.7.4真修复(结构走不动):自建屋顶是头顶面,不是脚下台阶。
+       旧版无条件 surf=getH+2.7,22层台阶判定 zSurf>feet+1.55
+       把屋顶下整格判成隐形墙,盖了屋顶的自建房进不去/走不动。
+       比照 ARCH roofOnly:只对已在高处(pz>1.5,含站在屋顶上
+       pz=2.7)/飞行玩家抬 surf,地面穿行屋顶下不抬。 */
+    if((st.t==='rroof'||st.t==='roofWood'||st.t==='roofStone')
+       &&((S.pz||0)>1.5||(typeof flying!=='undefined'&&flying)))
+      h=Math.max(h,getH(x,y)+2.7);
     else if(['table','furnace','blast','infTable','infFurnace','infBlast','ench','shelf','chest','bed','well','tnt','treasure','dgChest'].includes(st.t))h=Math.max(h,getH(x,y)+1.05);
   }
   return h;
@@ -18316,13 +18368,13 @@ function buildHeaven(){
   for(const[dx,dy]of[[-6,-6],[6,-6],[-6,6],[6,6]])archAdd(r,dx,dy,'statue',4.2,{});
   for(const gy of[-11,11]){
     archAdd(r,-3,gy,'archPost',4.4,{});archAdd(r,3,gy,'archPost',4.4,{});
-    archAdd(r,0,gy,'lintel',4.4,{top:null,surf:4.7,label:gy<0?'天界':'彩虹桥'});
+    archAdd(r,0,gy,'lintel',4.4,{top:null,surf:4.7,roofOnly:true,label:gy<0?'天界':'彩虹桥'});
   }
   /* 圣道:灯柱+雕像列+牌坊(中轴纵深) */
   for(let cy=-34;cy<=-20;cy+=4){archAdd(r,-3,cy,'lanternPost',2.2,{});archAdd(r,3,cy,'lanternPost',2.2,{});}
   for(const cy of[-24,-32]){archAdd(r,-4,cy,'statue',4.6,{});archAdd(r,4,cy,'statue',4.6,{});}
   archAdd(r,-3,-20,'archPost',4.8,{});archAdd(r,3,-20,'archPost',4.8,{});
-  archAdd(r,0,-20,'lintel',4.8,{top:null,surf:5.1,label:'圣道'});
+  archAdd(r,0,-20,'lintel',4.8,{top:null,surf:5.1,roofOnly:true,label:'圣道'});
   /* 天界神殿(台地神殿:柱廊+侧墙+屋顶,中轴穿行) */
   archSite(r,'天界神殿',-20,-18);
   for(const dx of[-26,-14])for(let cy=-23;cy<=-13;cy+=2)archAdd(r,dx,cy,'pillar',4.2,{});
@@ -18338,7 +18390,7 @@ function buildHeaven(){
   archRing(r,0,-38,10,'roofRing',5.15,{top:null,surf:5.15,roofOnly:true},true);
   archAdd(r,0,-38,'dome',7.6,{top:null,surf:7.6,roofOnly:true,span:10,label:'天界庭'});
   archAdd(r,-3,-27,'archPost',5.2,{});archAdd(r,3,-27,'archPost',5.2,{});
-  archAdd(r,0,-27,'lintel',5.2,{top:null,surf:5.5,label:'天界庭'});
+  archAdd(r,0,-27,'lintel',5.2,{top:null,surf:5.5,roofOnly:true,label:'天界庭'});
   archRing(r,0,-38,3,'dais',.5,{top:.5,surf:.5});
   archAdd(r,0,-38,'dais',.5,{top:.5,surf:.5});
   for(const[dx,dy]of[[-7,-45],[7,-45],[-7,-31],[7,-31]])archAdd(r,dx,dy,'brazier',1.2,{});
@@ -18376,7 +18428,7 @@ function buildHeaven(){
     archAdd(r,-18+dx,14+dy,'treeHoly',3.1,{top:2.6,surf:3.1});
   archRing(r,-18,14,6,'flowerBed',.5,{top:null,surf:null});
   archAdd(r,-21,20,'archPost',3.2,{});archAdd(r,-15,20,'archPost',3.2,{});
-  archAdd(r,-18,20,'lintel',3.2,{top:null,surf:3.5,label:'圣光花园'});
+  archAdd(r,-18,20,'lintel',3.2,{top:null,surf:3.5,roofOnly:true,label:'圣光花园'});
   /* 光泉:泉池围栏+中央水晶+小柱 */
   archSite(r,'光泉',-15,-4);
   archRing(r,-15,-4,3,'railPost',.9,{top:.9,surf:.9});
@@ -18385,7 +18437,7 @@ function buildHeaven(){
   /* 星辉矿脉:矿洞拱门+水晶簇+石碑 */
   archSite(r,'星辉矿脉',34,4);
   archAdd(r,31,-2,'archPost',4,{});archAdd(r,37,-2,'archPost',4,{});
-  archAdd(r,34,-2,'lintel',4,{top:null,surf:4.3,label:'星辉矿脉'});
+  archAdd(r,34,-2,'lintel',4,{top:null,surf:4.3,roofOnly:true,label:'星辉矿脉'});
   for(let i=0;i<26;i++){
     const px=26+Math.floor(hash(i,31,seed+7500)*19),py=-6+Math.floor(hash(i,37,seed+7500)*21);
     archAdd(r,px,py,'crystal',1.4+hash(i,41,seed+7500)*1.6,{top:1.3,surf:2});
@@ -18426,13 +18478,13 @@ function buildNether(){
   for(const[dx,dy]of[[-7,-7],[7,-7],[-7,7],[7,7]])archAdd(r,dx,dy,'lanternPost',2.6,{});
   for(const gy of[-12,12]){
     archAdd(r,-3,gy,'archPost',4.6,{});archAdd(r,3,gy,'archPost',4.6,{});
-    archAdd(r,0,gy,'lintel',4.6,{top:null,surf:4.9,label:gy<0?'审判高台':'奈何桥'});
+    archAdd(r,0,gy,'lintel',4.6,{top:null,surf:4.9,roofOnly:true,label:gy<0?'审判高台':'奈何桥'});
   }
   /* 黑曜石道:冥灯列+锁链柱+牌坊 */
   for(let cy=-36;cy<=-20;cy+=4){archAdd(r,-3,cy,'lanternPost',2.4,{});archAdd(r,3,cy,'lanternPost',2.4,{});}
   for(const cy of[-26,-34]){archAdd(r,-4,cy,'chainPost',3.8,{});archAdd(r,4,cy,'chainPost',3.8,{});}
   archAdd(r,-3,-20,'archPost',5,{});archAdd(r,3,-20,'archPost',5,{});
-  archAdd(r,0,-20,'lintel',5,{top:null,surf:5.3,label:'黄泉路'});
+  archAdd(r,0,-20,'lintel',5,{top:null,surf:5.3,roofOnly:true,label:'黄泉路'});
   /* 审判高台:帝座背屏+柱廊+魂火盆(幽冥大帝站位前空场) */
   archSite(r,'审判高台',0,-14);
   for(const dx of[-7,7])for(let cy=-19;cy<=-9;cy+=2)archAdd(r,dx,cy,'pillar',4.6,{});
@@ -18479,7 +18531,7 @@ function buildNether(){
   /* 十八层地狱入口:巨口牌坊+锁链+刑具柱 */
   archSite(r,'十八层地狱入口',-38,-14);
   archAdd(r,-42,-14,'archPost',6,{});archAdd(r,-34,-14,'archPost',6,{});
-  archAdd(r,-38,-14,'gateMaw',6,{top:null,surf:6.4,label:'十八层地狱'});
+  archAdd(r,-38,-14,'gateMaw',6,{top:null,surf:6.4,roofOnly:true,label:'十八层地狱'});
   for(const[dx,dy]of[[-6,-5],[6,-5],[-6,5],[6,5]])archAdd(r,-38+dx,-14+dy,'chainPost',4.2,{});
   archAdd(r,-38,-8,'plaque',3.2,{top:2.8,surf:3.2,label:'地狱门'});
   /* 冥河+奈何桥:桥栏+骨拱+河岸冥灯 */
@@ -18512,8 +18564,8 @@ function buildNether(){
   /* 魂晶矿洞:洞口拱门+魂晶簇+矿车轨石碑 */
   archSite(r,'魂晶矿洞',35,25);
   archAdd(r,32,18,'archPost',4.4,{});archAdd(r,38,18,'archPost',4.4,{});
-  archAdd(r,35,18,'lintel',4.4,{top:null,surf:4.7,label:'魂晶矿洞'});
-  archAdd(r,35,16,'gateMaw',4.6,{top:null,surf:5,label:'魂晶矿洞'});
+  archAdd(r,35,18,'lintel',4.4,{top:null,surf:4.7,roofOnly:true,label:'魂晶矿洞'});
+  archAdd(r,35,16,'gateMaw',4.6,{top:null,surf:5,roofOnly:true,label:'魂晶矿洞'});
   for(let i=0;i<26;i++){
     const px=26+Math.floor(hash(i,57,seed+7600)*19),py=16+Math.floor(hash(i,59,seed+7600)*19);
     archAdd(r,px,py,'crystal',1.4+hash(i,61,seed+7600)*1.7,{top:1.3,surf:2,style:'nether'});
@@ -18637,7 +18689,11 @@ function drawArchPart(p,sx,sy,t){
   const pd=p.x+p.y,pld=S.px+S.py;
   let alpha=1;
   if(p.h>2.2&&pd>pld+.4&&Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<2.1)alpha=.08;
-  if((p.k==='dome'||p.k==='roofSlab'||p.k==='beam')&&Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<(p.span||8)*.40)alpha=Math.min(alpha,.08);
+  /* 3.7.5:穹顶/屋顶板/横梁只在真进屋且 pz<2.5 时虚化,
+     旧版 span*.4 无条件 alpha.08,路过/邻座整片屋顶没了 */
+  if((p.k==='dome'||p.k==='roofSlab'||p.k==='beam')&&(S.pz||0)<2.5&&
+     typeof playerUnderRoof==='function'&&playerUnderRoof()&&
+     Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<(p.span||8)*.40)alpha=Math.min(alpha,.08);
   ctx.save();ctx.globalAlpha=alpha;
   const box=(w,hgt,topC,leftC,rightC,yOff)=>{
     const y0=baseY-(yOff||0),y1=y0-hgt;
@@ -20249,6 +20305,28 @@ function geoMakeLakes(){
 function geoMakeRivers(){
   geoRivers=new Map();geoRiverPaths=[];geoFalls=[];
   geoBuildGrid();
+  /* 3.7.4 探针第3批B真修复:河流格统一排除区。此前主河道只排除
+     原点30格/远出生盘15格,牛轭湖/三角洲分汊连这也不查,实测
+     seed20261227 河流穿村庄核心27格、其中3格非建筑件格在村庄
+     地面变可见水坑;Boss竞技场核心亦有河格(靠覆盖层遮住)。
+     现主河道/牛轭/分汊/瀑布标记共用同一排除判定:出生盘、
+     村庄矩形、Boss核心(d<=8)不落河格,河道在村边成陆桥断口
+     而非淹进村庄。layout 在地标阶段已缓存,此处只读。 */
+  let _riverLayout=null;
+  try{if(typeof layout==='function')_riverLayout=layout();}catch(e){}
+  const riverExcluded=(x,y)=>{
+    if(Math.hypot(x,y)<30)return true;              /* 出生平原不淹 */
+    if(Number.isFinite(S.sx)&&Number.isFinite(S.sy)
+      &&Math.hypot(x+.5-S.sx,y+.5-S.sy)<15)return true; /* 出生盘 */
+    const L=_riverLayout;
+    if(L){
+      if(Math.abs(x-L.village.cx)<=10&&Math.abs(y-L.village.cy)<=9)
+        return true;                                 /* 村庄核心 */
+      for(const home of L.homeList)
+        if(Math.hypot(x+.5-home.x,y+.5-home.y)<=8)return true; /* Boss核心 */
+    }
+    return false;
+  };
   const{step,x0,y0,gw,gh}=GEO_GRID;
   const{flow,down}=geoFlow,H=geoGrid.H;
   const THRESH=55;
@@ -20300,14 +20378,12 @@ function geoMakeRivers(){
       const width=order>=4?2:order===3?1:0;
       const fall=i>0&&(path[i-1].e-p.e)>.15;
       const rapid=!fall&&i>0&&(path[i-1].e-p.e)>.055;
-      if(fall&&!geoFalls.some(o=>Math.abs(o.x-p.x)+Math.abs(o.y-p.y)<5))
+      if(fall&&!riverExcluded(p.x,p.y)
+        &&!geoFalls.some(o=>Math.abs(o.x-p.x)+Math.abs(o.y-p.y)<5))
         geoFalls.push({x:p.x,y:p.y,drop:path[i-1].e-p.e});
       for(let dy=-width;dy<=width;dy++)for(let dx=-width;dx<=width;dx++){
         if(Math.abs(dx)+Math.abs(dy)>width+(width?1:0))continue;
-        if(Math.hypot(p.x+dx,p.y+dy)<30)continue;   /* 出生平原不淹 */
-        /* 2.6 远出生点(>140)河流不穿出生盘 */
-        if(Number.isFinite(S.sx)&&Math.hypot(S.sx,S.sy)>140
-          &&Math.hypot(p.x+dx+.5-S.sx,p.y+dy+.5-S.sy)<15)continue;
+        if(riverExcluded(p.x+dx,p.y+dy))continue;
         const kk=geoKey(p.x+dx,p.y+dy),old=geoRivers.get(kk);
         const rec={flow:f,order,fall:fall&&dx===0&&dy===0,
           rapid:rapid&&dx===0&&dy===0,
@@ -20315,6 +20391,27 @@ function geoMakeRivers(){
           dirx:q.x-p.x,diry:q.y-p.y,
           delta:i>path.length-9&&p.e<.09};
         if(!old||f>old.flow)geoRivers.set(kk,rec);
+      }
+      /* 3.7.4 探针第3批B:对角步补正交连接格。栅格化路径约70%
+         是对角步(width=0的1~2级支流),水格只在角上相接,实机
+         画面是断续的蓝色菱形点线而非连续河道。在两候选正交格
+         中取高程低者(谷侧)补一格河,河道正交连通;排除区内
+         不补(村边陆桥断口保持)。 */
+      if(i>0){
+        const pv=path[i-1];
+        if(Math.abs(p.x-pv.x)===1&&Math.abs(p.y-pv.y)===1){
+          const cands=[[p.x,pv.y],[pv.x,p.y]]
+            .filter(([cx2,cy2])=>!riverExcluded(cx2,cy2)
+              &&!geoRivers.has(geoKey(cx2,cy2)));
+          if(cands.length){
+            cands.sort((a,b)=>geoElev(a[0],a[1])-geoElev(b[0],b[1]));
+            const[cx2,cy2]=cands[0];
+            geoRivers.set(geoKey(cx2,cy2),{flow:f,order,fall:false,
+              rapid:false,speed:.35+order*.22,
+              dirx:q.x-p.x,diry:q.y-p.y,
+              delta:i>path.length-9&&p.e<.09});
+          }
+        }
       }
     }
   }
@@ -20329,7 +20426,7 @@ function geoMakeRivers(){
       for(let t2=0;t2<5;t2++){
         const ox=b.x+sx2*(2+t2),oy=b.y+Math.round(Math.sin(t2/4*3.14)*2);
         const kk=geoKey(ox,oy);
-        if(!geoRivers.has(kk)&&Math.hypot(ox,oy)>34)
+        if(!geoRivers.has(kk)&&Math.hypot(ox,oy)>34&&!riverExcluded(ox,oy))
           geoRivers.set(kk,{flow:.4,order:1,oxbow:true,speed:.08,dirx:0,diry:0});
       }
     }
@@ -20340,7 +20437,7 @@ function geoMakeRivers(){
         const ox=m.x+dx*t2-dy*sgn*Math.round(t2*.55),
               oy=m.y+dy*t2+dx*sgn*Math.round(t2*.55);
         const kk=geoKey(ox,oy);
-        if(!geoRivers.has(kk))
+        if(!geoRivers.has(kk)&&!riverExcluded(ox,oy))
           geoRivers.set(kk,{flow:rp.flow,order:3,delta:true,speed:.5,dirx:dx,diry:dy});
       }
     }
@@ -21986,7 +22083,17 @@ getB=function(x,y){
   if(d2(-15,-4)<=36)return FLUID_QIONG; /* 光泉池扩至环栏内 */
   if(d2(12,10)<=14)return FLUID_QIONG;  /* 落点东南琼浆池:进界可见 */
   if(cx>=19&&cx<=22&&cy>=-36&&cy<=-16)return FLUID_QIONG;
-  if(Math.hypot(cx,cy)>18&&voidFactor(r,x,y)<.82
+  /* 3.7.4 探针第3批B:随机琼浆片此前只按地表 id 避建筑(17/28/
+     19/20),但王座云石18、圣光花园/神殿遗迹的石英15 与野外同 id,
+     噪声片可盖到王座/花园/遗迹/Boss竞技场地面。补坐标排除区
+     (与 15 号分区同口径),随机片只落野外。 */
+  const inArchZone21=
+    d2(0,-64)<=150||d2(0,-38)<=182||d2(-18,14)<=100||d2(-30,20)<=81
+    ||d2(36,-34)<=64||d2(-34,-30)<=81||d2(-15,-4)<=49
+    ||(cx>=-28&&cx<=-12&&cy>=-24&&cy<=-12)
+    ||(Math.abs(cx)<=2&&cy>=-64&&cy<=30)
+    ||(cx>=24&&cx<=46&&cy>=-8&&cy<=16);
+  if(Math.hypot(cx,cy)>18&&voidFactor(r,x,y)<.82&&!inArchZone21
      &&vnoise(cx/13,cy/13,seed+7401)*.7+vnoise(cx/5,cy/5,seed+7402)*.3>.76
      &&b!==17&&b!==28&&b!==19&&b!==20)return FLUID_QIONG;
   return b;
@@ -22084,6 +22191,10 @@ function usePotion(k){
     for(const e of slimes){
       if(Math.hypot(e.x-S.px,e.y-S.py)<5&&!isBoss(e)){
         e.poisonT=Math.max(e.poisonT||0,6);e.slowT=Math.max(e.slowT||0,3);hit++;
+        /* 3.7.4 探针第3批B:投毒是主动挑衅。此前不设 provoked,
+           站传送门禁区里投毒,怪中毒掉血却按禁区规则脱仇恨回巢,
+           可无伤毒死。设 provoked 与普攻口径一致(07号禁区例外)。 */
+        e.provoked=true;e.aggro=true;
       }
     }
     floatText(S.px,S.py-.9,'☠️ '+hit,'#b8f0a8');spawnP(S.px,S.py,'poison',26);
@@ -22524,7 +22635,7 @@ try{
     }
     archAdd(r,cx,cy,'dais',.5,{top:.5,surf:.5});
     archAdd(r,cx-3,cy+11,'archPost',5.2,{});archAdd(r,cx+3,cy+11,'archPost',5.2,{});
-    archAdd(r,cx,cy+11,'lintel',5.2,{top:null,surf:5.5,label:'炽天使神殿'});
+    archAdd(r,cx,cy+11,'lintel',5.2,{top:null,surf:5.5,roofOnly:true,label:'炽天使神殿'});
     archAdd(r,cx-3,cy+9,'lanternPost',2.4,{});archAdd(r,cx+3,cy+9,'lanternPost',2.4,{});
   }
 }catch(e){window.__celestialErr='temple:'+String(e&&e.stack||e);}
@@ -24475,9 +24586,10 @@ window.__wilds.getH=(x,y)=>getH(x,y);
 window.__wilds.objAt=(x,y)=>objAt(x,y);
 window.__wilds.stAt=(x,y)=>stAt(x,y);
 window.__wilds.biomeAt=(x,y)=>biomeAt(x,y);
+window.__wilds.groundHAt=(x,y)=>groundHAt(x,y); /* 探针同z审计用 */
 /* 3.6.1 方块生成错乱审计探针(可运行):tools/probe361-worldgen.mjs
    调用;也可控制台 __wilds.worldAudit.scan(cx,cy,r) 手工扫任意区。
-   违规口径:内陆沙滩(正交无水)/红树林离水>2/绿洲离水>4/不合理
+   违规口径:内陆沙滩(正交无水)/红树林离水>3(与16号生成门控geoNearOceanWater 3格同口径,旧>2误报约26%)/绿洲离水>4/不合理
    群系直贴/陆地高差>=3/自然方块孤块·压保留区·压水体沙滩·不同z/
    树木矿物压结构·入水·错群系。 */
 window.__wilds.worldAudit={
@@ -24505,7 +24617,7 @@ window.__wilds.worldAudit={
       if(main&&b===2){o.beach++;
         if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>isWater(x+dx,y+dy))){
           o.beachInland++;ex('beachInland',[x,y]);}}
-      if(main&&b===35){o.mangrove++;if(!nearWater(x,y,2)){o.mangroveFar++;ex('mangroveFar',[x,y]);}}
+      if(main&&b===35){o.mangrove++;if(!nearWater(x,y,3)){o.mangroveFar++;ex('mangroveFar',[x,y]);}}
       if(main&&b===10){o.oasis++;if(!nearWater(x,y,4)){o.oasisFar++;ex('oasisFar',[x,y]);}}
       if(step===1)for(const[dx,dy]of[[1,0],[0,1]]){
         const b2=getB(x+dx,y+dy);
@@ -25443,8 +25555,13 @@ function cld28Collect(tg){
 function cld28Step(t,tg){
   if(!cld28Init){               /* 首帧直接落到目标,不从错误颜色淡入 */
     cld28Init=true;cld28LastT=t;
-    cld28Col=[tg.col[0],tg.col[1],tg.col[2]];
-    cld28Cov=tg.cov;cld28Alpha=tg.a;cld28Alt=tg.alt;
+    /* 地下城首帧(旧存档人在地下加载):目标色是占位黑,不可初始化
+       进云色,否则出洞时一团黑云淡入;云色/云高保持主世界默认值,
+       只把云量/alpha/风落到 0(与下方地下城冻结云色逻辑一致) */
+    if(tg.plane!=='dungeon'){
+      cld28Col=[tg.col[0],tg.col[1],tg.col[2]];cld28Alt=tg.alt;
+    }
+    cld28Cov=tg.cov;cld28Alpha=tg.a;
     cld28Wind=[Math.cos(tg.dir)*tg.sp,Math.sin(tg.dir)*tg.sp];
     return;
   }
@@ -25728,10 +25845,10 @@ stAt=function(x,y){
    被洞壁阻挡,不额外抬高 */
 const _groundHAt29=groundHAt;
 groundHAt=function(x,y){
-  const h=_groundHAt29(x,y);
-  if(S.st&&S.st[x+','+y])return h;
-  const st=glow29NaturalAt(x,y);
-  return h; /* 3.0.1 发光苔藓是地表材质,同高可踏 */
+  /* 3.0.1 发光苔藓是地表材质,同高可踏;岩壁萤石不抬高。
+     旧版此处白查一次 glow29NaturalAt(簇场+邻格候选)却丢弃
+     结果,groundHAt 是移动/渲染热路径,纯浪费已删,行为不变。 */
+  return _groundHAt29(x,y);
 };
 
 /* ---- 破坏:岩壁萤石拦截(防被当洞壁挖)+ 物化/墓碑 ---- */
@@ -25816,7 +25933,11 @@ placeBlock=function(){
 /* ---- 整层清单(地图光点/验收共用,按种子+层缓存) ---- */
 const _glow29FloorCache=new Map();
 function glow29List(floor){
-  const key=seed+':'+floor;
+  /* 缓存键含挖墙数:挖穿岩壁会新露出发光候选(贴墙地板/岩壁边),
+     旧键只按种子+层,清单永不刷新,新萤石不上地图光点/find 找不到。
+     挖墙数变化即重扫;墓碑/占用由 glow29Alive 绘制时过滤。 */
+  const dugN=(S.dungeon&&S.dungeon.dug)?Object.keys(S.dungeon.dug).length:0;
+  const key=seed+':'+floor+':'+dugN;
   let list=_glow29FloorCache.get(key);
   if(list)return list;
   list=[];
@@ -26640,7 +26761,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER34=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新物品/方块注册 ---------- */
 const ITEMS34=[
@@ -26708,7 +26829,7 @@ function mk34(w,d){
 /* 模板:每种结构自研布局。坐标相对中心。 */
 const STRUCT34_DEFS={};
 function def34(id,o){o.id=id;STRUCT34_DEFS[id]=o;return o;}
-def34('witchHut',{zh:'女巫小屋',en:'Witch Hut',icon:'🧙',spacing:256,chance:.85,biomes:[9,35],tier:2,
+def34('witchHut',{zh:'女巫小屋',en:'Witch Hut',icon:'🧙',spacing:256,chance:.95,biomes:[9,35,34],tier:2, /* 3.7.5 放宽保底:沼泽/红树林/镜湖岸 */
   guards:[['witch',1,46]],build(){const b=mk34(7,6);
     b.room(-3,-2,3,2,'logBlock',2,'#8a6a44',[0,2]);b.roof(-3,-2,3,2,false);
     for(const[dx,dy]of[[-3,3],[3,3],[-3,-3],[3,-3]])b.wall(dx,dy,'logBlock',1);
@@ -27499,7 +27620,7 @@ objAt=function(x,y){
   if(_dep!==undefined&&S.time<_dep)return 0;
   if(realmAt(x,y)||dgLoc(x,y))return 0;
   const b=getB(x,y);
-  if(b>=2)return 0;
+  if(b>=2&&b!==36)return 0; /* 珊瑚礁36为浅水礁体,须放行到下方珊瑚生成(此前死代码) */
   if(S.st&&S.st[x+','+y])return 0;
   const r=hash(x,y,seed+34001);
   if(b===36&&r<.3)return 4;            /* 珊瑚礁(花绘制改珊瑚) */
@@ -27663,11 +27784,11 @@ blockedTile=function(x,y,ignoreWalls,who){
 const _drawStation34=drawStation;
 drawStation=function(sx,sy,st,t,HS){
   /* 村庄进屋:屋顶/挡视线墙虚化至 8%(旧版 .15/.32 太实) */
-  if(st&&typeof playerUnderRoof==='function'&&playerUnderRoof()&&
+  if(st&&typeof fade36!=='undefined'&&fade36<.99&&fadeOwns36(st)&&
      ['roofWood','roofStone','rroof','vwall','wall','stoneWall','window',
       'door','rwall'].includes(st.t)){
     ctx.save();
-    ctx.globalAlpha=.08;
+    ctx.globalAlpha=Math.min(ctx.globalAlpha,fade36); /* 3.7.5 按归属+平滑 */
     const r=_drawStation34(sx,sy,st,t,HS);ctx.restore();return r;
   }
   const cx=sx+TS*.5,baseY=sy+TS*.72,iw=TS*.82,ih=TS*.41;
@@ -27962,7 +28083,7 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER35=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
 function mk35(w,d){
@@ -28303,10 +28424,10 @@ function placeholderAt35(x,y){
 }
 let debugStruct35=false;
 /* ---------- 统一占位注册表:包围盒+边距互斥 ---------- */
-const MARGIN35=2,SHIFT35=[[0,0],[7,0],[-7,0],[0,7],[0,-7],[11,11],[-11,-11],[13,-7],[-13,7]];
+const MARGIN35=2,SHIFT35=[[0,0],[7,0],[-7,0],[0,7],[0,-7],[11,11],[-11,-11],[13,-7],[-13,7],[4,4],[-4,4],[4,-4],[-4,-4],[0,11],[0,-11],[11,0],[-11,0]]; /* 3.7.5 追加候选在后,旧合法位不变 */
 const WATER35={monument:-2,oceanRuins:-1,shipwreck:-1};
 const RULE35={ /* 严格选址:群系命中率/水陆/高差 */
-  witchHut:{hit:.86,land:1},outpost:{hit:.8,land:1},igloo:{hit:.93,land:1},
+  witchHut:{hit:.5,land:1,waterMax:.4,hDiff:6},outpost:{hit:.8,land:1},igloo:{hit:.93,land:1}, /* 3.7.5 女巫屋沼泽近水高脚,水格/高差放宽保底 */
   monument:{hit:1,water:'deep'},desertTemple:{hit:.9,land:1},
   jungleTemple:{hit:.75,land:1},mansion:{hit:.8,land:1},camp:{hit:.8,land:1},
   buriedTreasure:{hit:.7,beach:1},oceanRuins:{hit:1,water:'any'},
@@ -28372,6 +28493,7 @@ function occupancy35(def,cx,cy){
   const dd=S.s34;
   if(dd&&dd.reserved35)for(const r of dd.reserved35){
     if(r.key===def.id+'@'+cx+','+cy)continue;
+    if(r.id===def.id)continue; /* 3.7.5 自身旧占位不挡自身(防移位叠加) */
     if(rectHit35(bb,r,MARGIN35))return 'reserved:'+r.id;}
   /* 玩家建筑:包围盒+1 内有非结构件则放弃,永不覆盖 */
   if(S.st)for(let y=bb.y0-1;y<=bb.y1+1;y++)for(let x=bb.x0-1;x<=bb.x1+1;x++){
@@ -28390,13 +28512,14 @@ function siteOk35(def,cx,cy){
     if(def.biomes&&def.biomes.includes(b))hit++;
     if(b<2)waterTiles++;
     const h=getH(x,y);if(h<hMin)hMin=h;if(h>hMax)hMax=h;
-    if(rule.land&&(waterTiles>area*.12||hMax-hMin>3))return false;
+    if(rule.land&&(waterTiles>area*(rule.waterMax||.12)||
+       hMax-hMin>(rule.hDiff||3)))return false;
     if(rule.hit&&(hit+(area-tot))/area<rule.hit)return false;
   }
   if(tot&&hit/tot<rule.hit)return false;
   const cb=getB(cx,cy);
-  if(rule.land){if(cb<2||waterTiles>tot*.12)return false;
-    if(hMax-hMin>3)return false;}
+  if(rule.land){if(cb<2||waterTiles>tot*(rule.waterMax||.12))return false;
+    if(hMax-hMin>(rule.hDiff||3))return false;}
   if(rule.water==='deep'){if(cb!==0||waterTiles<tot)return false;
     if(getH(cx,cy)>-2)return false;}
   if(rule.water==='any'){if(waterTiles<tot)return false;}
@@ -28414,7 +28537,20 @@ function validate35(def,a){
   if(struct34Cache.has(key))return struct34Cache.get(key);
   let ok=null;
   try{
-    for(const[ox,oy]of SHIFT35){
+    /* 3.7.5 origin 锁定:已物化/已登记原点的结构永远回到
+       原 origin,不因选址规则放宽/地形变化移位与旧件叠加
+       (旧存档 mansion 中心四向全卡根因) */
+    const dd0=S.s34;
+    if(dd0&&dd0.origins35)for(const k in dd0.origins35){
+      const o=dd0.origins35[k];
+      if(o&&o.id===def.id&&Math.abs(o.ox-a.x)<=24&&
+         Math.abs(o.oy-a.y)<=24){
+        ok={def,cx:o.ox,cy:o.oy,bbox:bbox35(def,o.ox,o.oy),
+          key:def.id+'@'+o.ox+','+o.oy,build:build35(def),
+          origin:o};
+        break;}
+    }
+    if(!ok)for(const[ox,oy]of SHIFT35){
       const cx=a.x+ox,cy=a.y+oy;
       if(!siteOk35(def,cx,cy))continue;
       if(occupancy35(def,cx,cy))continue;
@@ -28481,6 +28617,22 @@ function baseH35(s){
 function materialize35(s){
   const d=ensure34();
   if(d.done[s.key])return true;
+  /* 3.7.5 防叠加:清掉与本座 bbox 相交的同 id 旧 origin 件
+     与其 reserved/origin/done 登记(移位残留),再盖新件 */
+  try{
+    const stale=new Set();
+    for(const k in S.st){const st=S.st[k];
+      if(st&&st.s34===s.def.id&&st.s34key&&st.s34key!==s.key&&
+         st.x>=s.bbox.x0-2&&st.x<=s.bbox.x1+2&&
+         st.y>=s.bbox.y0-2&&st.y<=s.bbox.y1+2){
+        stale.add(st.s34key);delete S.st[k];}}
+    if(stale.size){
+      if(d.reserved35)d.reserved35=d.reserved35.filter(
+        r=>!stale.has(r.key));
+      for(const k of stale){delete d.done[k];
+        if(d.origins35)delete d.origins35[k];}
+      stIndexDirty=true;}
+  }catch(e){}
   for(let y=s.bbox.y0-1;y<=s.bbox.y1+1;y++)for(let x=s.bbox.x0-1;x<=s.bbox.x1+1;x++){
     const st=S.st[x+','+y];
     if(st&&st.t!=='gone'&&!st.s34)return false; /* 玩家建筑优先,整座放弃 */
@@ -28605,13 +28757,11 @@ natural26Reserved=function(x,y){
   if(inReserved35(x,y,2))return true;
   return _naturalReserved35(x,y);
 };
-const _playerUnderRoof35=playerUnderRoof;
-playerUnderRoof=function(){
-  if(_playerUnderRoof35())return true;
-  const s=inReserved35(Math.floor(S.px),Math.floor(S.py),0);
-  return !!(s&&['witchHut','mansion','igloo','jungleTemple','desertTemple',
-    'monument','bastion','netherFortress','heavenCity'].includes(s.id||(s.def&&s.def.id)));
-};
+/* 3.7.5 under 单一源:删 reserved bbox 整座判定。旧判定把
+   门廊/台阶/入口外/移位旧占位整座算室内,走出南门廊 under
+   不恢复、witchHut 入口外虚化、旧存档移位占位处凭空虚化。
+   有顶结构一律认 36 号 interior37 矩形(村庄/天界/冥界各认
+   自家室内矩形),不再有第二套整座口径。 */
 /* 水下结构不被托出水面:覆盖 geoBuiltDist 的草地化/抬高 */
 const _getB35=getB;
 getB=function(x,y){
@@ -28660,15 +28810,17 @@ drawBlock=function(sx,sy,st,HS){
     seg(cx-iw*.55,baseY-ih*.55,cx+iw*.55,baseY+ih*.55,3.2,'#c93a2e');
     seg(cx+iw*.55,baseY-ih*.55,cx-iw*.55,baseY+ih*.55,3.2,'#c93a2e');
   }
-  const layer=(kind,zz,lv)=>{
+  const layer=(kind,zz,lv,isRoof)=>{
     if(!kind)return;
-    const fade=st.s34&&!_structBake&&playerUnderRoof();
+    /* 3.7.5:只虚化当前结构同 s34key 的屋顶层,甲板/地板实心 */
+    const fade=isRoof&&st.s34&&!_structBake&&
+      typeof fade36!=='undefined'&&fade36<.99&&fadeOwns36(st);
     if(fade){ctx.save();ctx.globalAlpha=(typeof fade36!=='undefined'?fade36:.16);}
     _drawBlock35(sx,sy-zz*HS,{t:'block',kind,lv:lv||1,x:st.x,y:st.y},HS);
     if(fade)ctx.restore();
   };
-  layer(st.deckKind,st.deckZ,1);
-  layer(st.roofKind,st.roofZ,st.roofLv);
+  layer(st.deckKind,st.deckZ,1,false);
+  layer(st.roofKind,st.roofZ,st.roofLv,true);
 };
 const _drawStation35=drawStation;
 drawStation=function(sx,sy,st,t,HS){
@@ -28717,13 +28869,28 @@ groundHAt=function(x,y){
   if(st&&st.t==='block'&&st.roofOnly35)return getH(x,y);
   return _groundH35(x,y);
 };
-/* 破坏先拆屋顶/甲板方块层并掉落对应方块 */
+/* 破坏先拆屋顶/甲板方块层并掉落对应方块。探针第3批A真修复:
+   此前只查朝向格 stAt 帧缓存——刚盖章/物化件缓存残留旧 null,
+   或无显式格时底层吸附到 3×3 内邻格,屋顶层都绕过本包装被
+   整块连拆且 roofKind/deckKind 材料不返还。与 32/37/38/39
+   同口径:先解析吸附真实目标,S.st 直查优先于帧缓存。 */
 const _destroy35=destroyActInner;
 destroyActInner=function(etx,ety){
   try{
-    const tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
-          ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
-    const st=stAt(tx,ty);
+    let tx=etx===undefined?Math.floor(S.px+S.fx*1.05):etx,
+        ty=ety===undefined?Math.floor(S.py+S.fy*1.05):ety;
+    if(etx===undefined){
+      const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
+      let bestD=1.35,bx=null,by=null;
+      for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
+        const cst=(S.st&&S.st[x+','+y]&&S.st[x+','+y].t!=='gone')
+          ?S.st[x+','+y]:stAt(x,y);
+        if(!cst)continue;
+        const d=Math.hypot(x+.5-ax,y+.5-ay);
+        if(d<bestD){bestD=d;bx=x;by=y;}}
+      if(bx!==null){tx=bx;ty=by;}}
+    const st=(S.st&&S.st[tx+','+ty]&&S.st[tx+','+ty].t!=='gone')
+      ?S.st[tx+','+ty]:stAt(tx,ty);
     if(st&&(st.roofKind||st.deckKind)){
       const kind=st.roofKind||st.deckKind;
       if(st.roofKind){if((st.roofLv||1)>1)st.roofLv--;
@@ -28911,7 +29078,7 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER36=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
 const BLOCKS36=[
@@ -29068,21 +29235,112 @@ function boss36Tick(dt){
   }catch(err){window.__s36Err=String(err&&err.stack||err);}
 }
 
-/* ---------- 进入虚化:屋顶/遮挡墙平滑至 8% ---------- */
-let fade36=1;
+/* ---------- 进入虚化:屋顶/遮挡墙平滑至 5% ----------
+   3.7.5 真修复(摩诃:结构走不动、屋顶没了):fade 按结构归属,
+   不再按 14 格半径全局虚化。旧口径进铁匠铺,栋距 12 格的
+   全村四栋屋顶同消失;两界邻座屋顶件 61-197 件陪虚化。
+   现:fade36Tick 先算当前结构 s34key(村庄室内矩形对应件 /
+   5x5 屋顶件众数 / 自建房 houseCache / 遗迹矩形),各绘制
+   分支(08/32/34/35/36)只虚化 fadeOwns36(st) 为真的同
+   s34key 件;自建房只虚化其 tileSet 内及边界相邻的屋顶+
+   前墙,邻居不陪。走出后保留旧 key 直至 fade 恢复到 1,
+   屋顶平滑长回来而不是瞬现。 */
+let fade36=1,fadeKey36=null,fadeHouse36=null,fadeRuin36=null;
+let _fadeKeyTile36='';
+function fadeStructKey36(){
+  const px=Math.floor(S.px),py=Math.floor(S.py);
+  /* 村庄四栋:室内矩形(含墙门)对应件 s34key */
+  try{
+    const L=typeof layout==='function'?layout():null;
+    if(L&&L.village&&L.village.houses369)
+      for(const h of L.village.houses369)
+        if(px>=h.interior[0]-1&&px<=h.interior[2]+1&&
+           py>=h.interior[1]-1&&py<=h.interior[3]+1)
+          return 'village369:'+h.id+'@'+h.cx+','+h.cy;
+  }catch(e){}
+  /* 5x5 屋顶件 s34key 众数(主世界/天界/冥界模板件同口径;
+     stAt 解析未物化虚拟件与村庄布局件) */
+  const counts=new Map();let best=null,bestN=0;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    let st=null;
+    try{st=typeof stAt==='function'?stAt(px+dx,py+dy)
+      :(S.st&&S.st[(px+dx)+','+(py+dy)]);}catch(e){}
+    if(!st||!st.s34key)continue;
+    const roof=st.roofKind||st.roofOnly35||st.gableKind||st.bandKind;
+    const w=roof?3:1;
+    const n=(counts.get(st.s34key)||0)+w;
+    counts.set(st.s34key,n);
+    if(n>bestN){bestN=n;best=st.s34key;}
+  }
+  if(best&&bestN>=3)return best;
+  /* 自建房:当前格真在 houseCache.player.tileSet 内 */
+  try{
+    if(typeof houseCache!=='undefined'&&houseCache.player&&
+       houseCache.player.tileSet&&
+       houseCache.player.tileSet.has(px+','+py)){
+      fadeHouse36=houseCache.player;
+      return '__house375';
+    }
+  }catch(e){}
+  /* 遗迹:无 s34key 的 rroof 件按遗迹矩形归属 */
+  try{
+    const ri=typeof ruinInfo==='function'
+      ?ruinInfo(Math.floor(px/64),Math.floor(py/64)):null;
+    if(ri&&px>=ri.x0&&px<ri.x0+ri.w&&py>=ri.y0&&py<ri.y0+ri.d){
+      fadeRuin36={x0:ri.x0,y0:ri.y0,x1:ri.x0+ri.w-1,y1:ri.y0+ri.d-1};
+      return '__ruin375';
+    }
+  }catch(e){}
+  return best;
+}
+/* 件是否属于当前虚化结构(绘制分支唯一归属判定) */
+function fadeOwns36(st){
+  if(!st||!fadeKey36)return false;
+  if(fadeKey36==='__house375'){
+    if(st.s34key)return false; /* 结构件不陪自建房虚化 */
+    const ts=fadeHouse36&&fadeHouse36.tileSet;
+    if(!ts||st.x===undefined)return false;
+    if(ts.has(st.x+','+st.y))return true;
+    /* 边界墙/屋顶压墙格:与室内格正交相邻才算本房 */
+    return ts.has((st.x+1)+','+st.y)||ts.has((st.x-1)+','+st.y)||
+      ts.has(st.x+','+(st.y+1))||ts.has(st.x+','+(st.y-1));
+  }
+  if(fadeKey36==='__ruin375'){
+    if(st.s34key)return false;
+    const r=fadeRuin36;
+    return !!(r&&st.x>=r.x0&&st.x<=r.x1&&st.y>=r.y0&&st.y<=r.y1);
+  }
+  return st.s34key===fadeKey36;
+}
 /* 3.6.3 补丁并入阶段2:35/fade36 层已删,改具名 fade36Tick
    由 systems/07 updatePostTicks 直调(纯后置)。 */
 function fade36Tick(dt){
   try{
     const inside=typeof playerUnderRoof==='function'&&playerUnderRoof();
+    if(inside){
+      const tile=Math.floor(S.px)+','+Math.floor(S.py);
+      if(tile!==_fadeKeyTile36||!fadeKey36){
+        _fadeKeyTile36=tile;
+        const k=fadeStructKey36();
+        if(k)fadeKey36=k;
+        else if(fade36>=.99)fadeKey36=null;
+      }
+    }
     const target=inside?.05:1; /* 3.6.5 虚化至5%更清晰 */
     fade36+=(target-fade36)*Math.min(1,dt*7); /* 平滑过渡 */
     if(Math.abs(fade36-target)<.01)fade36=target;
+    if(!inside&&fade36>=.99){fadeKey36=null;fadeHouse36=null;
+      fadeRuin36=null;_fadeKeyTile36='';}
   }catch(e){}
 }
+try{window.__wilds.fade375={
+  key:()=>fadeKey36,owns:st=>fadeOwns36(st),
+  fade:()=>fade36,under:()=>playerUnderRoof(),
+  /* 探针注入件后重建实体索引(真实放置走 rebuildFires) */
+  refreshIndex:()=>{stIndexDirty=true;}};}catch(e){}
 const _drawBlock36=drawBlock;
 drawBlock=function(sx,sy,st,HS){
-  if(st&&st.s34&&fade36<.99&&!_structBake){
+  if(st&&st.s34&&fade36<.99&&!_structBake&&fadeOwns36(st)){
     const occluding=(st.x+st.y)>(S.px+S.py)-.5;
     if(st.roofOnly35||(occluding&&(st.lv||1)>=2&&!st.floor35)){
       ctx.save();ctx.globalAlpha=Math.min(ctx.globalAlpha,fade36);
@@ -29126,7 +29384,10 @@ if(_drawArch36)drawArchPart=function(p,sx,sy,t){
   const pd=p.x+p.y,pld=S.px+S.py;
   let alpha=1;
   if(p.h>2.2&&pd>pld+.4&&Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<3.4)alpha=.08;
-  if((p.k==='dome'||p.k==='roofSlab')&&
+  /* 3.7.5:穹顶/屋顶板只在真进屋(underRoof)且不在屋顶上方
+     (pz<2.5)时虚化,路过檐下/邻座不再整片消失 */
+  if((p.k==='dome'||p.k==='roofSlab')&&(S.pz||0)<2.5&&
+     typeof playerUnderRoof==='function'&&playerUnderRoof()&&
      Math.hypot(p.x+.5-S.px,p.y+.5-S.py)<(p.span||8)*.62)alpha=.08;
   ctx.save();ctx.globalAlpha=alpha;
   if(p.roofOnly||['roofRing','dome','roofSlab','lintel'].includes(p.k)){
@@ -29422,7 +29683,7 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER37=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* 新建方块(只增不改) */
 for(const[k,name,en,hp,top,front,icon]of[
@@ -29671,7 +29932,8 @@ desertTemple(){ /* 沙漠神殿:双塔门廊+中轴走廊+宝藏室 */
     b.post(sx-1,6,'terracotta',6);b.post(sx+1,6,'terracotta',6);
   }
   b.floor(0,5,'sandstone');b.floor(0,6,'sandstone');
-  b.floor(0,7,'stoneSlab');b.path37(0,8,9,'sandstone');
+  b.floor(0,7,'stoneSlab');
+  b.floorRect(-1,8,1,9,'sandstone');b.floor(0,8,'stoneSlab'); /* 3.7.5 南出口加宽 */
   /* 中轴走廊:两侧柱列,通道 x=0 全程留空 */
   for(const dy of[3,1,-1]){b.post(-2,dy,'sandstone',4);b.post(2,dy,'sandstone',4);}
   b.beam(-2,3,2,3,4,'sandstone');b.beam(-2,-1,2,-1,4,'sandstone');
@@ -29725,7 +29987,9 @@ mansion(){ /* 林地府邸:深色木大宅+门廊+中央走廊+分区房间 */
   /* 门廊:双柱+廊顶+台阶小路 */
   b.post(-1,7,'logBlock',3);b.post(1,7,'logBlock',3);
   /* 门廊顶即主屋南檐(双柱支撑),不再叠单坡顶覆盖主檐留缺口 */
-  b.floor(0,7,'stoneSlab');b.path37(0,8,9,'gravelBlock');
+  b.floor(0,7,'stoneSlab');
+  /* 3.7.5 南出口:三格宽台阶小路,门廊双柱/灯柱不夹人 */
+  b.floorRect(-1,8,1,9,'gravelBlock');b.floor(0,8,'stoneSlab');
   b.lamp(-2,7);b.lamp(2,7);
   /* 分区:中央走廊 x=0 全程留空,房门洞对齐 */
   for(let y=-5;y<=5;y++){
@@ -30041,7 +30305,7 @@ function apron37(s){
     let th=bh;
     try{th=typeof geoField==='function'?geoField(x,y)[1]:getH(x,y);}catch(e){}
     if(!waterStruct&&!s.def.realm){
-      if(Math.abs(th-bh)>2)return;
+      if(Math.abs(th-bh)>3)return; /* 3.7.4:入口台阶差2~3格也铺过渡,clamp逐级≤1 */
       try{if(getB(x,y)<2)return;}catch(e){} /* 陆地结构过渡不铺进水里 */
     }
     if(s.def.realm&&typeof voidFactor==='function'&&
@@ -30057,7 +30321,7 @@ function apron37(s){
     const dist=Math.max(dx,dy);
     if(dist===0||dist>2)continue;
     if(dist===1)put(x,y,kinds[0],1); /* 台基裙边整圈(挡土衔接) */
-    else if(hash(x,y,seed+3700)<.62)put(x,y,kinds[1],2); /* 羽化过渡 */
+    else put(x,y,kinds[1],2); /* 3.7.4真修复:旧.62羽化留洞,门外地形baseH-2时洞口正对入口=2格台阶卡门;整圈铺满逐级台阶 */
   }
   stIndexDirty=true;
 }
@@ -30298,6 +30562,10 @@ playerUnderRoof=function(){
   let v=false,inStruct=false;
   for(const s of nearStruct34){
     if(px<s.bbox.x0-2||px>s.bbox.x1+2||py<s.bbox.y0-2||py>s.bbox.y1+2)continue;
+    /* 3.7.5 under 单一源:只有有顶结构(室内矩形)管辖判定,
+       露天结构 bbox 不再否决村庄/自建房室内;有顶结构内
+       只认 interior37,门廊/台阶/入口外一律 under=false */
+    if(!ROOFED37.has(s.def.id)&&!ROOFED_RECT37[s.def.id])continue;
     inStruct=true;
     const b=s.build||build35(s.def);
     const rects=ROOFED_RECT37[s.def.id]||
@@ -30325,9 +30593,10 @@ drawBlock=function(sx,sy,st,HS){
     /* 3.6.13 拆层烘焙:roof 层不画 base;deck/skirt 属 base 层 */
     const _layer3613=(typeof _bakeLayer3613!=='undefined')?_bakeLayer3613:null;
     if(!st.roofOnly35&&_layer3613!=='roof')_drawBlock37(sx,sy,base,HS);
-    const fade=!_structBake&&typeof playerUnderRoof==='function'&&playerUnderRoof();
+    const fade=!_structBake&&typeof fade36!=='undefined'&&fade36<.99
+      &&fadeOwns36(st); /* 3.7.5 同 s34key 才虚化,删 14 格 */
     const fadeA=(typeof fade36!=='undefined'?fade36:.08);
-    const slab=(kind,z,lv,rise,side,row,ridge,eave)=>{
+    const slab=(kind,z,lv,rise,side,row,ridge,eave,noFade)=>{
       if(!kind||!BLOCKS[kind])return;
       const def=BLOCKS[kind],cx=sx+TS*.5;
       const topZ=z+(rise!==undefined?rise:(lv-1)*.55);
@@ -30339,7 +30608,7 @@ drawBlock=function(sx,sy,st,HS){
         top=shade(def.top,f);}
       if(eave){left=shade(def.front,.72);right=shade(def.front,.82);}
       ctx.save();
-      if(fade)ctx.globalAlpha=Math.min(ctx.globalAlpha,fadeA);
+      if(fade&&!noFade)ctx.globalAlpha=Math.min(ctx.globalAlpha,fadeA);
       if(st.chimney37&&kind==='redBrick'){
         /* 烟囱:真实方块柱高出坡面 */
         isoCube(cx,baseY+HS*.4,HS*1.9,top,left,right,
@@ -30419,13 +30688,13 @@ drawBlock=function(sx,sy,st,HS){
       ctx.restore();}
     if(st.skirtKind&&BLOCKS[st.skirtKind]&&_layer3613!=='roof'){
       const def=BLOCKS[st.skirtKind];
-      ctx.save();if(fade)ctx.globalAlpha=Math.min(ctx.globalAlpha,fadeA);
+      ctx.save(); /* 3.7.5 墙脚裙边属 base,不陪屋顶虚化 */
       isoCube(sx+TS*.5,sy+TS*.72,HS*.3,def.top,
         shade(def.front,.8),shade(def.front,.92),null);
       ctx.restore();}
     if(st.roofOnly35)slab(st.kind,st.zOff35||0,st.lv||1,st.roofRise,
       st.roofSide,st.roofRow,st.roofRidge,st.roofEave);
-    if(_layer3613!=='roof')slab(deckKind,deckZ,1,undefined,0,0,false,false);
+    if(_layer3613!=='roof')slab(deckKind,deckZ,1,undefined,0,0,false,false,true); /* 甲板实心 */
     if(roofKind&&_layer3613!=='base')slab(roofKind,roofZ,st.roofLv||1,st.roofRise,
       st.roofSide,st.roofRow,st.roofRidge,st.roofEave);
     try{
@@ -30586,12 +30855,68 @@ function migrate362(){
 }
 /* 3.6.4 补丁并入阶段3:36/migrate362 前置层已删,由 systems/07 updatePreTicks 按原前置执行序直调。 */
 
+/* 3.7.5 旧存档迁移:同 id 结构移位叠加去重。旧版选址规则
+   变化后 origin 移位,新旧两座件叠在同一 footprint,中心
+   四向被旧墙封死;reserved 亦双登记。现:同 id 重叠组只留
+   件数最多的一组(已开宝箱登记 looted 不复活),其余组
+   件/reserved/origin/done 全清;无件的幽灵 reserved 清理;
+   同 key reserved 去重。玩家建筑(无 s34)不动。 */
+let migrated375Done=false;
+function migrate375(){
+  if(migrated375Done||!S||!S.st)return;
+  migrated375Done=true;
+  const d=ensure34();
+  if(d.migrated375)return;
+  d.looted35=d.looted35||{};
+  const groups=new Map();
+  for(const k in S.st){const st=S.st[k];
+    if(!st||!st.s34||!BUILD37[st.s34]||!st.s34key)continue;
+    let g=groups.get(st.s34key);
+    if(!g){g={key:st.s34key,id:st.s34,n:0,
+      x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};groups.set(st.s34key,g);}
+    g.n++;g.x0=Math.min(g.x0,st.x);g.y0=Math.min(g.y0,st.y);
+    g.x1=Math.max(g.x1,st.x);g.y1=Math.max(g.y1,st.y);}
+  const stale=new Set(),list=[...groups.values()];
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const a=list[i],b=list[j];
+    if(a.id!==b.id||stale.has(a.key)||stale.has(b.key))continue;
+    if(a.x0<=b.x1&&a.x1>=b.x0&&a.y0<=b.y1&&a.y1>=b.y0){
+      const keep=(a.n>b.n||(a.n===b.n&&d.done[a.key]))?a:b;
+      stale.add(keep===a?b.key:a.key);}
+  }
+  let removed=0;
+  if(stale.size)for(const k in S.st){const st=S.st[k];
+    if(st&&stale.has(st.s34key)){
+      if(st.t==='treasure'&&st.opened)d.looted35[st.s34key]=1;
+      delete S.st[k];removed++;}}
+  if(d.reserved35){
+    const seenKey=new Set();
+    d.reserved35=d.reserved35.filter(r=>{
+      if(stale.has(r.key))return false;
+      if(seenKey.has(r.key))return false;
+      seenKey.add(r.key);
+      /* 幽灵占位:同 id 与另一 reserved 重叠且无对应件 */
+      if(BUILD37[r.id]&&!groups.has(r.key)){
+        const clash=d.reserved35.some(o=>o!==r&&o.id===r.id&&
+          o.key!==r.key&&r.x0<=o.x1&&r.x1>=o.x0&&
+          r.y0<=o.y1&&r.y1>=o.y0);
+        if(clash){if(d.origins35)delete d.origins35[r.key];
+          delete d.done[r.key];return false;}}
+      return true;});
+  }
+  for(const k of stale){delete d.done[k];
+    if(d.origins35)delete d.origins35[k];}
+  d.migrated375=1;
+  if(removed)stIndexDirty=true;
+  return{removed,stale:[...stale]};
+}
 try{window.__wilds.structures37={passage:passage37,passageAll:passageAll37,
   support:supportScan37,supportAll:supportAll37,apron:apron37,
   anchors:ANCHOR37,anchorCheck:anchorCheck37,indoorSpots:indoorSpots37,
   spawnGuards:s=>spawnGuards34(s),
   migrate:()=>{migrated37Done=false;ensure34().migrated37=0;migrate37();},
-  migrate361:()=>{migrated361Done=false;ensure34().migrated361=0;migrate361();}};}catch(e){}
+  migrate361:()=>{migrated361Done=false;ensure34().migrated361=0;migrate361();},
+  migrate375:()=>{migrated375Done=false;ensure34().migrated375=0;return migrate375();}};}catch(e){}
 
 /* ---------- 模板优先:模板库 + 整体盖章 ----------
    每种结构先单独设计完整模板(逐层方块位置/总体布局/原点/占位/
@@ -31368,7 +31693,12 @@ try{ /* 进屋虚化:只认四栋室内矩形(含墙门,不含门廊散水) */
                py>=h.interior[1]-1&&py<=h.interior[3]+1)return true;
           if(Math.abs(px-L.village.cx)<=11&&
              Math.abs(py-L.village.cy)<=10)
-            return !!(typeof houseCache!=='undefined'&&houseCache.player);}
+            /* 3.7.4真修复(屋顶没了):houseCache 每2s才刷新,
+               走出屋外后 player 仍指向旧房子,屋顶继续虚化不恢复。
+               须当前格真在该房 tileSet 内才算室内。 */
+            return !!(typeof houseCache!=='undefined'&&houseCache.player&&
+              houseCache.player.tileSet&&
+              houseCache.player.tileSet.has(px+','+py));}
       }catch(e){}
       return _underRoof369();};}
 }catch(e){}
@@ -31398,11 +31728,16 @@ try{ /* 村庄建筑不可破坏:须在 35 号屋顶拆层包装外层先拦 */
           const ax=S.px+S.fx*1.05,ay=S.py+S.fy*1.05;
           let bestD=1.35,bx=null,by=null;
           for(let y=ty-1;y<=ty+1;y++)for(let x=tx-1;x<=tx+1;x++){
-            if(!stAt(x,y))continue;
+            /* S.st 直查优先:已物化村庄门/箱帧缓存可能残留旧 null,
+               保护被缓存绕过(探针第3批A,与 38/39 同口径) */
+            const cst=(S.st&&S.st[x+','+y]&&S.st[x+','+y].t!=='gone')
+              ?S.st[x+','+y]:stAt(x,y);
+            if(!cst)continue;
             const d=Math.hypot(x+.5-ax,y+.5-ay);
             if(d<bestD){bestD=d;bx=x;by=y;}}
           if(bx!==null){tx=bx;ty=by;}}
-        const st=stAt(tx,ty);
+        const st=(S.st&&S.st[tx+','+ty]&&S.st[tx+','+ty].t!=='gone')
+          ?S.st[tx+','+ty]:stAt(tx,ty);
         if(st&&st.village&&st.t!=='crop'){
           toast('🏘️ 村庄建筑不能破坏(农田按 F 收获,门按 F 开关)');
           return;}
@@ -31885,7 +32220,7 @@ def369('holyThrone','神圣王座殿','Holy Throne',0,-64,3,b=>{
   b.floor(-9,0,'quartzStairs');b.floor(9,0,'quartzStairs');
   for(const[dx,dy]of[[-5,5],[5,5],[-7,2],[7,2]])b.brazier(dx,dy);
   b.chest(-7,-6,5);b.lever(7,-6);
-  b.entry=[0,10];b.interior=[-10,-10,10,10];
+  b.entry=[0,10];b.interior=[-9,-9,9,9]; /* 3.7.5 檐口行 y=10 不算室内,入口外 under=false */
   b.targets=[[0,3],[-9,0],[9,0],[0,-3],[-7,-6],[7,-6]];
   b.anchors={bossThroneLeft:[-9,0],bossThroneRight:[9,0],
     god:[0,3],throne:[0,-4]};
@@ -31959,8 +32294,15 @@ def369('lightSpring','光泉','Light Spring',-15,-4,1,b=>{
     if(py>0&&px===0)continue; /* 南口 */
     b.rail(px,py);}
   b.wall(0,0,'quartzPillar',2,{band:'cloudGlass',skirt:'holyGold'});
-  for(const[dx,dy]of[[-4,0],[4,0],[0,-4],[0,4],[-3,-3],[3,-3],[-3,3],[3,3]])
+  /* 3.7.5:南柱 (0,4) 正堵入口轴线,绕行 (±1,4) 无地板掉虚空;
+     撤南柱,铺南口通路地板+两侧护栏,盘缘加护栏防滑落 */
+  for(const[dx,dy]of[[-4,0],[4,0],[0,-4],[-3,-3],[3,-3],[-3,3],[3,3]])
     b.pillar(dx,dy,3);
+  b.floorRect(-2,4,2,5,(x,y)=>x===0?'holyGold':'cloudStone'); /* 护栏下须有地面层 */
+  b.rail(-2,4);b.rail(2,4);b.rail(-2,5);b.rail(2,5);
+  for(const[dx,dy]of[[-1,4],[1,4],[-2,3],[2,3],[-3,2],[3,2],[-4,1],[4,1],
+      [-4,-1],[4,-1],[-3,-2],[3,-2],[-2,-3],[2,-3],[-1,-4],[1,-4]])
+    b.rail(dx,dy);
   b.chest(-2,0,3);b.lever(2,0);
   b.entry=[0,5];b.targets=[[0,1],[-2,0],[2,0]];
   b.anchors={spring:[0,0]};
@@ -32033,8 +32375,8 @@ def369('observatory','星辉观星台','Observatory',36,-34,2,b=>{
     return d>4.4?'cloudStone':'quartzBrick';});
   b.pavilion(0,0,3,3,5,true);
   b.roof(-4,-4,4,4,5,'cloudStone','holyGold','hip');
-  /* 浑天仪:圣金基座+云璃环层 */
-  b.wall(0,0,'holyGold',2,{band:'cloudGlass',skirt:'quartzBrick'});
+  /* 浑天仪:圣金基座+云璃环层(3.7.5 北移一格,殿心可站可走) */
+  b.wall(0,-1,'holyGold',2,{band:'cloudGlass',skirt:'quartzBrick'});
   for(let i=0;i<8;i++){
     const a=i/8*Math.PI*2;
     const px=Math.round(Math.cos(a)*6),py=Math.round(Math.sin(a)*6);
@@ -32044,7 +32386,7 @@ def369('observatory','星辉观星台','Observatory',36,-34,2,b=>{
   b.lamp(-2,-2);b.lamp(2,-2);
   b.entry=[0,7];b.interior=[-3,-3,3,3];
   b.targets=[[0,1],[-2,2],[2,2]];
-  b.anchors={armillary:[0,0]};
+  b.anchors={armillary:[0,-1]};
 });
 /* 炽天使神殿(40,-52):米迦勒驻地,环柱廊+穹顶+北王座+巨像+
    东西日柱方尖碑+南牌坊,中心祭坛地纹为 Boss 锚点(位置不变) */
@@ -32320,6 +32662,31 @@ destroyActInner=function(etx,ety){
 try{removeOldArch369();}catch(e){window.__heaven369Err=String(e&&e.stack||e);}
 /* 懒盖章:只在玩家身处天界时盖章(3329 格不进未访天界的存档);
    传送进天界立即盖,读档已在天界由定时检查补盖 */
+/* 3.7.5 旧存档补丁:lightSpring 南口通路/护栏、observatory
+   殿心让位已改模板,但已盖章存档 stamp369 会跳过;按 key
+   清本座旧件重盖(已开宝箱不复活,玩家件不覆盖) */
+function patchHeaven375(){
+  try{
+    const d=ensure34();
+    if(d.struct375Heaven||!d.heaven369)return;
+    if(Object.keys(d.heaven369).length<
+       Object.keys(TEMPLATES369).length)return; /* 未盖全先等盖章 */
+    for(const id of['lightSpring','observatory']){
+      const t=TEMPLATES369[id],R=REALM.heaven;
+      const key=HEAVEN369_PREFIX+id+'@'+(R.x+64+t.cx)+','+(R.y+64+t.cy);
+      let opened=false;
+      for(const k in S.st){const st=S.st[k];
+        if(st&&st.s34key===key){
+          if(st.t==='treasure'&&st.opened)opened=true;
+          delete S.st[k];}}
+      delete d.heaven369[id];
+      stamp369(id);
+      if(opened)for(const k in S.st){const st=S.st[k];
+        if(st&&st.s34key===key&&st.t==='treasure')st.opened=true;}
+    }
+    d.struct375Heaven=1;stIndexDirty=true;
+  }catch(e){window.__heaven369Err=String(e&&e.stack||e);}
+}
 function maybeStampHeaven369(){
   try{
     if(!S||!S.st)return;
@@ -32330,6 +32697,7 @@ function maybeStampHeaven369(){
     const d=ensure34();
     if(!d.heaven369||Object.keys(d.heaven369).length<
        Object.keys(TEMPLATES369).length)stampAll369();
+    patchHeaven375();
   }catch(e){window.__heaven369Err=String(e&&e.stack||e);}
 }
 try{maybeStampHeaven369();}catch(e){}
@@ -32796,7 +33164,7 @@ function buildHellGateNether369(){ /* 十八层地狱入口(-38,-14),南北穿�
   }
   b.post(-3,0,'bonePillar',6);b.post(3,0,'bonePillar',6);
   b.beam(-3,0,3,0,6,'soulTile');
-  b.wall(0,0,'bloodSoulBlock',1); /* 门心镇石(绕行两侧) */
+  b.floor(0,0,'rebirthBlock'); /* 3.7.5 门心镇石改地纹,中心可走(梁在 z6) */
   const cap=b.pieces.get('0,0');
   if(cap){cap.roofKind='bloodBrick';cap.roofZ=6;cap.roofLv=1;
     cap.supportNether369='beam';}
@@ -33217,7 +33585,41 @@ function stampAllNether369(){
   clearArchNether369();
   const out={};
   for(const id in TEMPLATE_NETHER369)out[id]=stampNether369(id);
+  patchNether375();
   return out;
+}
+/* 3.7.5:hall8 南侧绕行路(冥王殿正挡第八殿南出路,西侧
+   铺地板路绕殿而行,台阶高逐级降)+hellGate 中心改可走
+   的旧存档重盖。路径件挂 hall8 s34key 但不进模板 bbox,
+   占位互斥审计不受影响;玩家件不覆盖。 */
+function patchNether375(){
+  try{
+    const o=worldOriginNether369();if(!o||!S||!S.st)return 0;
+    const t=TEMPLATE_NETHER369.hall8,cx=o.x+t.cx,cy=o.y+t.cy;
+    const key='nether369:hall8@'+cx+','+cy;
+    let placed=0;
+    const put=(dx,dy,kind,baseH)=>{
+      const x=cx+dx,y=cy+dy,ex=S.st[x+','+y];
+      if(ex&&ex.t!=='gone')return;
+      S.st[x+','+y]={t:'block',kind,lv:1,floor35:true,natural26:true,
+        x,y,s34:'nether369:hall8',s34key:key,nether369:true,
+        tpl369:'hall8',baseH,hp:hpNether369(kind,1)};
+      placed++;};
+    for(let dx=-5;dx<=0;dx++)put(dx,7,'soulBrick',2);
+    for(let dy=8;dy<=17;dy++){
+      const bh=dy<=13?2:1;
+      put(-5,dy,'soulBrick',bh);put(-4,dy,'bloodBrick',bh);}
+    put(-3,17,'soulBrick',1);put(-2,17,'soulBrick',1);
+    /* hellGate 旧存档:中心镇石墙件改地纹(新模板已改) */
+    const g=TEMPLATE_NETHER369.hellGate,gx=o.x+g.cx,gy=o.y+g.cy;
+    const cap=S.st[gx+','+gy];
+    if(cap&&cap.nether369&&cap.t==='block'&&!cap.floor35&&
+       cap.kind==='bloodSoulBlock'){
+      cap.kind='rebirthBlock';cap.floor35=true;cap.natural26=true;
+      cap.lv=1;placed++;}
+    if(placed)stIndexDirty=true;
+    return placed;
+  }catch(e){return 0;}
 }
 /* 懒盖章:存档加载后补盖;哨兵格(一殿殿心地板)防读档覆盖后漏盖 */
 let stampTickNether369=0;
@@ -33234,7 +33636,10 @@ function tickNether369(){
        旧部件双绘双碰撞挡门;每 session 无条件清一次 */
     if(!tickNether369._archCleared){tickNether369._archCleared=true;
       clearArchNether369();}
-    if(sentinel&&sentinel.nether369&&d&&d.nether369Stamped)return;
+    if(sentinel&&sentinel.nether369&&d&&d.nether369Stamped){
+      if(!tickNether369._p375){tickNether369._p375=true;
+        patchNether375();}
+      return;}
     if(stampTickNether369%30!==1&&sentinel)return;
     const res=stampAllNether369();
     if(d)d.nether369Stamped=1;
@@ -33636,7 +34041,8 @@ const RealmSpawns369=(()=>{
     nether:new Set(['strider34'])};
   const CAP_SMALL=12;          /* 单一位面系列小怪硬上限(防堆积) */
   const TARGET_NEAR=6;         /* 玩家 30 格内目标密度下限 */
-  const stats={converted:0,removed:0,spawned:0,blocked:0,parked:0};
+  const stats={converted:0,removed:0,spawned:0,blocked:0,parked:0,
+    mythCulled:0,invalidCulled:0};
   const parked={pet:false,mount:false,critters:[],inRealm:false};
   let spawnT369=0,treasureCd369=new Map();
 
@@ -33774,6 +34180,34 @@ const RealmSpawns369=(()=>{
     }catch(e){}
   }
 
+  /* ---- 落点合法性(3.7.4 探针第3批B) ----
+     此前 spawnOne 只查 b<2||b===14,琼浆43/冥血44 不在 b<2 口径内,
+     spawnTileOk 同样只查 b<2,实测大天使直接刷在落点旁琼浆池格里
+     站着;宝箱守卫更是不查地表。统一口径:水/熔岩/琼浆/冥血/
+     虚空边缘/结构阻挡格都不是小怪落点。tileValid 只判地表本身
+     (sanitize 清理用),spawnValid 再加传送门禁区。 */
+  function tileValid369(realm,x,y){
+    try{
+      if(realmOf(x,y)!==realm)return false;
+      if(typeof getB==='function'){
+        const b=getB(Math.floor(x),Math.floor(y));
+        if(b<2||b===14||b===43||b===44)return false;
+      }
+      if(typeof fluidAt==='function'&&fluidAt(x,y))return false;
+      if(typeof blockedTile==='function'
+        &&blockedTile(Math.floor(x),Math.floor(y)))return false;
+      if(typeof voidFactor==='function'&&voidFactor(realm,x,y)>.94)
+        return false;
+      return true;
+    }catch(e){return false;}
+  }
+  function spawnValid369(realm,x,y){
+    if(!tileValid369(realm,x,y))return false;
+    try{if(typeof portalSafeAt==='function'&&portalSafeAt(x,y))return false;}
+    catch(e){}
+    return true;
+  }
+
   /* ---- 全量净化:按实体坐标判位面,不依赖任何标记 ---- */
   function sanitize(rng){
     const out={converted:[],removed:[],deer:0,critters:0,wildPets:0,npcs:0};
@@ -33789,6 +34223,19 @@ const RealmSpawns369=(()=>{
         const r=realmOf(e.x,e.y);
         if(!r){keep.push(e);continue;}
         if(allowedInRealm(r,e.kind)){
+          /* 刷在非法格(琼浆/冥血/熔岩/虚空/墙内)且家也在非法格的
+             非仇恨小怪:是生成路径落点 bug 的产物,清掉由补刷表
+             在合法格补回;追击中走进流体的(家合法/已仇恨)不动,
+             结构守卫不清理。 */
+          if(isSmallSeries(r,e.kind)&&!e.aggro&&!e.provoked
+            &&!e.s34guard&&!e.structKey36
+            &&!tileValid369(r,e.x,e.y)
+            &&!tileValid369(r,Number.isFinite(e.hx)?e.hx:e.x,
+              Number.isFinite(e.hy)?e.hy:e.y)){
+            out.removed.push(e.kind+'(invalidTile)');
+            stats.removed++;stats.invalidCulled++;
+            continue;
+          }
           if(isSmallSeries(r,e.kind))dressAsSeries(e,r,e.kind);
           else e.mythRealm=r;
           keep.push(e);continue;
@@ -33862,7 +34309,21 @@ const RealmSpawns369=(()=>{
           if(!c){continue;}
           const r=realmOf(c.x,c.y);
           if(!r){keep.push(c);continue;}
-          if(CRITTER_OK[r].has(c.kind)){keep.push(c);continue;}
+          if(CRITTER_OK[r].has(c.kind)){
+            /* 炽足兽刷进虚空/墙内/冥血的清理(灵鸟会飞,流体/虚空
+               上空合法,只清卡进结构阻挡格的);critterTick34 生成
+               时不查地表,这里兜底。跟随型不清理。 */
+            let bad=false;
+            try{
+              if(c.kind==='strider34'&&!c.follow&&!tileValid369(r,c.x,c.y)
+                &&!tileValid369(r,Number.isFinite(c.hx)?c.hx:c.x,
+                  Number.isFinite(c.hy)?c.hy:c.y))bad=true;
+              else if(c.kind==='spiritBird34'&&!c.follow
+                &&typeof blockedTile==='function'
+                &&blockedTile(Math.floor(c.x),Math.floor(c.y)))bad=true;
+            }catch(e){}
+            if(bad){out.critters++;stats.invalidCulled++;continue;}
+            keep.push(c);continue;}
           out.critters++;
           if(c.follow)parked.critters.push(c);
         }
@@ -33895,15 +34356,9 @@ const RealmSpawns369=(()=>{
       const x=Math.floor(S.px+Math.cos(a)*d),
             y=Math.floor(S.py+Math.sin(a)*d);
       if(realmOf(x,y)!==realm)continue;
-      if(typeof portalSafeAt==='function'&&portalSafeAt(x+.5,y+.5))continue; /* 传送门禁区不刷,改选区外 */
+      /* 传送门禁区/虚空/冥河/熔岩/琼浆/冥血/结构阻挡格不刷,改选区外 */
+      if(!spawnValid369(realm,x+.5,y+.5))continue;
       try{
-        if(typeof getB==='function'){
-          const b=getB(x,y);
-          if(b<2||b===14)continue; /* 虚空云海/冥河/熔岩池不刷 */
-        }
-        if(typeof blockedTile==='function'&&blockedTile(x,y))continue;
-        if(typeof voidFactor==='function'&&voidFactor(realm,x+.5,y+.5)>.94)
-          continue;
         if(typeof spawnTileOk==='function'
           &&!spawnTileOk(x,y,{allowVillage:true,allowRuin:true,
             allowHouse:true,minPlayer:8,spacing:2}))continue;
@@ -33957,11 +34412,17 @@ const RealmSpawns369=(()=>{
         treasureCd369.set(key,S.time+900);
         const n=3+Math.floor(Math.random()*3);
         for(let i=0;i<n;i++){
-          const a=i/n*6.283+Math.random()*.5,d=2.6+Math.random()*1.6;
-          const mx=x+.5+Math.cos(a)*d,my=y+.5+Math.sin(a)*d;
-          if(realmOf(mx,my)!==realm)continue;
-          slimes.push(makeSeriesMob(realm,mx,my,null,true));
-          stats.spawned++;
+          /* 落点须合法地表:此前不查,守卫可刷进流体/熔岩/墙内/虚空;
+             换角度重试,实在无合法格则少刷一只也不刷进非法格 */
+          let placed=false;
+          for(let t=0;t<6&&!placed;t++){
+            const a=i/n*6.283+Math.random()*.5+t*1.05,
+                  d=2.6+Math.random()*1.6;
+            const mx=x+.5+Math.cos(a)*d,my=y+.5+Math.sin(a)*d;
+            if(!tileValid369(realm,mx,my))continue;
+            slimes.push(makeSeriesMob(realm,mx,my,null,true));
+            stats.spawned++;placed=true;
+          }
         }
         try{toast('⚠️ 宝箱守卫出现了!打败它们再开箱');}catch(e){}
         return true;
@@ -34037,6 +34498,30 @@ const RealmSpawns369=(()=>{
     if(playerRealm())sanitize();
     return r;
   });
+  /* 刷怪双路门控(3.7.4 探针第3批B):13 号 mythTick 自带一路两界
+     守卫刷怪(每4s、玩家12~20格、只查位面与禁区,不查地表/墙/
+     流体/虚空),与本文件补刷表(每2.6s、目标密度6)双路并行。
+     不改 13 号:在此包装 mythTick,调用后审查它新刷的系列小怪——
+     落点非法(流体/熔岩/虚空/墙内/禁区)或近处密度已达目标时
+     剔除,由补刷表在合法格补齐;采集节点/Boss竞技场/天气衍生
+     等 mythTick 其余职责原样保留。mythTick._rb 等属性经全局
+     绑定落在包装函数上,15 号读取不受影响。 */
+  wrap('mythTick',()=>mythTick,v=>{mythTick=v;},orig=>function(dt){
+    const here=playerRealm();
+    if(!here||typeof slimes==='undefined')
+      return orig.apply(this,arguments);
+    const before=new Set(slimes);
+    const nearBefore=nearSmallCount(here);
+    const r=orig.apply(this,arguments);
+    for(let i=slimes.length-1;i>=0;i--){
+      const e=slimes[i];
+      if(!e||before.has(e)||!isSmallSeries(here,e.kind))continue;
+      if(nearBefore>=TARGET_NEAR||!spawnValid369(here,e.x,e.y)){
+        slimes.splice(i,1);stats.mythCulled++;stats.blocked++;
+      }
+    }
+    return r;
+  });
   wrap('realmTeleport',()=>realmTeleport,v=>{realmTeleport=v;},orig=>function(kind){
     const r=orig.apply(this,arguments);
     if(r){sanitize();const here=playerRealm();if(here)burstOnEnter(here);}
@@ -34065,6 +34550,7 @@ const RealmSpawns369=(()=>{
   const api={HEAVEN_SMALL,NETHER_SMALL,HEAVEN_BOSS,NETHER_BOSS,
     allowedInRealm,isSmallSeries,pickSmall,convertEntity,makeSeriesMob,
     sanitize,spawnOne,spawnerTick,burstOnEnter,nearSmallCount,
+    tileValid:tileValid369,spawnValid:spawnValid369,
     assertWhitelist,stats,parked,wired,
     list:()=>({
       heavenSmall:HEAVEN_SMALL.map(k=>k+' '+SMALL_NAME[k]),
@@ -34810,7 +35296,7 @@ const Preload42=(()=>{
 (function(){
   /* ---- 判定补齐:屋顶件覆盖派生室内 ---- */
   const _under3613=playerUnderRoof;
-  let _memo3613={k:0,v:false};
+  let _memo3613={k:0,v:false,t:0};
   playerUnderRoof=function(){
     try{
       /* 飞在屋顶上方/站在屋顶上不虚化 */
@@ -34818,23 +35304,41 @@ const Preload42=(()=>{
       if(typeof S.flying!=='undefined'&&S.flying)return false;
       const px=Math.floor(S.px),py=Math.floor(S.py);
       const k=(px+32768)*65536+(py+32768);
-      if(_memo3613.k===k)return _memo3613.v;
+      const now=(typeof performance!=='undefined'?performance.now():Date.now());
+      if(_memo3613.k===k&&now-_memo3613.t<400)return _memo3613.v;
       let v=false;
       try{v=!!_under3613();}catch(e){}
       if(!v&&S.st){
-        /* 5x5 内屋顶件覆盖足够密=身处有顶结构室内(补天界无
-           interior 座/冥界 canopy/主世界非 ROOFED37 有顶结构);
-           庭院/门前屋顶件稀疏不触发。只查 S.st 直查不走包装链。 */
-        let roofN=0,centerRoof=false;
-        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-          const st=S.st[(px+dx)+','+(py+dy)];
-          if(st&&(st.roofKind||st.roofOnly35||st.gableKind)){
-            roofN++;if(dx===0&&dy===0)centerRoof=true;
+        /* 3.7.4 真修复(摩诃:好多结构屋顶没了):旧判定 centerRoof
+           单格或 5x5>=9,屋顶件整矩形满铺下墙外1格=10、村庄
+           檐下=15 必误触发,全局 fade36 把全屏屋顶压到5%。
+           现:中心格须为非檐口/非横梁/非树冠的真屋顶件,且
+           5x5 屋顶件>=16(室内贴墙≈20-25,墙外/檐下<=15)。
+           3.7.5 再收紧(under 单一源的派生兜底):冥界件的
+           supportNether369 beam/canopy/eave 同样排除(旧版只
+           认 support37,冥界梁下/树冠下误判室内);中心须
+           roofOnly35 或 support 为真屋顶(roof)的 roofKind;
+           站墙顶(中心为 lv>=2 非地板墙件)不判;5x5 只数
+           与中心同 s34key 的屋顶件,邻座屋顶不凑数。 */
+        const center=S.st[px+','+py];
+        const sup=center&&(center.support37||center.supportNether369);
+        const centerRoof=!!(center&&!center.roofEave&&
+          !['eave','beam','canopy','window','vine','spire','tent']
+            .includes(sup)&&
+          (center.roofOnly35||(center.roofKind&&sup==='roof'))&&
+          !(center.t==='block'&&!center.floor35&&!center.roofOnly35&&
+            (center.lv||1)>=2));
+        if(centerRoof){
+          let roofN=0;
+          for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+            const st=S.st[(px+dx)+','+(py+dy)];
+            if(st&&(st.roofKind||st.roofOnly35||st.gableKind)&&
+               (!center.s34key||st.s34key===center.s34key))roofN++;
           }
+          if(roofN>=16)v=true;
         }
-        if(centerRoof||roofN>=9)v=true;
       }
-      _memo3613={k,v};
+      _memo3613={k,v,t:now};
       return v;
     }catch(e){return false;}
   };
@@ -34886,7 +35390,7 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.7.3 · 深 查 版','3.7.3 · DEEP PROBE EDITION'];
+const BUILD_VER=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION'];
 window.__wildsBuildVer=BUILD_VER;
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
