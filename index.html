@@ -451,6 +451,50 @@ border:1px solid rgba(255,255,255,.10)}
 #app:not(.land) #skillBar button.grp{width:38px}
 }
 
+/* ===== 探针第4批A组:界面/地图真修复 =====
+   1) 设置页按键说明:.keys 的 display:grid 压过 [hidden] 的 UA
+      display:none,PC/触屏两套说明同时显示;且 auto 列被最长
+      nowrap dt 撑到 303px、说明列只剩 62px 竖排。现 hidden
+      真隐藏,键名列定宽可换行,说明列 minmax 保底可读。
+   2) 制作面板 z30 低于触控键/技能栏/快捷栏 z35,手机上按键
+      穿透面板浮在配方上;抬到 z38(仍低于背包40/地图44,
+      底部四按钮在面板下方不重叠,照常点按关闭)。
+   3) 手机竖屏背包:88px 角色列+5 列格子使格宽约 39px,物品名
+      被 ellipsis 截断。竖屏改单列:角色条横置于上,格子全宽
+      约 62px,名字允许两行完整显示。
+   4) 大地图图例 nowrap+ellipsis 在手机上截断;改可换行。
+   5) 地图标题/信息长文本限宽换行,不溢出小屏。 */
+.keys[hidden]{display:none!important}
+.keys{grid-template-columns:minmax(0,8.5em) minmax(0,1fr)}
+.keys dt{white-space:normal;overflow-wrap:anywhere}
+.keys dd{min-width:0;overflow-wrap:anywhere}
+#craft{z-index:38}
+.invSlot small{white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:anywhere;line-height:1.15;text-align:center}
+@media (max-width:520px){
+  .invBody{grid-template-columns:minmax(0,1fr)}
+  .invChar{display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:6px 10px;line-height:1.5}
+  .invChar .face{font-size:30px}
+  .invSlot{min-height:56px}
+}
+#bigMapLegend{white-space:normal;overflow:visible;text-overflow:clip;
+  border-radius:12px;line-height:1.45}
+#bigMapTitle,#bigMapInfo{max-width:calc(100vw - 24px);overflow-wrap:anywhere}
+/* 4批A续:横屏标题内容高于视口时 flex 居中把版本/主标题顶出
+   屏外且滚不回去(y=-70);矮屏改顶部对齐可滚动。地图位面
+   标题加深色胶囊底,天界浅底上不再白字看不清/被按钮压住。 */
+@media (max-height:560px){
+  #titleInner{justify-content:flex-start;padding-top:10px;gap:5px}
+  #titleBtns{gap:6px;margin-top:4px}
+  #titleBtns button{min-height:42px}
+  #titleHint{display:none}
+}
+#bigMapTitle{padding:8px 12px;border-radius:999px;background:rgba(12,22,16,.85);
+  color:#ffe9b8;font-size:12.5px;font-weight:700}
+#bigMapTitle:empty{display:none}
+@media (max-width:520px){.invChar{display:block;text-align:center}}
+
 </style>
 </head>
 <body>
@@ -2810,7 +2854,9 @@ renderSkills();
      13/updateHudPlane(位面牌)两层 next 后置段搬入基础 updateHud,
      补丁层已删。均为独立 DOM 写入,与其余 HUD 层后置段无顺序依赖;
      try 守卫防早期调用时 11/13 模块变量未初始化(TDZ)。 */
-  try{ensureWeather();updateWxChip();qbRefresh(false);}catch(e){}
+  try{ensureWeather();}catch(e){} /* 3.7.6 三者拆 try:一处抛错不连累天气牌/快捷栏 */
+  try{updateWxChip();}catch(e){}
+  try{qbRefresh(false);}catch(e){}
   try{planeChip();}catch(e){}
   /* 3.6.7 阶段5:updateHud 剩余三层并入(原注册序 12→19→32 后置) */
   if(Char12)Char12.onUpdateHudPost();
@@ -3420,7 +3466,8 @@ function launchBoatBase366(type){
   // find water tile near player (within boarding range)
   let best=null,bd=2.6;
   for(let y=Math.floor(S.py)-3;y<=S.py+3;y++)for(let x=Math.floor(S.px)-3;x<=S.px+3;x++){
-    if(getB(x,y)>=2)continue;
+    const _bb=getB(x,y); /* 3.7.6 琼浆(43)可航行放船;冥血(44)仍禁(21号拦) */
+    if(_bb>=2&&!(typeof FLUID_QIONG!=='undefined'&&_bb===FLUID_QIONG))continue;
     const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;best={x:x+.5,y:y+.5};}
   }
   if(!best){toast('要站在水边才能下水放船');return;}
@@ -3438,6 +3485,7 @@ function toggleBoatBase366(){
     let best=null,bd=9;
     for(let y=Math.floor(S.py)-2;y<=S.py+2;y++)for(let x=Math.floor(S.px)-2;x<=S.px+2;x++){
       const b=getB(x,y);if(b<1)continue;
+      if(typeof FLUID_QIONG!=='undefined'&&(b===FLUID_QIONG||b===FLUID_MING))continue; /* 流体不当岸 */
       if(blockedTile(x,y)||ruinPiece(x,y))continue;
       if(Math.abs(getH(x,y)-getH(Math.floor(S.px),Math.floor(S.py)))>2)continue;
       const d=Math.hypot(x+.5-S.px,y+.5-S.py);if(d<bd){bd=d;best={x:x+.5,y:y+.5};}
@@ -5807,8 +5855,20 @@ try{
   }
 }catch(e){}
 function audioSaveSettings(){try{localStorage.setItem(AUDIO_KEY,JSON.stringify({mv:AU.mv,sv:AU.sv,mute:AU.mute}));}catch(e){}}
+/* 3.7.6 第4批B:AudioContext.resume() 返回 Promise,未解锁/被
+   策略拒绝时 reject,旧版不 catch 会刷 unhandledrejection 到
+   console。统一安全恢复:失败静默,等下一次用户手势再试。 */
+function audioResume(){
+  try{
+    const c=AU.ctx;
+    if(c&&c.state==='suspended'){
+      const p=c.resume();
+      if(p&&p.catch)p.catch(()=>{});
+    }
+  }catch(e){}
+}
 function audioApply(){
-  const c=AU.ctx;if(!c)return;
+  const c=AU.ctx;if(!c||!AU.master||!AU.musicBus||!AU.sfxBus)return;
   const t=c.currentTime;
   AU.master.gain.setTargetAtTime(AU.mute?0:1,t,.05);
   const _mv=Number.isFinite(AU.mv)?Math.min(1,Math.max(0,AU.mv)):0;
@@ -5818,7 +5878,7 @@ function audioApply(){
 }
 function audioMenu(on){AU.menu=on;audioApply();}
 function audioInit(){
-  if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
+  if(AU.ctx){audioResume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)return;
   try{
@@ -5835,13 +5895,18 @@ function audioInit(){
     for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
     AU.noise=buf;
     audioApply();
-    c.resume();
+    audioResume();
     seq.next=c.currentTime+.2;
     setInterval(musicTick,120);
-  }catch(e){AU.ctx=null;}
+  }catch(e){
+    /* 部分初始化失败:清干净,下次手势可重试,不留半截节点链
+       让 tone/noise/audioApply 对 null 总线抛错 */
+    AU.ctx=null;AU.master=null;AU.musicBus=null;AU.sfxBus=null;
+    AU.send=null;AU.noise=null;
+  }
 }
 function tone(f,dur,type,vol,delay,o){
-  const c=AU.ctx;if(!c||AU.mute)return;
+  const c=AU.ctx;if(!c||!AU.sfxBus||AU.mute)return;
   /* F4:vol<=0/非有限时 exponentialRampToValueAtTime(0) 抛
      NotSupportedError;静音音量直接不发声,正音量钳到 .0001 以上 */
   if(!(vol>0)||!(dur>0)||!(f>0))return;vol=Math.max(.0001,vol);
@@ -5852,7 +5917,7 @@ function tone(f,dur,type,vol,delay,o){
   osc.connect(g);g.connect(AU.sfxBus);osc.start(t);osc.stop(t+dur+.05);
 }
 function noise(dur,vol,delay,ftype,f0,q,f1){
-  const c=AU.ctx;if(!c||AU.mute)return;
+  const c=AU.ctx;if(!c||!AU.sfxBus||!AU.noise||AU.mute)return;
   if(!(vol>0)||!(dur>0)||!(f0>0))return;vol=Math.max(.0001,vol);
   const t=c.currentTime+(delay||0),src=c.createBufferSource(),flt=c.createBiquadFilter(),g=c.createGain();
   src.buffer=AU.noise;flt.type=ftype;flt.Q.value=q||1;flt.frequency.setValueAtTime(f0,t);
@@ -5902,16 +5967,34 @@ const SFX={
 };
 function audioAmbient(dt,di){
   if(!AU.ctx||AU.mute)return;
-  let near=9;
-  for(const e of slimes){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<near)near=d;}
+  /* 单遍扫描(旧版 loop+some+find 三遍,每模拟步都跑) */
+  let near=9,bossAggro=null;
+  for(const e of slimes){
+    const d=Math.hypot(e.x-S.px,e.y-S.py);
+    if(d<near)near=d;
+    if(!bossAggro&&isBoss(e)&&e.aggro)bossAggro=e;
+  }
   AU.tension=near<8&&di.dark>.3;
-  if(!AU.boss&&slimes.some(e=>isBoss(e)&&e.aggro)){AU.boss=true;AU.bossKind=slimes.find(e=>isBoss(e)&&e.aggro).kind;}
+  if(!AU.boss&&bossAggro){AU.boss=true;AU.bossKind=bossAggro.kind;}
   ambT-=dt;if(ambT>0)return;
   ambT=.12+Math.random()*.3;
   const f=nearestFire(S.px,S.py,9);
   if(f&&Math.random()<.7)SFX.crackle(1-f.d/9);
-  if(di.dark>.5){if(Math.random()<.18)SFX.cricket();}
-  else if(di.light>.6&&Math.random()<.025)SFX.bird();
+  /* 3.7.6 第4批B:虫鸣/鸟叫是主世界自然环境音。旧版只看
+     明暗:冥界永远夜晚恒有虫鸣、天界永远白天恒有鸟叫、地下城
+     dark=.7 也有虫鸣,与两界/地下城无天气门控不一致。现只在
+     主世界播;火光/怪物贴近音各界照常。 */
+  let _main=true;
+  try{
+    _main=!(typeof realmAt==='function'
+      &&realmAt(Math.floor(S.px),Math.floor(S.py)))
+      &&!(typeof dgLoc==='function'
+      &&dgLoc(Math.floor(S.px),Math.floor(S.py)));
+  }catch(e){}
+  if(_main){
+    if(di.dark>.5){if(Math.random()<.18)SFX.cricket();}
+    else if(di.light>.6&&Math.random()<.025)SFX.bird();
+  }
   if(near<7&&Math.random()<.1)SFX.slimeNear(1-near/7);
 }
 /* music: generative, bright pentatonic by day, slow and low at night */
@@ -5921,6 +6004,7 @@ const DAYP=[[48,52,55,59],[45,48,52,55],[41,45,48,52],[43,47,50,53]];
 const NIGHTP=[[45,52,55,59],[41,48,52,57],[48,52,55,60],[43,50,55,59]];
 const DAYS=[67,69,72,74,76,79,81,84],NIGHTS=[57,60,62,64,67,69,72,74];
 function padNote(freq,t,len,vol,cut){
+  if(!AU.ctx||!AU.musicBus||!AU.send)return;
   if(!(vol>0)||!(len>0)||!(freq>0))return;vol=Math.max(.0001,vol);
   const c=AU.ctx,g=c.createGain(),f=c.createBiquadFilter();
   f.type='lowpass';f.frequency.value=cut;
@@ -5935,6 +6019,7 @@ function padNote(freq,t,len,vol,cut){
   }
 }
 function pluck(freq,t,vol,dur,type){
+  if(!AU.ctx||!AU.musicBus||!AU.send)return;
   if(!(vol>0)||!(dur>0)||!(freq>0))return;vol=Math.max(.0001,vol);
   const c=AU.ctx,o=c.createOscillator(),g=c.createGain();
   o.type=type||'triangle';o.frequency.value=freq;
@@ -5942,7 +6027,8 @@ function pluck(freq,t,vol,dur,type){
   o.connect(g);g.connect(AU.musicBus);g.connect(AU.send);o.start(t);o.stop(t+dur+.05);
 }
 function kick(t){
-  const c=AU.ctx,o=c.createOscillator(),g=c.createGain();
+  const c=AU.ctx;if(!c||!AU.musicBus)return;
+  const o=c.createOscillator(),g=c.createGain();
   o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.8,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.28);
   o.connect(g);g.connect(AU.musicBus);o.start(t);o.stop(t+.3);
@@ -5991,13 +6077,23 @@ function musicStep(t){
 function musicTick(){
   const c=AU.ctx;
   if(!c||c.state!=='running'||AU.mute)return;
-  if(seq.next<c.currentTime)seq.next=c.currentTime+.05;
-  while(seq.next<c.currentTime+.45){musicStep(seq.next);seq.next+=seq.dur;}
+  /* 3.7.6:musicStep 内 dayInfo/planeAt 等若抛错,旧版每 120ms
+     在 interval 里刷一条 console 错误;现计数吞掉并推进时钟,
+     不刷屏也不卡死序列 */
+  try{
+    if(seq.next<c.currentTime)seq.next=c.currentTime+.05;
+    let guard=0;
+    while(seq.next<c.currentTime+.45&&guard++<32){
+      musicStep(seq.next);
+      seq.next+=seq.dur>0?seq.dur:.45;
+    }
+    if(guard>=32)seq.next=c.currentTime+.05;
+  }catch(e){AU.musicErr=(AU.musicErr||0)+1;seq.next=c.currentTime+.2;}
 }
 const ICON_ON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const ICON_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
 function muteIcon(){
-  const b=$('muteBtn');
+  const b=$('muteBtn');if(!b)return;
   b.innerHTML=AU.mute?ICON_OFF:ICON_ON;
   b.setAttribute('aria-label',AU.mute?'打开声音':'静音');
 }
@@ -6011,12 +6107,14 @@ function toggleMute(){
 try{window.__wildsAudio={AU,tone,noise,padNote,pluck,audioInit,audioApply,SFX};}catch(e){}
 function audioBoot(){
   const mb=$('musicVol'),sb=$('sfxVol');
-  mb.value=Math.round(AU.mv*100);sb.value=Math.round(AU.sv*100);
-  mb.addEventListener('input',()=>{AU.mv=mb.value/100;audioApply();audioSaveSettings();});
-  sb.addEventListener('input',()=>{AU.sv=sb.value/100;audioApply();audioSaveSettings();});
-  sb.addEventListener('change',()=>SFX.chop());
-  $('muteBtn').addEventListener('click',toggleMute);
-  const wake=()=>{if(AU.ctx&&AU.ctx.state==='suspended'&&!document.hidden)AU.ctx.resume();};
+  if(mb){mb.value=Math.round(AU.mv*100);
+    mb.addEventListener('input',()=>{AU.mv=mb.value/100;audioApply();audioSaveSettings();});}
+  if(sb){sb.value=Math.round(AU.sv*100);
+    sb.addEventListener('input',()=>{AU.sv=sb.value/100;audioApply();audioSaveSettings();});
+    sb.addEventListener('change',()=>SFX.chop());}
+  const muteBtn=$('muteBtn');
+  if(muteBtn)muteBtn.addEventListener('click',toggleMute);
+  const wake=()=>{if(!document.hidden)audioResume();};
   window.addEventListener('pointerdown',wake,{passive:true});
   window.addEventListener('keydown',wake);
   muteIcon();
@@ -6459,13 +6557,14 @@ updateSpellFx(dt);
        挪移(不瞬移);船体压障但中心在水时只许不加深嵌入的移动,
        可自行滑出。 */
     const _boatR=.45;
+    const _navB=b=>b<2||(typeof FLUID_QIONG!=='undefined'&&b===FLUID_QIONG); /* 3.7.6 琼浆可航行,冥血仍固体禁航 */
     const _boatPenInfo=(qx,qy)=>{ /* 最大嵌入深度+脱困方向(背离障碍) */
       let pen=0,ex=0,ey=0;
       const x0=Math.floor(qx-_boatR),x1=Math.floor(qx+_boatR),
             y0=Math.floor(qy-_boatR),y1=Math.floor(qy+_boatR);
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
         const b=getB(x,y);
-        let solid=b>=2;
+        let solid=!_navB(b);
         if(!solid){ /* 水格查结构:zTop 出水面才挡(同22游泳口径) */
           try{solid=zTop(x,y)>-.35;}catch(e){}
           if(!solid)try{const ap=(typeof archPartAt==='function')?archPartAt(x,y):null;
@@ -6483,9 +6582,9 @@ updateSpellFx(dt);
       return{pen,ex,ey};
     };
     const _boatPen=(qx,qy)=>_boatPenInfo(qx,qy).pen;
-    const _boatCenterLand=getB(Math.floor(p.x),Math.floor(p.y))>=2
+    const _boatCenterLand=!_navB(getB(Math.floor(p.x),Math.floor(p.y)))
       ||(()=>{try{return zTop(Math.floor(p.x),Math.floor(p.y))>-.35
-        &&getB(Math.floor(p.x),Math.floor(p.y))<2;}catch(e){return false;}})();
+        &&_navB(getB(Math.floor(p.x),Math.floor(p.y)));}catch(e){return false;}})();
     if(_boatCenterLand){
       /* 脱困:环形找最近的无碰撞水格中心,平滑挪过去;玩家输入
          朝水方向时加速,推反方向也不再卡死(救援优先于输入)。 */
@@ -6494,7 +6593,7 @@ updateSpellFx(dt);
       for(let r=1;r<=8&&tx===null;r++)
         for(let y=bcy-r;y<=bcy+r;y++)for(let x=bcx-r;x<=bcx+r;x++){
           if(Math.max(Math.abs(x-bcx),Math.abs(y-bcy))!==r)continue;
-          if(getB(x,y)>=2)continue;
+          if(!_navB(getB(x,y)))continue;
           const d=Math.hypot(x+.5-p.x,y+.5-p.y);
           if(d<bd&&_boatPen(x+.5,y+.5)===0){bd=d;tx=x+.5;ty=y+.5;}
         }
@@ -10324,6 +10423,8 @@ function drawBigMapCore(){
   }
   const c=cv2.getContext('2d');
  if(dgFloorNow()){const el=$('bigMapTitle');if(el)el.textContent='⛏️ 地下城 · 第'+dgFloorNow()+'层(已探索区域)';}
+ else if(typeof planeAt==='function'&&planeAt()==='main'){
+   const el=$('bigMapTitle');if(el&&el.textContent)el.textContent='';}
   c.setTransform(dpr,0,0,dpr,0,0);
   c.fillStyle='#144574';c.fillRect(0,0,w,h); /* 界外深海底色=深海格色,无边界线 */
   const sc=syncMapScale(),step=Math.max(1,Math.ceil(Math.max(w/sc/150,h/sc/110)));
@@ -10572,7 +10673,7 @@ function frame(now){
        2 档还关 GPU 层)=移动中画质突然变糊/尺寸感跳变。现降档须
        持续 ~4s(ema>38 严重卡顿 ~2s),升档持续 ~10s,且档位
        切换后冷却 ~6s 内不再切换,避免来回横跳。 */
-    PERF._cool=Math.max(0,(PERF._cool||0)-1);
+    PERF._cool=Math.max(0,(PERF._cool||0)-rawDt*60); /* 3.7.6 按时间累积:120/240Hz 冷却不再缩水 */
     /* 3.6.12 升降档看渲染耗时 EMA 而非帧间隔:高刷屏帧间隔小
        不再误升、60Hz 屏渲染快也可升极致;降档阈值 15ms(120Hz
        预算 8.3ms 的近两倍,持续才降),升档须渲染 <6ms 持续。 */
@@ -10590,7 +10691,7 @@ function frame(now){
         PERF.slow=0;PERF.fast=0;PERF.level++;PERF._cool=1800;resize();}
     }else{PERF.slow=Math.max(0,PERF.slow-2);
       if(PERF.autoQuality!==false&&PERF.level>(PERF.minLevel===undefined?0:PERF.minLevel)&&_re<4&&PERF.ema<20){
-        if(++PERF.fast>1800&&PERF._cool<=0){PERF.fast=0;PERF.level--;PERF._cool=1800;resize();}
+        PERF.fast+=rawDt*60;if(PERF.fast>1800&&PERF._cool<=0){PERF.fast=0;PERF.level--;PERF._cool=1800;resize();}
       }else PERF.fast=0;}
   }
   // Death watchdog: whatever state the UI is in, a dead player always
@@ -12298,7 +12399,7 @@ function qbRefresh(force){
 if(!isTouch)return;
 qbItems=qbList();
 const sig=JSON.stringify(qbItems)+'|'+LANG;
-if(!force&&sig===qbSig)return;qbSig=sig;
+if(!force&&sig===qbSig)return;
 const cur=(qbCurRef&&qbItems.find(x=>x.type===qbCurRef.type&&x.key===qbCurRef.key))||qbItems.find(x=>x.on)||qbItems[0];
 if(cur&&!qbCurRef)qbCurRef={type:cur.type,key:cur.key};
 const curBtn=$('qbCur');
@@ -12324,7 +12425,8 @@ if(!moved&&!longed)qbSelect(it);});
 b.addEventListener('pointercancel',()=>clearTimeout(longT));
 sc.appendChild(b);}
 const onEl=sc.querySelector('.qbItem.on');
-if(onEl)onEl.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});}
+if(onEl)onEl.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});qbSig=sig;}
+setInterval(()=>{try{qbRefresh(false);}catch(e){}},700);
 /* current icon: swipe to cycle, double-tap = previous item */
 (function(){
 const cur=$('qbCur');let sx=0,sy=0,t0=0,lastTap=0;
@@ -12356,7 +12458,7 @@ $('titleVer').textContent=(window.__wildsBuildVer?window.__wildsBuildVer[LANG===
 refreshDesc();qbSig='';qbRefresh(true);};
 try{refreshDesc();}catch(e){}
 Object.assign(window.__wilds||{},{BEATS,MON_ELEM,counterMul,weakTo,damageMonster,applyLang,
-setWeather,pickWeather,wxWeights,wxElemMul,seasonIdx,qbList,qbSelect,sfx2,VOL,
+setWeather,pickWeather,wxWeights,wxElemMul,seasonIdx,qbList,qbSelect,qbRefresh,sfx2,VOL,
 stardust:{spawn:()=>spawnMeteor(true),ok:starNightOk,
 state:()=>({meteors:meteors.length,drops:starDrops.map(d=>({x:d.x,y:d.y,t:d.t})),bless:starBlessT,timer:starT})}});
 Object.defineProperties(window.__wilds,{weather:{get:()=>wxKind},
@@ -12872,6 +12974,14 @@ function mpClearWorldCaches(){
   try{fcClear();}catch(e){}
   try{stIndexDirty=true;}catch(e){}
 }
+function mpClosePC(){ /* 重建房/重加入先关旧通道,防旧 pc 泄漏与迟到连接串话 */
+  const dc=MP.dc,pc=MP.pc;MP.dc=null;MP.pc=null;
+  if(dc)try{dc.close();}catch(e){}
+  if(pc)try{pc.close();}catch(e){}
+}
+function mpPrimeStSnap(){ /* 已同步的 st 不再经 mpTick diff 整表回发 */
+  MP._stSnap={};for(const k in S.st)MP._stSnap[k]=JSON.stringify(S.st[k]);
+}
 function mpResetSession(){
   MP.seq=0;MP.peerSeq=-1;MP.peers={};MP._peerPrev={};
   MP._monsSnap={};MP._monsFullT=0;MP._stSnap={};MP.lastSend=0;
@@ -12888,6 +12998,7 @@ function mpSetupDC(dc){
     MP.connected=true;MP.on=true;
     mpLog(L('✅ 已连接!','✅ Connected!'));
     if(MP.host){
+      mpPrimeStSnap();
       mpSend({t:'world',seed:seed,st:S.st,terr:S.terr,time:S.time,sx:S.sx,sy:S.sy,host:mpMyInfo()});
       mpLog(L('好友已加入你的世界,一起探索吧!','Friend joined your world!'));
     }else{
@@ -12919,6 +13030,7 @@ function mpSetupDC(dc){
       /* 真采用房主种子:全局 seed 与 S.seed 同步,清全部世界缓存,
          出生点/布局锚点随房主,村庄与地形与房主一致 */
       seed=m.seed;S.seed=m.seed;S.st=m.st||{};S.terr=m.terr||{};S.time=m.time;
+      mpPrimeStSnap(); /* 房主 st 已全量采用,勿首 tick 整表回发房主 */
       if(Number.isFinite(m.sx))S.sx=m.sx;
       if(Number.isFinite(m.sy))S.sy=m.sy;
       mpClearWorldCaches();
@@ -12930,9 +13042,11 @@ function mpSetupDC(dc){
       mpLog(L('🌍 已进入房主的世界(你的单人存档不会被覆盖)','🌍 Entered host world (your solo save is safe)'));
       toast(L('👥 联机中:跟随房主探索,采集建造打Boss都同步','👥 Co-op: explore, build and fight together'));
     }else if(m.t==='hello'&&MP.host){
+      if(!m.me||!Number.isFinite(m.me.px)||!Number.isFinite(m.me.py))return;
       MP.peers.guest=m.me;mpLog('👋 '+m.me.name+L(' 加入了世界',' joined'));
       toast('👋 '+m.me.name+L(' 加入了你的世界',' joined your world'));
     }else if(m.t==='state'){
+      if(!m.me||!Number.isFinite(m.me.px)||!Number.isFinite(m.me.py))return;
       /* 2.4 预测/和解:记录对方上一帧位置+速度,绘制时外推插值,
          120ms 快照间隔不再跳步 */
       const _pk=MP.host?'guest':'host',_old=MP.peers[_pk];
@@ -12966,6 +13080,8 @@ function mpSetupDC(dc){
       if(m.v)S.st[m.k]=m.v;else delete S.st[m.k];
       rebuildFires();
     }else if(m.t==='chat'){
+      if(typeof m.txt!=='string'||typeof m.name!=='string')return;
+      m.txt=m.txt.slice(0,120);m.name=m.name.slice(0,24);
       mpLog(m.name+': '+m.txt);floatText(S.px,S.py-1.6,'💬 '+m.txt,'#ffe9a8');
     }else if(m.t==='hit'&&MP.host){
       const e=slimes[m.i];
@@ -12990,6 +13106,7 @@ async function mpCreateRoom(){
 }
 async function mpCreateRoomInner(){
   if(MP.guest)mpLeave(); /* 客机状态下建房先恢复单人世界,不拿房主世界当自己的 */
+  mpClosePC();
   MP.host=true;MP.guest=false;mpResetSession();
   const pc=mpNewPC();
   mpSetupDC(pc.createDataChannel('wilds'));
@@ -13006,7 +13123,9 @@ async function mpJoinRoom(){
 async function mpJoinRoomInner(){
   const code=$('mpCodeIn').value.trim();if(!code){toast(L('先粘贴房主的邀请码','Paste the host invite code first'));return;}
   let o;try{o=mpDecode(code);}catch(e){toast(L('邀请码不对,再检查一下','Invalid invite code'));return;}
+  if(!o||o.type!=='offer'||typeof o.sdp!=='string'){toast(L('邀请码不对,再检查一下','Invalid invite code'));return;}
   if(MP.guest)mpLeave();
+  mpClosePC();
   MP.host=false;mpResetSession();
   const pc=mpNewPC();
   pc.ondatachannel=e=>mpSetupDC(e.channel);
@@ -13021,6 +13140,7 @@ async function mpAcceptReply(){
   const code=$('mpCodeIn').value.trim();if(!code){toast(L('先粘贴好友的回应码','Paste the reply code first'));return;}
   if(!MP.pc){toast(L('先点「创建房间」生成邀请码,再粘贴好友的回应码','Create a room first, then paste the reply code'));return;}
   let o;try{o=mpDecode(code);}catch(e){toast(L('回应码不对','Invalid reply code'));return;}
+  if(!o||o.type!=='answer'||typeof o.sdp!=='string'){toast(L('回应码不对','Invalid reply code'));return;}
   try{await MP.pc.setRemoteDescription({type:'answer',sdp:o.sdp});}
   catch(e){toast(L('回应码不对,再检查一下','Invalid reply code'));return;}
   mpLog(L('🤝 正在连接…','🤝 Connecting…'));
@@ -13166,21 +13286,66 @@ const PET_DEFS={
  fox:{name:'小狐狸',en:'Fox Kit',icon:'🦊',food:'berry',foodName:'浆果',dmg:7,hp:50,skill:'拾取:自动捡拾附近掉落'},
  horse:{name:'野马',en:'Wild Horse',icon:'🐴',food:'apple',foodName:'苹果',mount:true,speed:1.95},
  deerM:{name:'灵鹿',en:'Spirit Deer',icon:'🦌',food:'berry',foodName:'浆果',mount:true,speed:1.8},
+ /* 4批C:驴/骡真坐骑(此前只有32号critter跟随+产物,不可骑不可繁殖)。
+    驴野外可驯服;骡只由马+驴繁殖出生,sterile 不可繁殖(计划标准)。 */
+ donkey:{name:'驴',en:'Donkey',icon:'🫏',food:'apple',foodName:'苹果',mount:true,speed:1.55},
+ mule:{name:'骡',en:'Mule',icon:'🐴',food:'apple',foodName:'苹果',mount:true,speed:1.78,sterile:true},
 };
+const BREED_KINDS=['horse','donkey','mule'];
 let wildPets=[],petEnt=null,mountEnt=null,riding=false,petSpawnT=8,petAtkT=0,petHealT=0,mountStam=100;
+let foals=[]; /* 繁殖幼崽实体;持久化镜像在 S.mount.foals(kind/grow) */
 /* F4 绘制计数:drawPets 每真实画出一只实体计数+1,探针据此
    证明 08 号深度表真调用到了绘制(旧版恒 0) */
-const petDrawStats={calls:0,pet:0,mount:0,wild:0};
+const petDrawStats={calls:0,pet:0,mount:0,wild:0,foal:0};
 function ensurePetData(){
-  if(!S.pet)S.pet=null;
-  if(!S.mount)S.mount=null;
-  /* 3.6.10:两界不带主世界宠物/坐骑——实体暂存,回主世界自动恢复 */
-  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){
+  if(!S.pet||typeof S.pet!=='object')S.pet=null;
+  if(!S.mount||typeof S.mount!=='object')S.mount=null;
+  /* 4批C:坏种类存档清洗——旧版 petTick/drawPets/charSpeedMul 直查
+     PET_DEFS[kind].dmg/.icon/.speed,未知 kind(或 critter 的
+     donkey34 误写入)每帧抛错。critter 同名映射到真坐骑,其余清掉。 */
+  if(S.pet){
+    if(!PET_DEFS[S.pet.kind]||PET_DEFS[S.pet.kind].mount)S.pet=null;
+    else{const d=PET_DEFS[S.pet.kind];
+      S.pet.lv=Math.max(1,Math.min(99,Math.floor(S.pet.lv)||1));
+      S.pet.xp=Math.max(0,Number.isFinite(S.pet.xp)?S.pet.xp:0);
+      S.pet.bond=Math.max(0,Math.min(100,Number.isFinite(S.pet.bond)?S.pet.bond:60));
+      if(!Number.isFinite(S.pet.hp))S.pet.hp=d.hp;
+      if(S.pet.mode!=='rest')S.pet.mode='follow';
+      if(typeof S.pet.name!=='string'||!S.pet.name)S.pet.name=d.name;}
+  }
+  if(S.mount){
+    if(S.mount.kind==='donkey34')S.mount.kind='donkey';
+    if(S.mount.kind==='mule34')S.mount.kind='mule';
+    if(!PET_DEFS[S.mount.kind]||!PET_DEFS[S.mount.kind].mount)S.mount=null;
+    else{
+      if(typeof S.mount.name!=='string'||!S.mount.name)S.mount.name=PET_DEFS[S.mount.kind].name;
+      S.mount.armor=S.mount.armor?1:0;
+      if(!Number.isFinite(S.mount.breedCd))S.mount.breedCd=0;
+      if(!Array.isArray(S.mount.foals))S.mount.foals=[];
+      S.mount.foals=S.mount.foals.filter(f=>f&&BREED_KINDS.includes(f.kind))
+        .map(f=>({kind:f.kind,grow:Math.max(0,Math.min(180,Number.isFinite(f.grow)?f.grow:0))}));
+      /* 幼崽实体与存档镜像不一致(读档/换坐骑)时以存档为准重建,
+         防上一只坐骑的幼崽串到新坐骑名下 */
+      if(foals.length!==S.mount.foals.length)
+        foals=S.mount.foals.map((f,i)=>({kind:f.kind,grow:f.grow,
+          x:foals[i]?foals[i].x:S.px-2,y:foals[i]?foals[i].y:S.py+1,ph:0}));
+    }
+  }
+  if(!S.mount)foals=[];
+  /* 3.6.10:两界不带主世界宠物/坐骑——实体暂存,回主世界自动恢复。
+     4批C:联机客机同样暂存——宠物未同步,放出来只打客机本地怪
+     副本与房主权威脱节;离开联机回单人自动恢复。 */
+  if((typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))
+     ||(typeof MP!=='undefined'&&MP.guest)){
     petEnt=null;mountEnt=null;riding=false;return;}
   if(S.pet&&!petEnt)petEnt={x:S.px+1,y:S.py+1,ph:0};
   if(S.mount&&!mountEnt)mountEnt={x:S.px-1.5,y:S.py+1,ph:0};
 }
+function syncFoals(){
+  if(S.mount)S.mount.foals=foals.map(f=>({kind:f.kind,grow:f.grow}));
+}
 function petTick(dt){
+  if(typeof MP!=='undefined'&&MP.guest){ensurePetData();return;}
   /* 3.6.10 根因修复:野生宠物此前无位面判定,天界/冥界照刷狼/狐/马/灵鹿。
      两界期间:清掉界内野生宠物、不刷新的、宠物坐骑暂存。 */
   if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){
@@ -13190,7 +13355,7 @@ function petTick(dt){
   petSpawnT-=dt;
   if(petSpawnT<=0){petSpawnT=14;
     if(wildPets.length<4&&!inDg()&&!(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))){
-      const kinds=['wolf','slime','owl','fox','horse','deerM'];
+      const kinds=['wolf','slime','owl','fox','horse','deerM','donkey'];
       const k=kinds[Math.floor(Math.random()*kinds.length)];
       const a=Math.random()*6.28,d=9+Math.random()*6;
       const x=S.px+Math.cos(a)*d,y=S.py+Math.sin(a)*d;
@@ -13205,6 +13370,29 @@ function petTick(dt){
       const sv=smoothVel(e,(dir?dir.x:dx/d)*1.1,(dir?dir.y:dy/d)*1.1,dt,6);
       moveEnt(e,sv[0]*dt,sv[1]*dt,.26,'pet');}
   }
+  /* 4批C:累倒 rest 自恢复——旧版 toast 说「宠物面板召唤」但全游戏
+     无宠物面板/召唤入口,mode='rest' 永不复位=宠物永久丢失。
+     现休息回满血自动归队(约十几秒),实体回到主人身边。 */
+  if(S.pet&&S.pet.mode==='rest'){
+    const def=PET_DEFS[S.pet.kind],cap=def.hp+(S.pet.lv||1)*8;
+    S.pet.hp=Math.min(cap,(Number.isFinite(S.pet.hp)?S.pet.hp:def.hp*.5)+dt*3);
+    if(S.pet.hp>=cap){S.pet.mode='follow';petEnt={x:S.px+1,y:S.py+1,ph:0};
+      toast(L('💪 '+S.pet.name+'休息好了,回到你身边','💪 '+S.pet.name+' rested and rejoined you'));
+      save();}
+  }
+  /* 幼崽:跟随母兽/主人,180秒长大成可驯服野生坐骑(父母保留) */
+  for(let i=foals.length-1;i>=0;i--){const f=foals[i];
+    f.grow+=dt;f.ph=(f.ph||0)+dt*8;
+    const tx=(mountEnt?mountEnt.x:S.px)+1.2,ty=(mountEnt?mountEnt.y:S.py)+.8;
+    const dx=tx-f.x,dy=ty-f.y,d=Math.hypot(dx,dy);
+    if(d>16){f.x=S.px-2;f.y=S.py+1;}
+    else if(d>.9)moveEnt(f,dx/d*Math.min(3.4,1.6+d)*dt,dy/d*Math.min(3.4,1.6+d)*dt,.24,'pet');
+    if(f.grow>=180){foals.splice(i,1);
+      wildPets.push({kind:f.kind,x:f.x,y:f.y,ph:0,feed:0,wt:0});
+      toast(L('🐴 幼崽长大了!喂苹果+马鞍可驯服','🐴 The foal grew up — tame it with apples and a saddle'));
+      syncFoals();save();}
+  }
+  if(foals.length)syncFoals();
   // pet follow + combat
   if(S.pet&&petEnt&&S.pet.mode!=='rest'){
     const p=S.pet,def=PET_DEFS[p.kind];
@@ -13276,6 +13464,32 @@ function petInteract(){
   for(const e of wildPets){const d=Math.hypot(e.x-S.px,e.y-S.py);if(d<bd){bd=d;best=e;}}
   if(!best)return false;
   const def=PET_DEFS[best.kind];
+  if(!def)return false;
+  /* 4批C 繁殖:已有马/驴/骡坐骑时喂同族野生个体=繁殖而非顶替坐骑。
+     马+驴→骡幼崽,同种→同种幼崽;骡 sterile 拒绝且不耗食;
+     冷却 300 秒(存 S.mount.breedCd);幼崽跟随长大后可驯服。 */
+  if(def.mount&&S.mount&&BREED_KINDS.includes(best.kind)&&BREED_KINDS.includes(S.mount.kind)){
+    if(def.sterile||PET_DEFS[S.mount.kind].sterile){
+      toast(L('骡不能繁殖','Mules cannot breed'));return true;}
+    if((S.mount.breedCd||0)>S.time){
+      toast(L('坐骑繁殖冷却中,还需 '+Math.ceil(S.mount.breedCd-S.time)+' 秒',
+              'Mount breeding on cooldown'));return true;}
+    if(!mountEnt||Math.hypot(mountEnt.x-best.x,mountEnt.y-best.y)>7){
+      toast(L('把你的坐骑带到它身边再喂食繁殖','Bring your mount next to it to breed'));return true;}
+    if((S.inv[def.food]||0)<=0){toast(def.icon+' '+def.name+L(' 想吃'+def.foodName,' wants '+def.foodName));return true;}
+    S.inv[def.food]--;best.feed=(best.feed||0)+1;
+    floatText(best.x,best.y-.8,'💗 '+best.feed+'/2','#f7a8c4');SFX.berry&&SFX.berry();
+    if(best.feed>=2){
+      best.feed=0;
+      const babyKind=S.mount.kind!==best.kind?'mule':best.kind;
+      foals.push({kind:babyKind,grow:0,x:best.x+.8,y:best.y+.5,ph:0});
+      S.mount.breedCd=S.time+300;syncFoals();
+      toast(L('🎉 '+PET_DEFS[babyKind].name+'幼崽出生了!会跟随长大',
+              '🎉 A baby '+PET_DEFS[babyKind].en+' was born!'));
+      spawnP(best.x,best.y,'star',16);
+    }else toast(L('💗 它对你的坐骑有好感,再喂一次','💗 One more feeding'));
+    save();updateHud();return true;
+  }
   if(def.mount&&!(S.inv.saddle>0)){toast(L('🐴 驯服坐骑需要先制作马鞍(皮革/木板+绳索类材料,制作面板)','Craft a saddle first'));return true;}
   if((S.inv[def.food]||0)<=0){toast(def.icon+' '+def.name+L(' 想吃'+def.foodName+',喂它才能驯服',' wants '+def.foodName));return true;}
   S.inv[def.food]--;best.feed=(best.feed||0)+1;
@@ -13283,7 +13497,7 @@ function petInteract(){
   if(best.feed>=3){
     wildPets.splice(wildPets.indexOf(best),1);
     if(def.mount){
-      S.inv.saddle--;S.mount={kind:best.kind,name:def.name,armor:0};
+      S.inv.saddle--;S.mount={kind:best.kind,name:def.name,armor:0,breedCd:0,foals:[]};foals=[];
       mountEnt={x:best.x,y:best.y,ph:0};
       toast('🎉 驯服了'+def.name+'!靠近按 K 上马,移速×'+def.speed);
     }else{
@@ -13296,7 +13510,12 @@ function petInteract(){
   return true;
 }
 function toggleRideCore367(){
+  ensurePetData();
   if(!S.mount){toast(L('还没有坐骑:喂野马苹果/灵鹿浆果+马鞍驯服','No mount yet'));return;}
+  if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py))){
+    toast(L('两界里坐骑在主世界等你','Your mount waits in the main world'));return;}
+  if(typeof MP!=='undefined'&&MP.guest){
+    toast(L('联机客人坐骑暂存,回单人世界恢复','Mount stowed while guesting'));return;}
   riding=!riding;
   if(riding){if(!mountEnt)mountEnt={x:S.px,y:S.py,ph:0};mountEnt.x=S.px;mountEnt.y=S.py;toast('🐴 上马!移速大幅提升,跳跃更高,战斗冲锋加成;K 下马');}
   else toast('下马');
@@ -13311,7 +13530,7 @@ function toggleRide(){
 }
 const _speedMul0=charSpeedMul;
 charSpeedMul=function(){
-  let m=_speedMul0()*(riding&&S.mount?PET_DEFS[S.mount.kind].speed*(mountStam>0?1:.55):1);
+  let m=_speedMul0()*(riding&&S.mount&&PET_DEFS[S.mount.kind]?PET_DEFS[S.mount.kind].speed*(mountStam>0?1:.55):1);
   /* 3.6.12 阶段7 并入 14 飞行变速:Shift 加速/Ctrl 减速(仅飞行) */
   if(flying){
     if(K.ShiftLeft||K.ShiftRight)m*=1.9;
@@ -13370,8 +13589,12 @@ function drawPetShape(gx,gy,kind,t,lv){
   }
   ctx.restore();
 }
-function drawMountShape(gx,gy,kind,t){
-  const deer=kind==='deerM',body=deer?'#c99a68':'#8a5a34',dark=deer?'#a87c4a':'#6b4226',mane=deer?'#e8d9b8':'#3a2a18';
+function drawMountShape(gx,gy,kind,t,scale){
+  const deer=kind==='deerM',donkey=kind==='donkey',mule=kind==='mule';
+  const body=deer?'#c99a68':donkey?'#9a958a':mule?'#8a7458':'#8a5a34',
+        dark=deer?'#a87c4a':donkey?'#767165':mule?'#6e5a42':'#6b4226',
+        mane=deer?'#e8d9b8':donkey||mule?'#5a554c':'#3a2a18';
+  if(scale&&scale!==1){ctx.save();ctx.translate(gx,gy);ctx.scale(scale,scale);ctx.translate(-gx,-gy);}
   const bob=riding?Math.abs(Math.sin(t*11))*TS*.05:Math.abs(Math.sin(t*6))*TS*.02;
   shadowAt(gx,gy+TS*.3,TS*.44);
   const ls=Math.sin(t*(riding?13:7))*TS*.09;
@@ -13399,12 +13622,20 @@ function drawMountShape(gx,gy,kind,t){
   // saddle
   poly([[gx-TS*.2,gy-TS*.42-bob],[gx+TS*.22,gy-TS*.42-bob],[gx+TS*.26,gy-TS*.28-bob],[gx-TS*.24,gy-TS*.28-bob]],'#b03a2e');
   poly([[gx-TS*.14,gy-TS*.46-bob],[gx+TS*.16,gy-TS*.46-bob],[gx+TS*.18,gy-TS*.38-bob],[gx-TS*.16,gy-TS*.38-bob]],'#7a4a26');
-  if(S.mount&&S.mount.armor)ell(gx+TS*.3,gy-TS*.3-bob,TS*.16,TS*.18,'rgba(180,190,200,.85)');
+  if(donkey||mule){ /* 长耳:驴最长,骡次之 */
+    const el=donkey?TS*.34:TS*.26;
+    seg(gx+TS*.52,gy-TS*.74-bob,gx+TS*.44,gy-TS*.74-el-bob,TS*.07,dark);
+    seg(gx+TS*.62,gy-TS*.74-bob,gx+TS*.64,gy-TS*.74-el-bob,TS*.07,body);
+    ell(gx+TS*.86,gy-TS*.54-bob,TS*.09,TS*.07,'#e8e2d4');}
+  if(S.mount&&S.mount.armor&&!scale)ell(gx+TS*.3,gy-TS*.3-bob,TS*.16,TS*.18,'rgba(180,190,200,.85)');
+  if(scale&&scale!==1)ctx.restore();
 }
 function drawPets(t,only,onlyEnt){
   if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
+  if(typeof MP!=='undefined'&&MP.guest)return;
   petDrawStats.calls++;
   for(const e of wildPets){if(only&&!(only==='wild'&&e===onlyEnt))continue;
+    if(!PET_DEFS[e.kind])continue;
     petDrawStats.wild++;
     const gx=isoX(e.x,e.y),gy=isoY(e.x,e.y,getH(Math.floor(e.x),Math.floor(e.y)));
     if(PET_DEFS[e.kind].mount)drawMountShape(gx,gy,e.kind,t+e.ph);
@@ -13413,14 +13644,14 @@ function drawPets(t,only,onlyEnt){
     ctx.fillStyle='rgba(0,0,0,.5)';const lb=PET_DEFS[e.kind].icon+PET_DEFS[e.kind].name+(e.feed?' ❤️'+e.feed+'/3':'');
     ctx.fillText(lb,gx,gy-TS*.85);
   }
-  if((!only||only==='pet')&&S.pet&&petEnt&&S.pet.mode!=='rest'){
+  if((!only||only==='pet')&&S.pet&&petEnt&&S.pet.mode!=='rest'&&PET_DEFS[S.pet.kind]){
     petDrawStats.pet++;
     const gx=isoX(petEnt.x,petEnt.y),gy=isoY(petEnt.x,petEnt.y,getH(Math.floor(petEnt.x),Math.floor(petEnt.y)));
     drawPetShape(gx,gy,S.pet.kind,t,S.pet.lv);
     ctx.font='700 '+Math.round(TS*.26)+'px '+FONT;ctx.textAlign='center';ctx.fillStyle='#ffe9a8';
     ctx.fillText(PET_DEFS[S.pet.kind].icon+S.pet.name+' Lv'+(S.pet.lv||1),gx,gy-TS*.85);
   }
-  if((!only||only==='mount')&&S.mount&&mountEnt&&!riding){
+  if((!only||only==='mount')&&S.mount&&mountEnt&&!riding&&PET_DEFS[S.mount.kind]){
     petDrawStats.mount++;
     const gx=isoX(mountEnt.x,mountEnt.y),gy=isoY(mountEnt.x,mountEnt.y,getH(Math.floor(mountEnt.x),Math.floor(mountEnt.y)));
     drawMountShape(gx,gy,S.mount.kind,t);
@@ -13447,6 +13678,17 @@ try{RECIPES.push({id:'saddle',name:'马鞍',icon:'🐴',cost:{wood:6,berry:2},gi
 RECIPES.push({id:'horseArmor',name:'马铠',icon:'🛡️',cost:{iron:6,wood:4},give:['horseArmor',1],desc:'给坐骑穿上(背包点开),坐骑更威风耐力回复更快'});}catch(e){}
 function drawMountUnder(t){
   if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
+  if(typeof MP!=='undefined'&&MP.guest)return;
+  /* 幼崽绘制挂此处:08 深度表只以 only=pet/mount/wild 调 drawPets,
+     且骑乘时 mount 不入表;drawMountUnder 每帧在玩家深度调用,
+     幼崽跟随母兽在玩家附近,深度近似可接受且保证真画出来。 */
+  for(const f of foals){
+    petDrawStats.foal++;
+    const gx=isoX(f.x,f.y),gy=isoY(f.x,f.y,getH(Math.floor(f.x),Math.floor(f.y)));
+    drawMountShape(gx,gy,f.kind,t+f.ph,.55+Math.min(1,f.grow/180)*.45);
+    ctx.font='700 '+Math.round(TS*.24)+'px '+FONT;ctx.textAlign='center';ctx.fillStyle='#ffd9ec';
+    ctx.fillText(PET_DEFS[f.kind].name+'幼崽',gx,gy-TS*.7);
+  }
   if(riding&&S.mount){
     const gx=isoX(S.px,S.py),gy=isoY(S.px,S.py,groundHAt(Math.floor(S.px),Math.floor(S.py)));
     drawMountShape(gx,gy-TS*.18-S.pz*TS*.85,S.mount.kind,t); /* 人马同高同步 */
@@ -14161,7 +14403,7 @@ const _applyLang=applyLang;
 applyLang=function(l){_applyLang(l);refreshCharLabels();renderCharPanel(true);};
 try{refreshCharLabels();}catch(e){}
 ensureCharData();
-Object.assign(window.__wilds||{},{petInteract,toggleRide,MP,mpLeave,mpEncode,mpDecode,petDrawStats,isRiding:()=>riding,dgEnter,dgExit,dgGoFloor,dgGen,dgFloorNow,caveAt,ensureDg,interactTile,ATTR_DEFS,attrTotals,derived,allocAttr,doRespec,act,damageMonster,updateHud,save,load,goodsFor,buyGood,renderInvMenu,gainClassXp,gainMageXp,chooseClass,
+Object.assign(window.__wilds||{},{petInteract,toggleRide,MP,mpLeave,mpEncode,mpDecode,petDrawStats,PET_DEFS,isRiding:()=>riding,dgEnter,dgExit,dgGoFloor,dgGen,dgFloorNow,caveAt,ensureDg,interactTile,ATTR_DEFS,attrTotals,derived,allocAttr,doRespec,act,damageMonster,updateHud,save,load,goodsFor,buyGood,renderInvMenu,gainClassXp,gainMageXp,chooseClass,
   allocatedSum,openLook,closeLook,ensureCharData,maxHp,maxStamina,drawPreview,
   get charMode(){return charMode;},set charMode(v){charMode=v;charPanelSig='';renderCharPanel(true);}});
 if(window.__wilds)Object.defineProperties(window.__wilds,{
@@ -21324,43 +21566,54 @@ window.__wilds.geo={field:geoField,fieldInf:geoFieldInf,coarse:geoCoarse,
    存档超限自动裁剪重试,帧错误自动降级。GPU:WebGL 着色器后处理
    (动态内部分辨率+空间超分锐化/昼夜色温/暗角/阳光辉光),浏览器
    无法调用真 DLSS/硬件光追,这是 GPU 等效实现。 */
-let _builtSet=null,_builtSig='';
+/* 3.7.6 第4批B真修复:旧缓存签名只有 S.st 条数+seed,拆一座建一座
+   条数不变、或条目 t 改 'gone' 时缓存陈旧(已拆建筑仍报"附近有
+   建筑");且每调用 Object.keys 全量计数 O(建筑数)。现行消费者
+   实际走 16 geoBuiltDist 直查 5x5,本函数无热消费者——改直查
+   25 格(与 16 原版语义一致),零陈旧、零全量计数。 */
+let _builtNearCalls=0;
 function geoBuiltNearFast(x,y){
+  _builtNearCalls++;
   if(!S.st)return false;
-  const n=Object.keys(S.st).length;
-  const sig=n+':'+seed;
-  if(sig!==_builtSig){
-    _builtSig=sig;_builtSet=new Set();
-    for(const k in S.st){
-      const st=S.st[k];if(!st||!st.t||st.t==='gone')continue;
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
-        _builtSet.add((st.x+dx)+','+(st.y+dy));
-    }
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const st=S.st[(x+dx)+','+(y+dy)];
+    if(st&&st.t&&st.t!=='gone')return true;
   }
-  return _builtSet.has(x+','+y);
+  return false;
 }
 geoBuiltNear=geoBuiltNearFast;
 /* 大地图离屏缓存:同中心/缩放/迷雾不重绘 */
 let _mapCache={key:'',cv:null};
+let _mapLastCheck=0,_mapCacheHit=0,_mapCacheMiss=0;
 /* 3.6.8 补丁并入阶段6:17/drawBigMapPerf 缓存层并入底层具名
    函数,由 ui/09 drawBigMap 入口直调。三态:hit 已画缓存图/
    miss 画完存缓存/bypass 守卫直画不存缓存,与旧链一致。 */
 function bigMap17CacheCheck(){
   const wrap=$('bigMap'),cv2=$('bigMapCv');
   if(!wrap||!cv2||!mapOpen)return{st:'bypass'};
+  /* 3.7.6 第4批B:缓存键只数 S.st/explored 条数,关图后拆建筑
+     (条目改 'gone' 条数不变)/开宝箱再开图,同中心同缩放会命中
+     旧图显示已拆结构。关图期间 drawBigMap 不被调用,无法靠
+     mapOpen 跳变感知;改以检查间隔判定:开图期间每 .15s 重绘,
+     间隔 >1s 必是重开(或长卡顿),首帧强制 miss,图内拖动/
+     缩放仍走缓存(开图期间世界暂停,内容不变)。 */
+  const _now=performance.now();
+  const _firstOpen=_now-_mapLastCheck>1000;
+  _mapLastCheck=_now;
   /* 缓存键用精确中心:旧版中心取整到 6 格,平移/缩放后复用旧图错位涂抹 */
   const key=[seed,mapScale.toFixed(3),mapCx.toFixed(2),mapCy.toFixed(2),
     mapFog?1:0,wrap.clientWidth,wrap.clientHeight,cv2.width,cv2.height,
     Math.round(S.px),Math.round(S.py),S.huntMap?1:0,
     S.explored?Object.keys(S.explored).length:0,
     S.st?Object.keys(S.st).length:0].join('|');
-  if(_mapCache.key===key&&_mapCache.cv&&_mapCache.cv.width===cv2.width&&_mapCache.cv.height===cv2.height){
+  if(!_firstOpen&&_mapCache.key===key&&_mapCache.cv&&_mapCache.cv.width===cv2.width&&_mapCache.cv.height===cv2.height){
     const c=cv2.getContext('2d');
-    const dpr=Math.min(window.devicePixelRatio||1,2.5);
     c.setTransform(1,0,0,1,0,0);
     c.drawImage(_mapCache.cv,0,0);
+    _mapCacheHit++;
     return{st:'hit'};
   }
+  _mapCacheMiss++;
   return{st:'miss',key};
 }
 function bigMap17CacheStore(key){
@@ -21372,11 +21625,22 @@ function bigMap17CacheStore(key){
     _mapCache.key=key;
   }catch(e){}
 }
-/* 区块流式预取:环形优先级(前方优先),每帧 3.5ms 预算分片 */
-let _streamQ=[],_streamT=0;
+/* 区块流式预取:环形优先级(前方优先),每帧预算分片 */
+let _streamQ=[],_streamQi=0,_streamT=0;
+const _streamStat={generated:0,skippedFar:0,cleared:0,genMsTotal:0,genMsMax:0};
 function streamChunks(dt){
-  if(!running||S.dead>0)return;
-  if(realmAt(Math.floor(S.px),Math.floor(S.py))||dgLoc(Math.floor(S.px),Math.floor(S.py)))return;
+  /* 3.7.6 第4批B:进两界/地下城/死亡时清队列。旧版直接 return,
+     陈旧队列留到回主世界先生成传送前远处区块,白占每帧预算
+     并在落点制造尖峰;传送后队列项离玩家很远同理跳过。 */
+  if(!running||S.dead>0
+     ||realmAt(Math.floor(S.px),Math.floor(S.py))
+     ||dgLoc(Math.floor(S.px),Math.floor(S.py))){
+    if(_streamQi<_streamQ.length){
+      _streamStat.cleared+=_streamQ.length-_streamQi;
+      _streamQ=[];_streamQi=0;
+    }
+    return;
+  }
   _streamT-=dt;
   if(_streamT<=0){
     _streamT=.3;
@@ -21392,13 +21656,22 @@ function streamChunks(dt){
       q.push([Math.hypot(dx,dy)-ahead*1.6,cx,cy]);
     }
     q.sort((a,b)=>a[0]-b[0]);
-    _streamQ=q.slice(0,44);
+    _streamQ=q.slice(0,44);_streamQi=0;
   }
   const t0=performance.now();
-  while(_streamQ.length&&performance.now()-t0<1.8){ /* 3.6.13 预取预算减半,不抢帧 */
-    const it=_streamQ.shift();
-    try{chunk(it[1],it[2]);}catch(e){}
+  const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
+  while(_streamQi<_streamQ.length&&performance.now()-t0<1.8){ /* 3.6.13 预取预算减半,不抢帧 */
+    const it=_streamQ[_streamQi++];
+    if(Math.max(Math.abs(it[1]-pcx),Math.abs(it[2]-pcy))>7){
+      _streamStat.skippedFar++;continue;
+    }
+    const g0=performance.now();
+    try{chunk(it[1],it[2]);_streamStat.generated++;}catch(e){}
+    const gms=performance.now()-g0;
+    _streamStat.genMsTotal+=gms;
+    if(gms>_streamStat.genMsMax)_streamStat.genMsMax=gms;
   }
+  if(_streamQi>=_streamQ.length){_streamQ=[];_streamQi=0;}
 }
 /* 风场湍流:粒子加噪声风+随机寿命缓动(改 updateParticles) */
 let windT=0,windX=0,windY=0;
@@ -21426,13 +21699,14 @@ function updateParticles(dt){
    min(DPR,1.6) 为基准、scale 下限 .72、持续数秒才小步调整、
    移动中不降分辨率(严重卡顿除外),调整后冷却数秒。 */
 const GPUFX={ok:false,scale:.95,frames:0,enabled:true,backend:null,
-  renderer:null,vendor:null,uploadMs:0,_texW:0,_texH:0,
+  renderer:null,vendor:null,uploadMs:0,_texW:0,_texH:0,autoBlocked:0,
   _slow:0,_fast:0,_cool:0,_lastT:0,_lx:0,_ly:0,_still:0};
 /* 3.6.12 GPU 探针:真机确认显卡真在跑(backend/renderer/帧数/上传耗时) */
 window.__wilds.gpuInfo={get backend(){return GPUFX.backend;},
   get renderer(){return GPUFX.renderer;},get vendor(){return GPUFX.vendor;},
   get frames(){return GPUFX.frames;},get uploadMs(){return GPUFX.uploadMs;},
-  get scale(){return GPUFX.scale;},get ok(){return GPUFX.ok;}};
+  get scale(){return GPUFX.scale;},get ok(){return GPUFX.ok;},
+  get autoBlocked(){return GPUFX.autoBlocked;}};
 (function initGpuFx(){
   try{
     const app=document.getElementById('app');
@@ -21557,13 +21831,23 @@ function drawGpuFx(t){
      shader,是净负收益(桌面 1080p DPR1.35 约 900MB/s 上传+回读
      同步)。改极致档(level -1)专属或 __gpuFxForce 强制;精美/流畅
      档画面由 2D 光影层承担,不再全屏上传。显卡仍由 Canvas2D
-     GPU 光栅化+桌面硬件加速使用。 */
-  if(!GPUFX.ok||!GPUFX.enabled||!running||PERF.level>=0&&!window.__gpuFxForce||window.__gpuFxKill){
+     GPU 光栅化+桌面硬件加速使用。
+     3.7.6 第4批B:自动档桌面 minLevel=-1,持续快帧会自动升到
+     极致并开启上述全屏上传+DPR 上限跳变,负载临界时降回精美、
+     冷却后又升极致=画质横跳闪烁(摩诃报过)。现全屏上传只给
+     手动极致(autoQuality===false)或 __gpuFxForce;自动升极致
+     仍享 DPR/细节档位,但不背净负上传,横跳环路断开。 */
+  const _manualUltra=PERF.level<0&&PERF.autoQuality===false;
+  if(!GPUFX.ok||!GPUFX.enabled||!running||window.__gpuFxKill
+     ||!(_manualUltra||window.__gpuFxForce)){
+    if(PERF.level<0&&PERF.autoQuality!==false&&running)GPUFX.autoBlocked++;
     if(GPUFX.cv&&GPUFX.cv.style.display!=='none')GPUFX.cv.style.display='none';
     return;
   }
   if(GPUFX.cv.style.display==='none')GPUFX.cv.style.display='';
-  const gl=GPUFX.gl,cvEl=document.getElementById('view');
+  const gl=GPUFX.gl;
+  const cvEl=GPUFX._viewEl||(GPUFX._viewEl=document.getElementById('view'));
+  if(!cvEl)return;
   GPUFX.frames++;
   /* 动态内部分辨率(迟滞版):死区 13.5~24ms 不动;慢须持续 2.5s
      才降 .04,快须持续 4s 才升 .03;移动中不降(ema>34 持续 4s
@@ -21627,16 +21911,24 @@ function drawGpuFx(t){
    钩子之后合成,特效不被 GPU 层盖住);区块流式改 update 钩子 */
 Wilds.on('render',t=>{try{drawGpuFx(t);}catch(e){}},90);
 Wilds.on('update',dt=>{try{streamChunks(dt);}catch(e){}},10);
-window.__wilds.perf={gpu:GPUFX,streamQueue:()=>_streamQ.length,
+window.__wilds.perf={gpu:GPUFX,
+  streamQueue:()=>_streamQ.length-_streamQi,
+  streamStats:()=>({..._streamStat}),
   batch:()=>render._batch||null,structSprite:()=>structSpriteStat,
   setMapScale:v=>{mapScale=v;},getMapScale:()=>mapScale,
   drawMapMs:()=>{const t0=performance.now();drawBigMap();return performance.now()-t0;},
-  mapCache:()=>_mapCache.key,builtNear:geoBuiltNearFast};
+  mapCache:()=>_mapCache.key,
+  mapCacheStats:()=>({hit:_mapCacheHit,miss:_mapCacheMiss}),
+  builtNear:geoBuiltNearFast,builtNearCalls:()=>_builtNearCalls};
 
 /* 黑屏看门狗:GPU层异常/淡出层残留时强制恢复画面 */
 setInterval(()=>{try{
   const g=document.getElementById('gpuFx');
-  if(g&&(!GPUFX.ok||!GPUFX.enabled||PERF.level>=2))g.style.display='none';
+  /* 与 drawGpuFx 门控一致:非手动极致/未强制时隐藏,防看门狗与
+     绘制互相改 display 造成闪烁 */
+  if(g&&(!GPUFX.ok||!GPUFX.enabled||window.__gpuFxKill
+     ||!(PERF.level<0&&PERF.autoQuality===false||window.__gpuFxForce)))
+    g.style.display='none';
   const f=document.getElementById('respawnFade');
   if(f&&!f.hidden&&Date.now()-(f._shownAt||0)>1500)f.hidden=true;
 }catch(e){}},1500);
@@ -26761,7 +27053,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER34=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新物品/方块注册 ---------- */
 const ITEMS34=[
@@ -28083,7 +28375,7 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER35=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
 function mk35(w,d){
@@ -29078,7 +29370,7 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER36=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
 const BLOCKS36=[
@@ -29683,7 +29975,7 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER37=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* 新建方块(只增不改) */
 for(const[k,name,en,hp,top,front,icon]of[
@@ -33948,7 +34240,7 @@ function openIdPanel33(){
 }
 if(typeof TEST_MODE!=='undefined'&&TEST_MODE){
   const btn=document.createElement('button');btn.id='idBtn33';btn.textContent='🧪 ID';
-  btn.style.cssText='position:fixed;right:10px;bottom:238px;z-index:998;padding:8px 12px;'+
+  btn.style.cssText='position:fixed;right:10px;bottom:238px;z-index:36;padding:8px 12px;'+
     'border-radius:999px;border:1px solid #c9a227;background:rgba(18,24,20,.9);color:#ffe9a8';
   btn.onclick=openIdPanel33;
   (document.body||document.documentElement).appendChild(btn);
@@ -35195,10 +35487,30 @@ const Preload42=(()=>{
   const stats={workerOk:false,workerJobs:0,workerTiles:0,workerMs:0,
     lruHits:0,lruSize:0,prewarmed:0,atlasBytes:0,atlasSprites:0,
     errors:0,dropped:0,queueSize:0,fakeRemoved:true,
+    clearedOffPlane:0,droppedFar:0,
     note:'worker-noise+atlas removed (no consumer); idle chunk prewarm only'};
   const queue=new Map(); /* key cx,cy -> {cx,cy,tries} */
   const QUEUE_CAP=25,MAX_TRIES=5,WARM_GAP_MS=600;
-  let scheduled=false,lastWarm=0,lastCx=null,lastCy=null,tickT=0;
+  let scheduled=false,lastWarm=0,lastKey=null,tickT=0;
+  /* 3.7.6 第4批B:不在主世界(两界/地下城/死亡/未开局)时队列
+     必须清掉。旧版 tick 直接 return 而 warmStep 照常每 600ms
+     生成主世界远处区块:在天界/冥界白烧 CPU 制造尖峰,回主
+     世界队列也已陈旧。回主世界后 tick 重新排队。 */
+  function offPlane(){
+    try{
+      if(typeof running!=='undefined'&&!running)return true;
+      if(typeof S!=='undefined'&&S.dead>0)return true;
+      if(typeof realmAt==='function'
+         &&realmAt(Math.floor(S.px),Math.floor(S.py)))return true;
+      if(typeof dgLoc==='function'
+         &&dgLoc(Math.floor(S.px),Math.floor(S.py)))return true;
+    }catch(e){}
+    return false;
+  }
+  function clearQueue(){
+    if(queue.size){stats.clearedOffPlane+=queue.size;queue.clear();}
+    stats.queueSize=0;lastKey=null;
+  }
   const chunkKey=(cx,cy)=>(cx+32768)*65536+(cy+32768);
   function schedule(){
     if(scheduled||!queue.size)return;
@@ -35210,9 +35522,18 @@ const Preload42=(()=>{
   }
   function warmStep(){
     try{
+      if(offPlane()){clearQueue();return;}
       const first=queue.values().next();
       if(first.done)return;
       const it=first.value;
+      /* 传送/快速移动后队首已远离:丢弃不生成,别白占 600ms 槽 */
+      const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
+      if(Math.max(Math.abs(it.cx-pcx),Math.abs(it.cy-pcy))>9){
+        queue.delete(it.cx+','+it.cy);stats.droppedFar++;
+        stats.queueSize=queue.size;
+        if(queue.size)schedule();
+        return;
+      }
       const gapBusy=performance.now()-lastWarm<WARM_GAP_MS;
       const renderBusy=(typeof PERF!=='undefined'&&PERF.renderEma>12);
       if(gapBusy||(renderBusy&&it.tries<MAX_TRIES)){
@@ -35231,21 +35552,28 @@ const Preload42=(()=>{
         if(chunks.has(chunkKey(it.cx,it.cy)))stats.prewarmed++;
       }
       if(queue.size)setTimeout(schedule,WARM_GAP_MS);
-    }catch(e){stats.errors++;}
+    }catch(e){
+      stats.errors++;
+      /* 3.7.6:旧版异常后不重排,剩余队列卡死到玩家跨区块才恢复 */
+      if(queue.size)setTimeout(schedule,WARM_GAP_MS);
+    }
   }
   function tick(dt){
     try{
-      if(!running||S.dead>0)return;
-      if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
+      if(offPlane()){clearQueue();return;}
       tickT-=dt;if(tickT>0)return;tickT=.8;
       const pcx=Math.floor(S.px/16),pcy=Math.floor(S.py/16);
       /* 清理已远离玩家的排队项,队列不随移动无限积压 */
       for(const [k,it] of queue)
         if(Math.max(Math.abs(it.cx-pcx),Math.abs(it.cy-pcy))>9){
           queue.delete(k);stats.dropped++;}
-      if(pcx===lastCx&&pcy===lastCy&&queue.size)return;
-      lastCx=pcx;lastCy=pcy;
-      const fx=S.fx||0,fy=S.fy||0,jobs=[];
+      const fx=S.fx||0,fy=S.fy||0;
+      /* 3.7.6:同区块同朝向不重扫(旧版队列空时每 .8s 全扫
+         15x15 并重复排队);朝向象限变了才重扫新前方环 */
+      const key=pcx+','+pcy+','+Math.round(fx)+','+Math.round(fy);
+      if(key===lastKey){stats.queueSize=queue.size;schedule();return;}
+      lastKey=key;
+      const jobs=[];
       /* 只预热 streamChunks 半径(<=5)之外的 6~7 环、朝向半区 */
       for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){
         const ring=Math.max(Math.abs(dx),Math.abs(dy));
@@ -35343,19 +35671,31 @@ const Preload42=(()=>{
     }catch(e){return false;}
   };
 
-  /* ---- 寻路:直线可达检测按实体缓存 0.22s ---- */
+  /* ---- 寻路:直线可达检测缓存 0.22s ---- */
+  const _pathCacheStat={hit:0,miss:0};
   if(typeof pathLineClear==='function'){
     const _plc=pathLineClear;
-    const _cache=new WeakMap();
-    /* pathSteer 内部直调全局 pathLineClear,重赋值即生效;
-       无实体上下文时以坐标量化键走 Map 小缓存 */
+    /* 3.7.6 第4批B真修复:旧缓存键只有坐标量化+who+swim,漏了
+       opt.tileSet。NPC 寻路 who 恒为 'npc' 且各带自家房屋
+       tileSet(04),两个 NPC 同起终点量化格内 .22s 先后查询会
+       串房:甲房可达结果被乙房复用,NPC 试图穿墙/误判无路。
+       现 tileSet 以 WeakMap 身份编号入键,不同房永不共享。 */
+    const _tsIds=new WeakMap();let _tsNext=1;
+    const _tsId=ts=>{
+      if(!ts||(typeof ts!=='object'&&typeof ts!=='function'))return 0;
+      let id=_tsIds.get(ts);
+      if(!id){id=_tsNext++;_tsIds.set(ts,id);}
+      return id;
+    };
     const _mapCache=new Map();
     pathLineClear=function(x0,y0,x1,y1,who,opt){
       const now=(typeof S!=='undefined'&&S.time)||0;
       const key=((x0*2)|0)+','+((y0*2)|0)+'>'+((x1*2)|0)+','+((y1*2)|0)
-        +','+(who||'')+','+(opt&&opt.swim?1:0);
+        +','+(who||'')+','+(opt&&opt.swim?1:0)
+        +',ts'+_tsId(opt&&opt.tileSet);
       const hit=_mapCache.get(key);
-      if(hit&&now-hit.t<.22)return hit.v;
+      if(hit&&now-hit.t<.22){_pathCacheStat.hit++;return hit.v;}
+      _pathCacheStat.miss++;
       const v=_plc(x0,y0,x1,y1,who,opt);
       if(_mapCache.size>600)_mapCache.clear();
       _mapCache.set(key,{t:now,v});
@@ -35366,6 +35706,10 @@ const Preload42=(()=>{
   if(typeof flowField==='function'&&typeof flowSteer==='function'){
     const _ff=flowField;
     flowField=function(tx,ty,who,opt){
+      /* 带 tileSet 的调用不量化:量化目标可能落在 tileSet 外,
+         且 20 号流场缓存键同样不含 tileSet(分区外,已报告);
+         现行 flowSteer 只有怪物调用无 tileSet,此为防未来串房 */
+      if(opt&&opt.tileSet)return _ff(tx,ty,who,opt);
       const qx=Math.round(tx/2)*2,qy=Math.round(ty/2)*2;
       return _ff(qx,qy,who,opt);
     };
@@ -35378,6 +35722,11 @@ const Preload42=(()=>{
       fade:()=>(typeof fade36!=='undefined')?fade36:null,
       structCache:()=>(typeof structSpriteCache!=='undefined')
         ?structSpriteCache.size:null,
+      pathCache:()=>({..._pathCacheStat}),
+      /* 包装后的函数引用(20 号 __wilds.path 存的是包装前旧引用,
+         探针须用这里的才测得到缓存层) */
+      pathLineClear:(...a)=>pathLineClear(...a),
+      flowField:(...a)=>flowField(...a),
     };
   }catch(e){}
 })();
@@ -35390,7 +35739,7 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.7.5 · 结构版','3.7.5 · STRUCTURE EDITION'];
+const BUILD_VER=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION'];
 window.__wildsBuildVer=BUILD_VER;
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
