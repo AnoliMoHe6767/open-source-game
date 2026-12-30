@@ -721,6 +721,13 @@ let Char12=null,Anim27=null;
 /* 3.6.8 补丁并入阶段6:11 天气段在嵌套 IIFE 内,具名 tick 经
    注册表导出,由 systems/07 update 入口直调(同 Char12 先例)。 */
 let Wx11=null;
+/* 3.7.7 补丁并入阶段8:update 最后两层(40 两界刷怪净化/补刷、
+   41 游泳氧气哨兵)撤出中间件链,具名 pre/post 经注册表导出,
+   由 systems/07 update 三明治按原链序直调(同 Wx11 先例):
+   swimPre(41 外层前置) > cap/z/smooth/rank/core...capPost >
+   realmPost(40) > swimPost(41)。注册表未就绪(模块加载前)
+   时跳过,与旧链层未注册时行为一致。 */
+let Realm40=null,Swim41=null;
 /* 相机高度平滑:旧版 isoY 不含相机高度,跨一格台阶整个地形瞬间
    跳 HS(~0.42格)像素,移动顿挫难受。现 camH 以连续地面高度
    (双线性插值,邻格钳制±1.2 防悬崖预跳)为目标临界阻尼跟随,
@@ -7150,7 +7157,13 @@ function update(dt){
      cap(22)>Z(14)>smooth(14)>rank(14)>core,三明治等价:
      capPre zPre smoothPre rankPre core rankPost smoothPost
      zPost capPost;core 抛错跳过全部 post 并上抛(原链语义)。
-     40/41 两层仍在链上包裹本函数整体。 */
+     3.7.7 阶段8:update 最后两层 40/41 一并入三明治。原链
+     注册序 40(order0)<41(order10),调度器后注册者最外层,
+     实际执行 41pre > 本函数整体 > 40post > 41post;现直调
+     顺序逐项相同。内层任一段抛错时 realm/swim post 均跳过
+     并原样上抛,41 氧气哨兵不回滚,与原链异常语义一致;
+     dt 原样传递(40 补刷内部 dt||0、41 post 内部判 dt>0)。 */
+  const _swim41=Swim41?Swim41.pre(dt):null;
   updateCapPre(dt);updateZPre(dt);updateSmoothPre(dt);updateRankPre(dt);
   const _w11=Wx11?Wx11.pre():null;
   updatePreTicks(dt);
@@ -7160,6 +7173,8 @@ function update(dt){
   if(!err&&Wx11)Wx11.post(dt,_w11);
   if(err)throw err;
   updateRankPost(dt);updateSmoothPost(dt);updateZPost(dt);updateCapPost(dt);
+  if(Realm40)Realm40.post(dt);
+  if(Swim41)Swim41.post(dt,_swim41);
 }
 
 /* ---------- particles, hazards, tracks (capped for performance) ---------- */
@@ -27053,7 +27068,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER34=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新物品/方块注册 ---------- */
 const ITEMS34=[
@@ -28375,7 +28390,7 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER35=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
 function mk35(w,d){
@@ -29370,7 +29385,7 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER36=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
 const BLOCKS36=[
@@ -29975,7 +29990,7 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER37=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* 新建方块(只增不改) */
 for(const[k,name,en,hp,top,front,icon]of[
@@ -34334,7 +34349,7 @@ const RealmSpawns369=(()=>{
   const CAP_SMALL=12;          /* 单一位面系列小怪硬上限(防堆积) */
   const TARGET_NEAR=6;         /* 玩家 30 格内目标密度下限 */
   const stats={converted:0,removed:0,spawned:0,blocked:0,parked:0,
-    mythCulled:0,invalidCulled:0};
+    mythCulled:0,invalidCulled:0,updatePost:0};
   const parked={pet:false,mount:false,critters:[],inRealm:false};
   let spawnT369=0,treasureCd369=new Map();
 
@@ -34828,13 +34843,16 @@ const RealmSpawns369=(()=>{
     }catch(err){}
     return orig.apply(this,arguments);
   });
-  /* 每帧兜底:Wilds 中间件链(与 41 号同法),update 后净化+补刷 */
+  /* 每帧兜底:3.7.7 并入 07 update 三明治具名 post(Realm40
+     注册表,同 Wx11 先例),update 后净化+补刷;位置在 capPost
+     之后、swimPost 之前,与原中间件链 40 内层位置一致,
+     内层抛错时本段跳过(原链语义)。 */
   try{
-    Wilds.wrap('update',function(next,dt){
-      next(dt);
+    Realm40={post:function(dt){
+      stats.updatePost++;
       try{sanitize();spawnerTick(dt||0);}catch(e){}
-    },'40/realmSpawns3610');
-    wired.push('update(Wilds)');
+    }};
+    wired.push('update(07post)');
   }catch(e){}
   stats.wired=wired;
 
@@ -34881,11 +34899,12 @@ try{globalThis.RealmSpawns369=RealmSpawns369;}catch(e){}
 
    本文件(只经现有钩子,不改其他文件;整合时须排在 21/14/32
    之后加载,建议 manifest 末尾):
-   - Wilds.wrap('update') 最外层:pre 采样氧气并置哨兵值 30,
-     使旧 oceanTick34 同帧不重复扣氧/不误杀(其扣减被丢弃),
-     next(dt) 后按本文件规则一次性结算氧气/扣血/移速封顶/
-     上岸辅助,并回写 S.s34.diving=headUnder(鱼群抓取、水下
-     蓝罩、旧 HUD 判定继续成立)。
+   - update 最外层(3.7.7 起经 Swim41 注册表并入 07 三明治,
+     顺序不变):pre 采样氧气并置哨兵值 30,使旧 oceanTick34
+     同帧不重复扣氧/不误杀(其扣减被丢弃),核心 update 后
+     按本文件规则一次性结算氧气/扣血/移速封顶/上岸辅助,
+     并回写 S.s34.diving=headUnder(鱼群抓取、水下蓝罩、
+     旧 HUD 判定继续成立)。
    - 包装 drawPlayer:浅水趟水(下身裁入水面、步行摆臂)、
      深水游泳(身体沉至胸口裁剪、自由泳交替划水+尾迹水纹)、
      潜水(整身下沉半透明+蓝罩+气泡);姿态量平滑插值,进出
@@ -35076,7 +35095,8 @@ try{if(typeof module!=='undefined'&&module.exports)
 
   const st={mode:'dry',cls:classifyWater369({biome:3}),
     subK:0,poseK:0,phase:0,touchUp:false,lastT:0,
-    warnCd:0,lowWarned:false,btnMode:'',hudSig:'',oxyReal:null};
+    warnCd:0,lowWarned:false,btnMode:'',hudSig:'',oxyReal:null,
+    updatePre:0,updatePost:0};
 
   function fluidKind369(x,y){
     try{if(typeof fluidAt==='function')return fluidAt(x,y);}
@@ -35205,7 +35225,13 @@ try{if(typeof module!=='undefined'&&module.exports)
     }
   }catch(e){}
 
-  Wilds.wrap('update',function(next,dt){
+  /* 3.7.7 并入 07 update 三明治:原中间件最外层拆具名
+     pre/post 经 Swim41 注册表直调。pre 在 capPre 之前、
+     post 在 realmPost(40)之后,与原链序逐项一致;核心
+     抛错时 post 跳过、哨兵不回滚(原链语义)。ctx 逐帧
+     新建,重入调用互不串扰。 */
+  function swimUpdatePre369(dt){
+    st.updatePre++;
     const d=ensureOxy369();
     const oxy0=d.oxygen,startX=S.px,startY=S.py;
     /* 入水缓冲:坠向水面时限速,深水/浅水不吃摔落伤害
@@ -35223,7 +35249,11 @@ try{if(typeof module!=='undefined'&&module.exports)
     /* 哨兵:旧 oceanTick34 本帧扣减/误杀被丢弃,氧气只由
        本层按新规则结算一次(防双扣)。 */
     d.oxygen=SWIM369_OXY_MAX;
-    next(dt);
+    return{d,oxy0,startX,startY};
+  }
+  function swimUpdatePost369(dt,ctx){
+    st.updatePost++;
+    const d=ctx.d,oxy0=ctx.oxy0,startX=ctx.startX,startY=ctx.startY;
     try{
       if(!(dt>0)||!isFinite(dt)){d.oxygen=oxy0;st.oxyReal=oxy0;return;}
       const sm=sample369();
@@ -35311,7 +35341,8 @@ try{if(typeof module!=='undefined'&&module.exports)
       if(d.oxygen===SWIM369_OXY_MAX)d.oxygen=oxy0;
       try{window.__swim369Err=String(e&&e.stack||e);}catch(_){}
     }
-  },'41/swim369');
+  }
+  Swim41={pre:swimUpdatePre369,post:swimUpdatePost369};
 
   /* 氧气 HUD:复用 #oxygen34 药丸,深水即显示+氧气条 */
   Wilds.wrap('updateHud',function(next){
@@ -35458,6 +35489,7 @@ try{if(typeof module!=='undefined'&&module.exports)
   Object.defineProperty(api,'state',{get:()=>({mode:st.mode,
     subK:st.subK,poseK:st.poseK,phase:st.phase,
     oxygen:S.s34?S.s34.oxygen:null,
+    updatePre:st.updatePre,updatePost:st.updatePost,
     diving:!!(S.s34&&S.s34.diving)})});
   try{
     window.__wilds=window.__wilds||{};
@@ -35739,7 +35771,7 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.7.6 · 探 毕 版','3.7.6 · PROBE COMPLETE EDITION'];
+const BUILD_VER=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION'];
 window.__wildsBuildVer=BUILD_VER;
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
