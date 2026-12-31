@@ -2453,7 +2453,10 @@ function findSpawn(){
   }
   return{x:.5,y:.5};
 }
-function newWorld(){
+/* 3.7.8 阶段9:newWorld 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function newWorld(...args){return (Char12&&Char12.newWorld)?Char12.newWorld(...args):newWorldBase378(...args);}
+function newWorldBase378(){
   seed=(window.__pendingSeed!=null?window.__pendingSeed:(Math.random()*1e9)|0);window.__pendingSeed=null;
   chunks.clear();layoutCache=null;layoutKey='';layoutTileCache.clear();latticeCache.clear();
   for(const k in S)delete S[k];
@@ -2596,7 +2599,10 @@ function migrateSave(d){
   d._v=SAVE_SCHEMA;
   return d;
 }
-function load(){
+/* 3.7.8 阶段9:load 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function load(...args){return (Char12&&Char12.load)?Char12.load(...args):loadBase378(...args);}
+function loadBase378(){
   try{
     const mainJ=localStorage.getItem(SAVE_KEY);
     const backJ=localStorage.getItem(SAVE_KEY+'-backup');
@@ -2657,7 +2663,10 @@ function load(){
    mature world blocked the frame for tens of ms on phones, twice per
    death/respawn). flushSave() runs on pagehide/hidden, so nothing is lost. */
 let saveDirty=false,saveTimer=0;
-function save(){
+/* 3.7.8 阶段9:save 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function save(...args){return (Char12&&Char12.save)?Char12.save(...args):saveBase378(...args);}
+function saveBase378(){
   if(typeof MP!=='undefined'&&MP.guest)return; // co-op guest never overwrites solo save
   saveDirty=true;
   if(saveTimer)return;
@@ -2769,7 +2778,10 @@ function dayInfo(){
 
 /* ---------- ui ---------- */
 let toastTimer=0;
-function toast(msg,ms){
+/* 3.7.8 阶段9:toast 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function toast(...args){return (Char12&&Char12.toast)?Char12.toast(...args):toastBase378(...args);}
+function toastBase378(msg,ms){
   const t=$('toast');t.textContent=trText(msg);t.classList.toggle('nowrap',!!(ms&&ms<=1500));t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),ms||2200);
 }
@@ -2869,6 +2881,11 @@ renderSkills();
   if(Char12)Char12.onUpdateHudPost();
   hudPost19Build();
   hudPost32Oxygen();
+  /* 3.7.8 阶段9:updateHud 最后一层(41 氧气 HUD)并入,原链
+     next() 后置段经 Swim41 注册表直调,位置在 hudPost32 之后
+     与原链序一致;基础段抛错时跳过并上抛(原链语义),注册表
+     未就绪(41 加载前)跳过,与旧层未注册一致。 */
+  if(Swim41&&Swim41.hud)Swim41.hud();
 }
 
 /* ---------- actions ---------- */
@@ -3011,7 +3028,7 @@ function respawnStarterFloor(c){
     S.weapons.staff=Math.max(S.weapons.staff||0,1);S.dur.weapon=60;floor('arrow',24);floor('magicStone',2);
     if(!S.spells)S.spells={};if(!S.spells.heal1)S.spells.heal1=true;S.selSpell=S.selSpell||'heal1';}
 }
-function respawn(showToast=true,skipHud){
+function respawnBase378(showToast=true,skipHud){
   S.dead=0;deathAt=0;
   const dov=$('deathOverlay');if(dov)dov.hidden=true;
   closeInvMenu();closeCraftPanel();closeActionMenu();
@@ -3067,7 +3084,10 @@ function toggleBuildMode(mode){return setBuildMode(reconcileBuildMode()===mode?'
 function setMouseMode(destroy){setBuildMode(destroy?'destroy':'place');}
 function toggleDestroyMode(){toggleBuildMode('destroy');}
 let jumpBufferT=0,coyoteT=0;
-function tryJump(){
+/* 3.7.8 阶段9:tryJump 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function tryJump(...args){return (Char12&&Char12.tryJump)?Char12.tryJump(...args):tryJumpBase378(...args);}
+function tryJumpBase378(){
   if(!running||S.dead>0||invOpen||bossIntroOpen)return;
   if(S.pz>0&&coyoteT<=0){jumpBufferT=.15;return;} /* 输入缓冲:落地前按跳不吞键 */
   coyoteT=0;jumpBufferT=0;
@@ -3659,7 +3679,7 @@ if(w==='melee')return '🗡️ 近战(剑'+(TOOL_TIERS[S.tools.sword]||'无尽')
   if(!d)return '🗡️ '+(w||'近战');
   return d.icon+' '+(d.tiers[tier]||d.name||w);
 }
-function cycleWeapon(){
+function cycleWeaponBase378(){
   if(!running||S.dead>0)return;
   const list=weaponAllowed('melee')?['melee']:[];
 for(const k of['blade','bow','infbow','spear','gun','staff','infstaff','whip','hammer','boomerang','staffFire','staffEarth','staffFrost','staffPoison','triWeapon'])if(S.weapons&&S.weapons[k]>0&&weaponAllowed(k))list.push(k);
@@ -3741,7 +3761,10 @@ else if(a.elem==='earth'){
     if(!isBoss(e)&&!collide(e.x+dx/d*.75,e.y+dy/d*.75,.28)){e.x+=dx/d*.75;e.y+=dy/d*.75;}
   }
 }
-function damageMonster(e,dmg){
+/* 3.7.8 阶段9:damageMonster 外层定义并入基模块,Wx11 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function damageMonster(...args){return (Wx11&&Wx11.damageMonster)?Wx11.damageMonster(...args):damageMonsterBase378(...args);}
+function damageMonsterBase378(e,dmg){
  if(isBoss(e)&&!e.engaged){
 if(e.kind==='bossMine'||questState(e.kind)==='active')engageBoss(e);
     else{
@@ -3794,7 +3817,10 @@ if(e.hp<=0&&slimes.includes(e)){killMonster(e);return;}
   floatText(e.x,e.y-.5,'-'+dmg,en?'#e6c8ff':'#ffd0c8');
   if(e.hp<=0)killMonster(e);
 }
-function shootWeapon(){
+/* 3.7.8 阶段9:shootWeapon 外层定义并入基模块,Wx11 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function shootWeapon(...args){return (Wx11&&Wx11.shootWeapon)?Wx11.shootWeapon(...args):shootWeaponBase378(...args);}
+function shootWeaponBase378(){
 const w=S.weapon,tier=(S.weapons&&S.weapons[w])||0;
 if(!weaponAllowed(w)){toast('🔒 这件武器不属于'+className());S.weapon=weaponAllowed('melee')?'melee':w;return true;}
 if(w==='infbow'||w==='infstaff'||w==='triWeapon'){
@@ -5051,7 +5077,10 @@ function ensureVillageNpcs(){
   else if(d>78)for(const n of[...npcs])
     if(n.village&&openTradeNpc!==n)npcs.splice(npcs.indexOf(n),1);
 }
-function goodsFor(npc){
+/* 3.7.8 阶段9:goodsFor 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function goodsFor(...args){return (Char12&&Char12.goodsFor)?Char12.goodsFor(...args):goodsForBase378(...args);}
+function goodsForBase378(npc){
   if(npc.kind==='mage')return MAGE_GOODS;
   if(npc.kind==='merchant')return MERCHANT_GOODS;
   if(npc.kind==='blacksmith'){
@@ -5307,7 +5336,10 @@ if(d<bd&&(dx*S.fx+dy*S.fy)/(d||1)>(cone===undefined?.3:cone)){bd=d;bt=e;}}
 if(bt){const dx=bt.x-S.px,dy=bt.y-S.py,d=Math.hypot(dx,dy)||1;tx=dx/d;ty=dy/d;S.fx=tx;S.fy=ty;}
 return {tx,ty,bt};
 }
-function castSpell(){
+/* 3.7.8 阶段9:castSpell 外层定义并入基模块,Wx11 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function castSpell(...args){return (Wx11&&Wx11.castSpell)?Wx11.castSpell(...args):castSpellBase378(...args);}
+function castSpellBase378(){
 if(!running||S.dead>0||invOpen||chestOpen||spellCd>0)return;
 if(S.cls&&S.cls!=='mage'&&S.cls!=='tri'){toast('🔒 法术是法师专属,'+className()+'请用技能栏(Shift+1–5)');return;}
 ensureMage();
@@ -10965,7 +10997,10 @@ function dashPlayer(dx,dy,dist){
   prevGroundH=null;
   return moved;
 }
-function useSkill(i){
+/* 3.7.8 阶段9:useSkill 外层定义并入基模块,Wx11 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function useSkill(...args){return (Wx11&&Wx11.useSkill)?Wx11.useSkill(...args):useSkillBase378(...args);}
+function useSkillBase378(i){
   if(!running||S.dead>0||invOpen||chestOpen||mapOpen)return;
   if(!S.cls){openClassPick('first');return;}
   const grp=skillGroup();
@@ -11088,7 +11123,10 @@ function closeClassPickBase366(resume){
   else if(!S.cls){/* must choose */}
   else{$('intro').hidden=false;refreshClassBtn();}
 }
-function chooseClass(c){
+/* 3.7.8 阶段9:chooseClass 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function chooseClass(...args){return (Char12&&Char12.chooseClass)?Char12.chooseClass(...args):chooseClassBase378(...args);}
+function chooseClassBase378(c){
   if(classPickMode==='first'&&!S.cls){
     if(c==='tri'&&!triUnlocked()){toast('🔒 荒野三相者未解锁:三职业都练到满级Lv20');return;}
     S.cls=c;ensureClass();
@@ -11127,7 +11165,10 @@ function chooseClass(c){
   });
   w.scrollIntoView({block:'nearest'});
 }
-function ascendTri(){
+/* 3.7.8 阶段9:ascendTri 外层定义并入基模块,Char12 钩子未注册
+   (对应模块加载前)时走基础定义,与旧包装未安装时一致。 */
+function ascendTri(...args){return (Char12&&Char12.ascendTri)?Char12.ascendTri(...args):ascendTriBase378(...args);}
+function ascendTriBase378(){
   const prevLv=classLv(S.cls);
   S.cls='tri';ensureClass();
   S.prog.tri.lv=Math.max(S.prog.tri.lv,prevLv);
@@ -11725,7 +11766,9 @@ start=function(){
 };
 /* boss intro: nightmare gets full cutscene; others get weather subtitle */
 /* 3.6.8 补丁并入阶段6:maybeBossIntro 包装并入底层具名定义,原定义改名 maybeBossIntroBase368。 */
-function maybeBossIntro(kind){
+/* 3.7.8 阶段9:maybeBossIntro 外层定义,Wx11 钩子未注册时走 Mid378。 */
+function maybeBossIntro(...args){return (Wx11&&Wx11.maybeBossIntro)?Wx11.maybeBossIntro(...args):maybeBossIntroMid378(...args);}
+function maybeBossIntroMid378(kind){
   const shown=maybeBossIntroBase368(kind);
   if(shown&&kind==='bossNightmare'&&SET.cut&&!S.seenNightmare){
     S.seenNightmare=true;save();hideBossIntro();
@@ -11771,9 +11814,10 @@ function die(){
     ['倒下的是身躯,不是意志。','The body falls, not the will.']];
     const p=lines[Math.floor(Math.random()*lines.length)];line.textContent=L(p[0],p[1]);}
 };
-const _respawn=respawn;
-respawn=function(showToast,skipHud){
-  _respawn(showToast,skipHud);
+
+/* 3.7.8 补丁并入阶段9:respawn 最内层包装并入底层具名定义,原定义改名 respawnBase378。 */
+function respawn(showToast,skipHud){
+  respawnBase378(showToast,skipHud);
   if(SET.cut&&showToast!==false&&running){
     const f=$('respawnFade');
     f.textContent=L('🌅 你再次醒来……','🌅 You wake again…');
@@ -12011,9 +12055,11 @@ extra.textContent=L(' 动态天气(晴/多云/雨/雷雨/雪/沙尘暴/雾)随�
 updateWxChip();}
 /* ---------- damage: counters + weather + sandstorm misses ---------- */
 let ctxElem=null,ctxUntil=0;
-const _damageMonster=damageMonster;
-damageMonster=function(e,dmg){
-if(!e||!(dmg>0))return _damageMonster(e,dmg);
+
+/* 3.7.8 补丁并入阶段9:damageMonster 最内层包装(11 嵌套 IIFE)并入:
+   本地具名 damageMonster11 经 Wx11 注册表导出,外层定义在基模块直调。 */
+function damageMonster11(e,dmg){
+if(!e||!(dmg>0))return damageMonsterBase378(e,dmg);
 const def=MON_ELEM[e.kind];
 let elem=ctxElem&&S.time<ctxUntil?ctxElem:null;
 if(!elem){ // elemental arrow / spell projectile near the target
@@ -12039,30 +12085,36 @@ const cm=counterMul(en.elem,def);
 if(cm>1){mul*=elem?1.15:1.5;if(!note)note=['✨ '+L('附魔克制','Enchant counter'),'#e6c8ff'];}
 else if(cm<1)mul*=elem?.92:.7;}
 const nd=Math.max(1,Math.round(dmg*mul));
-const r=_damageMonster(e,nd);
+const r=damageMonsterBase378(e,nd);
 if(note&&slimes.includes(e)){floatText(e.x,e.y-1.05,note[0],note[1]);
 spawnP(e.x,e.y,'star',note[0].includes('×1.5')||note[0].includes('附魔')||note[0].includes('Enchant')?12:4);
 if(note[1]==='#ffd65c')sfx2.counter();else if(note[1]==='#b8c8d8')sfx2.resist();}
 return r;};
 /* cast / shoot: set element context, play elemental SFX, bow range in rain */
-const _castSpell=castSpell;
-castSpell=function(){
+
+/* 3.7.8 补丁并入阶段9:castSpell 最内层包装(11 嵌套 IIFE)并入:
+   本地具名 castSpell11 经 Wx11 注册表导出,外层定义在基模块直调。 */
+function castSpell11(){
 const key=S.selSpell&&S.spells&&S.spells[S.selSpell]?S.selSpell:(learnedSpells()[0]);
 const def=key?SPELL_DEFS[key]:null;
 const before=S.mana;
 ctxElem=def?def.elem:null;ctxUntil=S.time+7;
-const r=_castSpell();
+const r=castSpellBase378();
 if(def&&S.mana<before)sfx2.cast(def.elem);
 return r;};
-const _shootWeapon=shootWeapon;
-shootWeapon=function(){
-const n0=arrows.length,r=_shootWeapon();
+
+/* 3.7.8 补丁并入阶段9:shootWeapon 最内层包装(11 嵌套 IIFE)并入:
+   本地具名 shootWeapon11 经 Wx11 注册表导出,外层定义在基模块直调。 */
+function shootWeapon11(){
+const n0=arrows.length,r=shootWeaponBase378();
 for(let i=n0;i<arrows.length;i++){const a=arrows[i];
 if(a.friendly&&(a.kind==='bow'||a.kind==='infbow'||S.weapon==='bow'))a.t*=wxBowMul();
 if(a.friendly&&a.elem)sfx2.weapon(a.elem);}
 return r;};
-const _useSkill=useSkill;
-useSkill=function(i){const n0=arrows.length;const r=_useSkill(i);
+
+/* 3.7.8 补丁并入阶段9:useSkill 最内层包装(11 嵌套 IIFE)并入:
+   本地具名 useSkill11 经 Wx11 注册表导出,外层定义在基模块直调。 */
+function useSkill11(i){const n0=arrows.length;const r=useSkillBase378(i);
 for(let j=n0;j<arrows.length;j++)if(arrows[j].friendly)arrows[j].t*=wxBowMul();
 return r;};
 /* ---------- SFX hooks ---------- */
@@ -12089,9 +12141,11 @@ const r=orig.apply(null,args);
 for(const k in S.inv)if((S.inv[k]||0)>(before[k]||0)){sfx2.gather();break;}
 return r;});
 /* boss intro: weakness line */
-const _maybeBossIntro2=maybeBossIntro;
-maybeBossIntro=function(kind){
-const shown=_maybeBossIntro2(kind);
+
+/* 3.7.8 补丁并入阶段9:maybeBossIntro 最内层包装(11 嵌套 IIFE)并入:
+   本地具名 maybeBossIntro11 经 Wx11 注册表导出,外层定义在基模块直调。 */
+function maybeBossIntro11(kind){
+const shown=maybeBossIntroMid378(kind);
 if(shown){const def=MON_ELEM[kind];
 const el=$('bossIntro'),sub=el&&el.querySelector('.sub2');
 if(def&&sub&&!sub.querySelector('.wxWeak')){
@@ -12201,7 +12255,10 @@ let placeBounce=null;
    pre 在核心前捕获位移原点,post 在后置 tick 后,顺序与抛错
    语义(核心/前置抛错则天气后置不跑)与旧链一致。 */
 function tick11WeatherPre(){ensureWeather();return[S.px,S.py];}
-Wx11={pre:tick11WeatherPre,post:(dt,p)=>tick11WeatherPost(dt,p[0],p[1])};
+Wx11={pre:tick11WeatherPre,post:(dt,p)=>tick11WeatherPost(dt,p[0],p[1]),
+  damageMonster:damageMonster11,castSpell:castSpell11,
+  shootWeapon:shootWeapon11,useSkill:useSkill11,
+  maybeBossIntro:maybeBossIntro11};
 function tick11WeatherPost(dt,px0,py0){
 if(!running||S.dead>0)return;
 /* speed: scale this frame's displacement (collision-checked) */
@@ -13552,8 +13609,10 @@ charSpeedMul=function(){
     else if(K.ControlLeft||K.ControlRight)m*=.42;
   }
   return m;};
-const _tryJump0=tryJump;
-tryJump=function(){
+
+/* 3.7.8 补丁并入阶段9:tryJump 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 tryJump12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function tryJump12(){
   /* 3.6.12 阶段7 并入 14 屋顶跳:屋顶/家具顶站立也可起跳 */
   if(running&&!S.dead&&!invOpen&&(S.pz||0)>.05
      &&Math.abs((S.pz||0)-_zFloorOff())<.06&&!flying){
@@ -13561,7 +13620,7 @@ tryJump=function(){
     try{SFX.jump();}catch(e){}
     return;
   }
-  _tryJump0();if(riding&&S.pz>0)S.vz*=1.35;};
+  tryJumpBase378();if(riding&&S.pz>0)S.vz*=1.35;};
 function drawPetShape(gx,gy,kind,t,lv){
   const bob=Math.abs(Math.sin(t*7))*TS*.03,s=1+Math.min(.35,((lv||1)-1)*.05);
   ctx.save();ctx.translate(gx,gy);ctx.scale(s,s);ctx.translate(-gx,-gy);
@@ -13691,7 +13750,7 @@ registerPetItem('horseArmor','马铠','🛡️','背包点开给坐骑穿上,坐
 registerPetItem('repairKit','修理包','🔧','背包点开:修理全部武器工具铠甲耐久(铁匠也可修)');
 try{RECIPES.push({id:'saddle',name:'马鞍',icon:'🐴',cost:{wood:6,berry:2},give:['saddle',1],desc:'驯服野马/灵鹿必备:喂食3次+马鞍'});
 RECIPES.push({id:'horseArmor',name:'马铠',icon:'🛡️',cost:{iron:6,wood:4},give:['horseArmor',1],desc:'给坐骑穿上(背包点开),坐骑更威风耐力回复更快'});}catch(e){}
-function drawMountUnder(t){
+function drawMountUnderBase378(t){
   if(typeof realmAt==='function'&&realmAt(Math.floor(S.px),Math.floor(S.py)))return;
   if(typeof MP!=='undefined'&&MP.guest)return;
   /* 幼崽绘制挂此处:08 深度表只以 only=pet/mount/wild 调 drawPets,
@@ -13746,17 +13805,19 @@ function repairAll(){
   return fixed;
 }
 /* minimal toasts: short, deduped, no stacking */
-const _toast0=toast;let _lastToast='',_lastToastT=0;
-toast=function(msg){
+let _lastToast='',_lastToastT=0;
+/* 3.7.8 补丁并入阶段9:toast 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 toast12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function toast12(msg){
   const now=Date.now();
   let m=String(msg);
   if(m===_lastToast&&now-_lastToastT<3500)return;
   _lastToast=m;_lastToastT=now;
   if(m.length>34)m=m.slice(0,33)+'…';
-  _toast0(m);
+  toastBase378(m);
 };
 try{RECIPES.push({id:'repairKit',name:'修理包',icon:'🔧',cost:{wood:4,iron:2},give:['repairKit',1],desc:'背包点开:修理全部武器工具铠甲耐久(铁匠也可修)'});}catch(e){}
-try{Object.assign(window,{MP,mpTick,mpLeave,mpSetupDC,petTick,petInteract,toggleRide,drawMountUnder,drawRemotePlayers,drawPets,animeHeadBase,animeEyes,durPct,useDur,repairAll,ensureDur,petDrawStats});
+try{Object.assign(window,{MP,mpTick,mpLeave,mpSetupDC,petTick,petInteract,toggleRide,drawMountUnder:drawMountUnderBase378,drawRemotePlayers,drawPets,animeHeadBase,animeEyes,durPct,useDur,repairAll,ensureDur,petDrawStats});
 /* F4 实体注册表:08 渲染/14 高度同步/31 实体注册都读这三个
    getter 拿真实实体;旧版只导出了 riding,petEnt/mountEnt/
    wildPets 在 IIFE 外恒 undefined,宠物永不绘制。 */
@@ -14161,6 +14222,10 @@ window.addEventListener('keydown',e=>{
    (03 setInvCat/renderCatTabs/renderInvMenu/closeInvMenu/eatBest、
     10 gainClassXp、04 gainMageXp)直调钩子,不再重赋值包装。 */
 Char12={
+  toast:toast12,save:save12,load:load12,newWorld:newWorld12,
+  chooseClass:chooseClass12,ascendTri:ascendTri12,
+  goodsFor:goodsFor12,tryJump:tryJump12,
+  drawMountUnder:drawMountUnderBase378,
   hideCharPanel(){charPanel.hidden=true;},
   onSetInvCat(){charMode=null;charPanel.hidden=true;
     const sb=$('spellBook');if(sb)sb.style.display='';
@@ -14247,20 +14312,26 @@ Char12={
 };
 /* 2.5 补丁链全量迁移:12/updateHud -> Wilds.wrap('updateHud') */
 /* 3.6.7:12/updateHud 并入 Char12.onUpdateHudPre/Post,由基础 updateHud 直调。 */
-const _save=save;
-save=function(){ensureCharData();_save();};
-const _load=load;
-load=function(){
-  const ok=_load();
+
+/* 3.7.8 补丁并入阶段9:save 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 save12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function save12(){ensureCharData();saveBase378();};
+
+/* 3.7.8 补丁并入阶段9:load 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 load12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function load12(){
+  const ok=loadBase378();
   if(ok){ensureCharData();syncAttrPoints(false);
     S.hp=Math.min(maxHp(),S.hp);S.mana=Math.min(maxMana(),S.mana||0);
     S.stamina=Math.min(maxStamina(),S.stamina);}
   return ok;
 };
-const _newWorld=newWorld;
-newWorld=function(){
+
+/* 3.7.8 补丁并入阶段9:newWorld 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 newWorld12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function newWorld12(){
   const look=S.appearance?Object.assign({},S.appearance):null;
-  _newWorld();
+  newWorldBase378();
   S.appearance=look;S.attrs={points:0,alloc:{},grantedLv:1};S.stamina=maxStamina();
   stamExhausted=false;retroPoints=0;ensureCharData();
 };
@@ -14273,15 +14344,19 @@ start=function(){
       '📊 Character Edition: +'+n+' retroactive attribute points ('+S.attrs.points+' total). Open Backpack > Stats to allocate; Character tab customizes your look')),700);
   }
 };
-const _chooseClass=chooseClass;
-chooseClass=function(c){
-  const before=S.cls;_chooseClass(c);
+
+/* 3.7.8 补丁并入阶段9:chooseClass 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 chooseClass12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function chooseClass12(c){
+  const before=S.cls;chooseClassBase378(c);
   if(S.cls&&S.cls!==before){ensureCharData();syncAttrPoints(false);
     S.hp=Math.min(maxHp(),S.hp);updateHud();save();
     setTimeout(()=>toast(L('📊 职业倾向已生效,打开背包「属性」页查看明细','📊 Class tendency applied — see Backpack > Stats')),350);}
 };
-const _ascendTri=ascendTri;
-ascendTri=function(){_ascendTri();ensureCharData();syncAttrPoints(true);updateHud();save();};
+
+/* 3.7.8 补丁并入阶段9:ascendTri 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 ascendTri12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function ascendTri12(){ascendTriBase378();ensureCharData();syncAttrPoints(true);updateHud();save();};
 const _respawn=respawn;
 respawn=function(showToast){_respawn(showToast,true);ensureCharData();
   S.stamina=maxStamina();stamExhausted=false;updateHud();};
@@ -14343,9 +14418,11 @@ castSpell=function(){
 /* 2.5 补丁链全量迁移:12/update -> Wilds.wrap('update') */
 /* 3.6.7:12/update 纯后置层并入 Char12.regenTick,由 updatePostTicks 直调。 */
 /* magister respec service (5 gold alternative to a magic stone) */
-const _goodsFor=goodsFor;
-goodsFor=function(npc){
-  const g=_goodsFor(npc);
+
+/* 3.7.8 补丁并入阶段9:goodsFor 最内层包装(12 嵌套 IIFE)并入:
+   本地具名 goodsFor12 经 Char12 注册表导出,外层定义在基模块直调。 */
+function goodsFor12(npc){
+  const g=goodsForBase378(npc);
   if(npc&&npc.kind==='mage')return g.concat([{respec:true,price:5,cur:'gold',
     name:'🔮 '+L('魔导士洗点','Magister Respec'),
     desc:L('返还全部已加属性点(现已加 '+allocatedSum()+' 点),重新加点;背包属性页也可耗魔法石×1自助洗点',
@@ -15348,7 +15425,8 @@ function weaponName(){
   if(S.weapon==='finalWeapon')return '🌌 太初·混沌归一·'+({blade:'剑刃形态',bow:'弓矢形态',staff:'法杖形态'}[S.triForm||'blade']);
   return weaponNameBase366();
 }
-cycleWeapon=function(){
+/* 3.7.8 补丁并入阶段9:cycleWeapon 最内层包装并入底层具名定义,原定义改名 cycleWeaponBase378。 */
+function cycleWeapon(){
   if(!running||S.dead>0)return;
   ensureSetWeapons();
   const list=weaponAllowed('melee')?['melee']:[];
@@ -16155,7 +16233,7 @@ window.__wilds.heaven2={COURT_BOSSES,THRONE_BOSSES,courtStage,throneUnlocked,ANG
 
 /* ================= 神·上帝 / 神圣天使位格 ================= */
 function angelRank(){return !!(S.myth&&S.myth.angelRank);}
-function godHome(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+0.5};}
+function godHomeBase378(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+0.5};}
 function ensureGodBase368(){
   if(!(S.bossDown&&S.bossDown.bossSeraph))return null;
   let g=slimes.find(e=>e.kind==='god');
@@ -16173,7 +16251,7 @@ damageMonster=function(e,dmg){
     dmg=Math.round(dmg*1.8);floatText(e.x,e.y-1.2,'🪽 神圣位格 +80%','#ffe9a8');}
   return _damageMonsterGod(e,dmg);
 };
-function grantAngelRank(){
+function grantAngelRankBase378(){
   if(!S.myth)S.myth={};
   S.myth.angelRank=true;
   S.hp=Math.min(maxHp(),S.hp+60);
@@ -16182,7 +16260,7 @@ function grantAngelRank(){
   save();updateHud();
 }
 let godTalkEl=null;
-function openGodTalk(){
+function openGodTalkBase378(){
   if(!godTalkEl){
     godTalkEl=document.createElement('div');godTalkEl.id='godTalk';
     godTalkEl.style.cssText='position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,16,40,.35);pointer-events:auto';
@@ -16915,7 +16993,7 @@ function checkTreasureGuards(){
   if(realmAt(Math.floor(S.px),Math.floor(S.py)))return;
   return checkTreasureGuardsBase368();
 };
-function purgeRealmMobs(){
+function purgeRealmMobsBase378(){
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(!here)return 0;
   const before=slimes.length;
@@ -16957,7 +17035,7 @@ function tenKingsDone(){
   return !!(S.bossDown&&S.bossDown.bossKing10)
     ||(typeof yamaStage==='function'&&yamaStage()>=10);
 }
-function emperorHome(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+53.5};}
+function emperorHomeBase378(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+53.5};}
 function ensureEmperorBase368(){
   if(!tenKingsDone()){
     if(slimes.some(e=>e.kind==='netherEmperor'))
@@ -17076,8 +17154,10 @@ function rankTalkBase368(who){
   };
   rankTalkEl.style.display='flex';draw();
 }
-openGodTalk=function(){rankTalk('god');};
-grantAngelRank=function(){return grantRank('angel');};
+/* 3.7.8 补丁并入阶段9:openGodTalk 最内层包装并入底层具名定义,原定义改名 openGodTalkBase378。 */
+function openGodTalk(){rankTalk('god');};
+/* 3.7.8 补丁并入阶段9:grantAngelRank 最内层包装并入底层具名定义,原定义改名 grantAngelRankBase378。 */
+function grantAngelRank(){return grantRank('angel');};
 if(window.__wilds.god)window.__wilds.god.openGodTalk=openGodTalk;
 /* F key + tap both route through interactNearest / tapTileAction */
 const _interactRank=interactNearest;
@@ -17535,7 +17615,7 @@ function ensureEmperor(){
 };
 /* 位格授予前再验顺序(测试按钮走 grantRank 不受影响) */
 /* 3.6.8 补丁并入阶段6:rankTalk 包装并入底层具名定义,原定义改名 rankTalkBase368。 */
-function rankTalk(who){
+function rankTalkMid378(who){
   if(who==='god'&&!godReady()&&!angelRank()&&!netherRank()&&!chaosRank()){
     toast(L('👑 神·上帝尚未降临:先通关天界庭、击败两护法与炽天使',
             '👑 God has not descended: clear the Court, both guardians and the Seraph first'));
@@ -17548,8 +17628,10 @@ function rankTalk(who){
   return rankTalkBase368(who);
 };
 /* --- 固定站位:王座/帝座前方,不被建筑遮挡,不移动不击退 --- */
-godHome=function(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+3.2};};
-emperorHome=function(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+52.7};};
+/* 3.7.8 补丁并入阶段9:godHome 最内层包装并入底层具名定义,原定义改名 godHomeBase378。 */
+function godHome(){const R=REALM.heaven;return{x:R.x+64.5,y:R.y+64-64+3.2};};
+/* 3.7.8 补丁并入阶段9:emperorHome 最内层包装并入底层具名定义,原定义改名 emperorHomeBase378。 */
+function emperorHome(){const R=REALM.nether;return{x:R.x+64.5,y:R.y+52.7};};
 let _pinT=0;
 /* 2.5 补丁链全量迁移:14/updatePin -> Wilds.wrap('update') */
 /* 3.6.7 补丁并入阶段5:14/updatePin 纯后置层并入底层具名 tick,由 systems/07 updatePostTicks 按原注册序直调。 */
@@ -17739,7 +17821,8 @@ function drawGlow(key,stops,x,y,r,alpha){
   if(alpha!==undefined)ctx.globalAlpha=1;
 }
 /* purge:先扫描,无异位面实体时零分配直接返回 */
-purgeRealmMobs=function(){
+/* 3.7.8 补丁并入阶段9:purgeRealmMobs 最内层包装并入底层具名定义,原定义改名 purgeRealmMobsBase378。 */
+function purgeRealmMobs(){
   const here=realmAt(Math.floor(S.px),Math.floor(S.py));
   if(!here)return 0;
   let bad=0;
@@ -17937,12 +18020,15 @@ function stairDeltaY(){
 function drawPlayer(sx,sy,t,shadowY){
   return drawPlayerBase368(sx,sy+stairDeltaY(),t,shadowY);
 };
-const _drawMountStair=drawMountUnder;
-drawMountUnder=function(t){
+
+/* 3.7.8 补丁并入阶段9:drawMountUnder 包装并入具名定义,
+   基础绘制在 12 嵌套 IIFE 内,经 Char12.drawMountUnder 直调。 */
+function drawMountUnder(t){
   const d=stairDeltaY();
-  if(d){ctx.save();ctx.translate(0,d);_drawMountStair(t);ctx.restore();}
-  else _drawMountStair(t);
-};
+  if(d){ctx.save();ctx.translate(0,d);Char12.drawMountUnder(t);ctx.restore();}
+  else Char12.drawMountUnder(t);
+}
+try{window.drawMountUnder=drawMountUnder;}catch(e){};
 window.__wilds.stairFx={get visH(){return _visH;},stairDeltaY};
 /* ================= 飞行免疫控制/地形 + 飞行动作 ================= */
 let _flyPose={lean:0,bank:0,flap:0,state:'hover',t:0,prevFx:0,prevFy:1,prevPz:0};
@@ -25237,9 +25323,10 @@ buyGood=function(g){
   }catch(e){}
   return r;
 };
-const _rankTalk27=rankTalk;
-rankTalk=function(who){
-  const r=_rankTalk27(who);
+
+/* 3.7.8 补丁并入阶段9:rankTalk 最内层包装并入底层具名定义,原定义改名 rankTalkMid378。 */
+function rankTalk(who){
+  const r=rankTalkMid378(who);
   try{
     a27Play('talk',S.px+S.fx*1.4,S.py+S.fy*1.4,
       {icon:who==='god'?'👑':'⚖️',p:'star',pose:'enchant'});
@@ -26149,14 +26236,9 @@ stAt=function(x,y){
   return glow29NaturalAt(x,y);
 };
 /* 虚拟苔藓计入可站面(贴墙地板块,同 26 号);岩壁萤石本就
-   被洞壁阻挡,不额外抬高 */
-const _groundHAt29=groundHAt;
-groundHAt=function(x,y){
-  /* 3.0.1 发光苔藓是地表材质,同高可踏;岩壁萤石不抬高。
-     旧版此处白查一次 glow29NaturalAt(簇场+邻格候选)却丢弃
-     结果,groundHAt 是移动/渲染热路径,纯浪费已删,行为不变。 */
-  return _groundHAt29(x,y);
-};
+   被洞壁阻挡,不额外抬高。3.7.8 阶段9:此处原为恒等包装
+   (只 return 上一层),已删,groundHAt 直达 26 号层,行为
+   逐字不变(3.0.1 起发光苔藓同高可踏、岩壁萤石不抬高)。 */
 
 /* ---- 破坏:岩壁萤石拦截(防被当洞壁挖)+ 物化/墓碑 ---- */
 const _destroyActInner29=destroyActInner;
@@ -27068,7 +27150,7 @@ window.__wilds.stage2={
    素材原文。结构为确定性虚拟拼块:玩家接近(58格,视野外)才物化进
    S.st;footprint 内已有玩家建筑则整座不生成,永不覆盖玩家建筑与
    固定结构地貌。旧存档兼容:新状态全走 S.s34/S.trade34 默认值。 */
-const VER34=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER34=['3.7.8 · 净 链 版','3.7.8 · CHAIN CLEANSE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新物品/方块注册 ---------- */
 const ITEMS34=[
@@ -28390,7 +28472,7 @@ objFor=function(b,x,y){
    表(包围盒+边距互斥,冲突按确定性优先级放弃);严格群系选址;
    footprint+2 边距清树木装饰;水下结构保持沉水;旧存档 3.4 结构
    件迁移清理后按新模板重建(已开宝箱不重复给奖)。 */
-const VER35=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER35=['3.7.8 · 净 链 版','3.7.8 · CHAIN CLEANSE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 模板构建器(件格式与 3.4 相同,新增立体件) ---------- */
 function mk35(w,d){
@@ -29385,7 +29467,7 @@ try{window.__wilds.structures35.find=find35;
    每结构机关(拉杆暗格,一次性奖励+陷阱);每结构独立小 Boss+
    主题小怪(死亡后冷却刷新);两界新结构移至虚空浮岛,彩虹桥/
    往生桥真实方块桥面+栏杆连接主岛,占位统一登记。 */
-const VER36=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER36=['3.7.8 · 净 链 版','3.7.8 · CHAIN CLEANSE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* ---------- 新建方块种类(只增不改,注册 block id) ---------- */
 const BLOCKS36=[
@@ -29990,7 +30072,7 @@ try{window.__wilds.probe365={objAt:(x,y)=>objAt(x,y),getB:(x,y)=>getB(x,y),
    沙丘衔接);悬空审计:屋檐/平台/桥面/帆/横梁全部有柱梁支撑,
    浮岛桥加桥墩与岛底收分,扫描无支撑=0。保持真实方块/地面替
    换/上层叠加/进屋虚化/占位互斥/机关 Boss/旧存档兼容。 */
-const VER37=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
+const VER37=['3.7.8 · 净 链 版','3.7.8 · CHAIN CLEANSE EDITION']; /* 3.7.1 antigravity 精修:版本号轮询已删,统一 __wildsBuildVer */
 
 /* 新建方块(只增不改) */
 for(const[k,name,en,hp,top,front,icon]of[
@@ -34912,7 +34994,8 @@ try{globalThis.RealmSpawns369=RealmSpawns369;}catch(e){}
    - 包装 tryJump:游泳时空格=跃出水面/爬岸,潜水时空格先
      浮出;长按空格(或手机长按「上浮」)=抬头换气恢复氧气。
      Ctrl/手机「下潜」键=下潜(与旧潜水键位一致)。
-   - Wilds.wrap('updateHud') 后置:复用 #oxygen34 药丸样式,
+   - updateHud 后置(3.7.8 起经 Swim41.hud 并入 02 基础
+     updateHud 末尾,顺序不变):复用 #oxygen34 药丸样式,
      深水即显示,加氧气条与低氧变红。
    - 手机:游泳时 jumpBtn/crouchBtn 改标「上浮/下潜」并支持
      长按上浮;下潜键在水中走本文件捕获监听,不再弹潜行提示。
@@ -35096,7 +35179,7 @@ try{if(typeof module!=='undefined'&&module.exports)
   const st={mode:'dry',cls:classifyWater369({biome:3}),
     subK:0,poseK:0,phase:0,touchUp:false,lastT:0,
     warnCd:0,lowWarned:false,btnMode:'',hudSig:'',oxyReal:null,
-    updatePre:0,updatePost:0};
+    updatePre:0,updatePost:0,hudPost:0};
 
   function fluidKind369(x,y){
     try{if(typeof fluidAt==='function')return fluidAt(x,y);}
@@ -35342,11 +35425,15 @@ try{if(typeof module!=='undefined'&&module.exports)
       try{window.__swim369Err=String(e&&e.stack||e);}catch(_){}
     }
   }
-  Swim41={pre:swimUpdatePre369,post:swimUpdatePost369};
+  Swim41={pre:swimUpdatePre369,post:swimUpdatePost369,
+    hud:swimHudPost369};
 
-  /* 氧气 HUD:复用 #oxygen34 药丸,深水即显示+氧气条 */
-  Wilds.wrap('updateHud',function(next){
-    next();
+  /* 氧气 HUD:复用 #oxygen34 药丸,深水即显示+氧气条。
+     3.7.8 阶段9:原 updateHud 中间件最后一层并入
+     02 基础 updateHud 末尾具名直调(Swim41.hud),函数体
+     逐字未改;updateHud 中间件链 1->0。 */
+  function swimHudPost369(){
+    st.hudPost++;
     try{
       if(typeof document==='undefined')return;
       const d=S.s34;if(!d)return;
@@ -35385,7 +35472,7 @@ try{if(typeof module!=='undefined'&&module.exports)
         +'<span style="display:block;height:100%;width:'+pct+'%;'
         +'background:'+(low?'#ff7a5c':'#6fd3ff')+'"></span></span>';
     }catch(e){}
-  },'41/swim369Hud');
+  }
 
   /* 游泳/趟水/潜水姿态绘制:包装 drawPlayer,原模型裁剪入水
      + 交替划水臂 + 水纹尾迹,保留原画风与装备外观。 */
@@ -35490,6 +35577,7 @@ try{if(typeof module!=='undefined'&&module.exports)
     subK:st.subK,poseK:st.poseK,phase:st.phase,
     oxygen:S.s34?S.s34.oxygen:null,
     updatePre:st.updatePre,updatePost:st.updatePost,
+    hudPost:st.hudPost,
     diving:!!(S.s34&&S.s34.diving)})});
   try{
     window.__wilds=window.__wilds||{};
@@ -35771,7 +35859,7 @@ const Preload42=(()=>{
    鼠标/触摸移动到别处自然覆盖吸附,不抢控制。装饰物(花草浆果芦苇
    蘑菇枯枝/屋顶附着)不再挡破坏与放置:一次操作先拆装饰返还再拆
    方块。按住右键/方块键/触摸拖动连续建造破坏,Ctrl+Z/↩️撤销。 */
-const BUILD_VER=['3.7.7 · 并 层 版','3.7.7 · LAYER MERGE EDITION'];
+const BUILD_VER=['3.7.8 · 净 链 版','3.7.8 · CHAIN CLEANSE EDITION'];
 window.__wildsBuildVer=BUILD_VER;
 try{const tv=$('titleVer');if(tv)tv.textContent=BUILD_VER[LANG==='en'?1:0]+(typeof TEST_MODE!=='undefined'&&TEST_MODE?' · 🧪测试模式(独立存档)':'');}catch(e){}
 let buildLast=null,buildHint=null,buildDragLast=null,buildDestroyQueue=[],buildNoSnap=false,buildDragging=false;
